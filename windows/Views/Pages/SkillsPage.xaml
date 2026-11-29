@@ -15,7 +15,7 @@
     ScrollViewer.CanContentScroll="False"
     mc:Ignorable="d">
 
-    <!-- Draft source is literal Markdown; previews use the shared renderer. -->
+    <!-- Draft instructions use the shared inline Markdown editor. -->
     <Page.InputBindings>
         <KeyBinding Command="{Binding NewSkillCommand}" Gesture="Ctrl+N" />
         <KeyBinding Command="{Binding RefreshCommand}" Gesture="F5" />
@@ -581,25 +581,19 @@
                             <Border
                                 BorderBrush="{StaticResource Nord.BorderBrush}"
                                 BorderThickness="1"
-                                CornerRadius="8">                                <DockPanel LastChildFill="True">
-                                    <controls:MarkdownPreview DockPanel.Dock="Bottom" Source="{Binding EditInstructions}" AutomationProperties.Name="Skill instructions Markdown preview" />
-                                    <ui:TextBox
-                                        x:Name="InstructionsBox"
-                                        MinHeight="220"
-                                        MaxHeight="520"
-                                        AcceptsReturn="True"
-                                        AcceptsTab="False"
-                                        AutomationProperties.Name="Instructions"
-                                        Background="{StaticResource Nord.EditorBackgroundBrush}"
-                                        BorderThickness="0"
-                                        FontFamily="{StaticResource OK.MonoFontFamily}"
-                                        FontSize="{StaticResource OK.Font.Body}"
-                                        PlaceholderText="Guidance the agent should follow when this keyword appears."
-                                        IsEnabled="{Binding IsDraftEditable}"
-                                        Text="{Binding EditInstructions, UpdateSourceTrigger=PropertyChanged}"
-                                        TextWrapping="Wrap"
-                                        VerticalScrollBarVisibility="Auto" />
-                                </DockPanel>
+                                CornerRadius="8">                                <controls:MarkdownInput
+                                    x:Name="InstructionsBox"
+                                    MinHeight="220"
+                                    MaxHeight="520"
+                                    AcceptsTab="False"
+                                    AutomationProperties.Name="Instructions"
+                                    Background="{StaticResource Nord.EditorBackgroundBrush}"
+                                    BorderThickness="0"
+                                    FontFamily="{StaticResource OK.MonoFontFamily}"
+                                    FontSize="{StaticResource OK.Font.Body}"
+                                    PlaceholderText="Guidance the agent should follow when this keyword appears."
+                                    IsEnabled="{Binding IsDraftEditable}"
+                                    Source="{Binding EditInstructions, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                             </Border>
                             <TextBlock Style="{StaticResource SkillsHint}" Text="{Binding InstructionsCounter}" />
                             <TextBlock Style="{StaticResource SkillsError}" Text="{Binding InstructionsError}" />

@@ -23,6 +23,7 @@
     <Resource Include="app.ico" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="AvalonEdit" Version="6.3.0.90" />
     <PackageReference Include="FontAwesome.Sharp" Version="6.6.0" />
     <PackageReference Include="Markdig" Version="1.2.0" />
     <PackageReference Include="MdXaml" Version="1.27.0" />

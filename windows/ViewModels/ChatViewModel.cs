@@ -265,6 +265,12 @@ namespace OmniKey.Windows.ViewModels
         public bool IsSteeringState => IsRunning && !IsInputEmpty;
         public string ComposerPlaceholder => IsRunning ? "Steer the current task..." : "Ask OmniAgent anything...";
         public string SendButtonToolTip => IsSteeringState ? "Steer current task (Enter)" : "Send (Enter)";
+        public string SessionPullRequestsLabel => GitHubInfo?.PullRequests.Count switch
+        {
+            1 => $"#{GitHubInfo.PullRequests[0].Number} ▾",
+            > 1 => $"GitHub · {GitHubInfo.PullRequests.Count} PRs ▾",
+            _ => "GitHub ▾",
+        };
         public bool HasGitHubInfo => GitHubInfo is not null;
         public string? GitHubRepositoryUrl => GitHubInfo is null ? null : "https://github.com/" + GitHubInfo.Repository;
         public bool HasError => !string.IsNullOrWhiteSpace(LastErrorMessage);
@@ -567,6 +573,7 @@ namespace OmniKey.Windows.ViewModels
             var cancellation = _gitHubDiscoveryCancellation = new CancellationTokenSource();
             GitHubInfo = null;
             OnPropertyChanged(nameof(HasGitHubInfo));
+            OnPropertyChanged(nameof(SessionPullRequestsLabel));
             OnPropertyChanged(nameof(GitHubRepositoryUrl));
             var snapshot = SessionGitHubDiscovery.SnapshotText(_model.Messages);
             _ = Task.Run(() => SessionGitHubDiscovery.DiscoverAsync(snapshot, cancellation.Token), cancellation.Token)
@@ -577,6 +584,7 @@ namespace OmniKey.Windows.ViewModels
                     {
                         if (cancellation.IsCancellationRequested || _gitHubDiscoveryKey != key) return;
                         GitHubInfo = task.Result;
+                        OnPropertyChanged(nameof(SessionPullRequestsLabel));
                         OnPropertyChanged(nameof(HasGitHubInfo));
                         OnPropertyChanged(nameof(GitHubRepositoryUrl));
                     }, null);
@@ -1165,6 +1173,8 @@ namespace OmniKey.Windows.ViewModels
 
         public bool HasPlainText => !string.IsNullOrWhiteSpace(Text);
 
+        public IReadOnlyList<ChatBlockRow> SkillNotices { get; }
+        public bool HasSkillNotices => SkillNotices.Count > 0;
         public IReadOnlyList<ChatBlockRow> ThinkingBlocks { get; }
         public IReadOnlyList<ChatBlockRow> ChangeBlocks { get; }
         public ChatBlockRow? FinalAnswer { get; }
@@ -1172,7 +1182,7 @@ namespace OmniKey.Windows.ViewModels
         public bool HasThinking => ThinkingBlocks.Count > 0;
         public bool HasChanges => ChangeBlocks.Count > 0;
         public bool HasFinalAnswer => FinalAnswer is not null;
-        public bool IsAwaitingFirstBlock => IsAssistant && IsStreaming && !HasThinking && !HasFinalAnswer && !HasPlainText;
+        public bool IsAwaitingFirstBlock => IsAssistant && IsStreaming && !HasThinking && !HasSkillNotices && !HasFinalAnswer && !HasPlainText;
 
         public string ThinkingHeaderText =>
             IsStreaming
@@ -1226,6 +1236,7 @@ namespace OmniKey.Windows.ViewModels
             Source = source;
             IsStreaming = isStreaming;
             Snapshot = SnapshotOf(source, isStreaming);
+            var skills = new List<ChatBlockRow>();
             var thinking = new List<ChatBlockRow>();
             var changes = new List<ChatBlockRow>();
             ChatBlockRow? final = null;
@@ -1235,13 +1246,16 @@ namespace OmniKey.Windows.ViewModels
                 var isLast = i == source.Blocks.Count - 1;
                 var streamingThis = isStreaming && isLast && b.Kind != ChatBlockKind.FinalAnswer;
                 var row = new ChatBlockRow(b, streamingThis);
-                if (b.Kind == ChatBlockKind.FinalAnswer && final is null)
+                if (row.IsSkillNotice)
+                    skills.Add(row);
+                else if (b.Kind == ChatBlockKind.FinalAnswer && final is null)
                     final = row;
                 else if (b.Kind == ChatBlockKind.SessionDiff)
                     changes.Add(row);
                 else
                     thinking.Add(row);
             }
+            SkillNotices = skills;
             ThinkingBlocks = thinking;
             ChangeBlocks = changes;
             FinalAnswer = final;

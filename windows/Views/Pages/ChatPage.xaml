@@ -593,6 +593,17 @@
                 </Button>
 
                 <!-- Timeline body — only when expanded -->
+                <ItemsControl Margin="0,8,0,4" ItemsSource="{Binding SkillNotices}"
+                              Visibility="{Binding HasSkillNotices, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <ItemsControl.ItemTemplate><DataTemplate>
+                        <Border Padding="10,7" Margin="0,0,0,4" CornerRadius="8" Background="{StaticResource Nord.PanelBackgroundBrush}"
+                                BorderBrush="{StaticResource Nord.AccentGreenBrush}" BorderThickness="1" AutomationProperties.LiveSetting="Polite">
+                            <TextBlock Text="{Binding ExpandedSummary}" TextWrapping="Wrap" Foreground="{StaticResource Nord.PrimaryTextBrush}"
+                                       AutomationProperties.Name="{Binding ExpandedSummary}" />
+                        </Border>
+                    </DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+
                 <ItemsControl
                     Margin="2,4,0,0"
                     ItemTemplate="{StaticResource TimelineRowTemplate}"
@@ -870,60 +881,10 @@
                         Foreground="{StaticResource Nord.PrimaryTextBrush}"
                         Text="{Binding Title}"
                         TextTrimming="CharacterEllipsis" />
-                    <!-- Delete (X) — only visible while hovering this row.
-                         Clicking it does NOT trigger the open-session
-                         MouseBinding above because WPF Button suppresses
-                         the underlying MouseLeftButtonDown event. -->
-                    <Button
-                        Grid.Column="3"
-                        Width="22"
-                        Height="22"
-                        Margin="4,0,6,0"
-                        Padding="0"
-                        VerticalAlignment="Center"
-                        Background="Transparent"
-                        BorderThickness="0"
-                        Command="{Binding DataContext.DeleteSessionCommand, RelativeSource={RelativeSource AncestorType=Page}}"
-                        CommandParameter="{Binding}"
-                        Cursor="Hand"
-                        ToolTip="Delete chat">
-                        <Button.Template>
-                            <ControlTemplate TargetType="Button">
-                                <Border
-                                    x:Name="Bg"
-                                    Background="{TemplateBinding Background}"
-                                    CornerRadius="4">
-                                    <ui:SymbolIcon
-                                        HorizontalAlignment="Center"
-                                        VerticalAlignment="Center"
-                                        FontSize="12"
-                                        Foreground="{StaticResource Nord.SecondaryTextBrush}"
-                                        Symbol="Delete24" />
-                                </Border>
-                                <ControlTemplate.Triggers>
-                                    <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="Bg" Property="Background" Value="{StaticResource Nord.DangerSoftBrush}" />
-                                    </Trigger>
-                                </ControlTemplate.Triggers>
-                            </ControlTemplate>
-                        </Button.Template>
-                        <Button.Style>
-                            <Style TargetType="Button">
-                                <!-- Hidden, not Collapsed: Collapsed gives up
-                                     its layout slot, so the Auto column shrank
-                                     to zero and every title jumped ~30px wider
-                                     the moment the pointer left a row. Hidden
-                                     keeps the slot reserved, so the list stays
-                                     completely still on hover. -->
-                                <Setter Property="Visibility" Value="Hidden" />
-                                <Style.Triggers>
-                                    <!-- Reveal when the row (ListBoxItem) is hovered. -->
-                                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
-                                        <Setter Property="Visibility" Value="Visible" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
+                    <Button Grid.Column="3" Width="26" Height="26" Margin="4,0,6,0" Padding="0"
+                            Click="OnSessionActionsClick" ToolTip="Chat actions" AutomationProperties.Name="Chat actions"
+                            Background="Transparent" BorderThickness="0" Cursor="Hand">
+                        <TextBlock Text="&#x22EF;" FontSize="18" VerticalAlignment="Center" />
                     </Button>
                 </Grid>
             </Border>
@@ -1182,25 +1143,39 @@
                         IsIndeterminate="True"
                         Visibility="{Binding IsLoadingHistory, Converter={StaticResource BooleanToVisibilityConverter}}" />
                 </StackPanel>
-            <StackPanel Grid.ColumnSpan="2" Grid.Row="1" Margin="0,10,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Orientation="Horizontal"
-                        Visibility="{Binding HasGitHubInfo, Converter={StaticResource BooleanToVisibilityConverter}}">
-                <Button Padding="10,5" Command="{Binding OpenGitHubCommand}" CommandParameter="{Binding GitHubRepositoryUrl}"
-                        ToolTip="Open GitHub repository" AutomationProperties.Name="Open session GitHub repository">
-                    <StackPanel Orientation="Horizontal">
-                        <ui:SymbolIcon Margin="0,0,6,0" Symbol="Code24"/>
-                        <TextBlock Text="{Binding GitHubInfo.Repository}"/>
-                        <TextBlock Margin="7,0,0,0" Foreground="{StaticResource Nord.SecondaryTextBrush}" Text="{Binding GitHubInfo.Branch}"/>
-                    </StackPanel>
-                </Button>
-                <ItemsControl Margin="6,0,0,0" ItemsSource="{Binding GitHubInfo.PullRequests}">
-                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate><DataTemplate>
-                        <Button Margin="3,0,0,0" Padding="8,5" Content="{Binding Number, StringFormat=#\{0\}}"
-                                Command="{Binding DataContext.OpenGitHubCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding Url}"
-                                ToolTip="{Binding Title}" AutomationProperties.Name="Open associated pull request"/>
-                    </DataTemplate></ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </StackPanel>
+                <ToggleButton x:Name="SessionPullRequestsButton" Grid.ColumnSpan="2" Grid.Row="1" HorizontalAlignment="Left"
+                              Margin="0,10,0,0" Padding="10,5" Content="{Binding SessionPullRequestsLabel}"
+                              ToolTip="GitHub repository and session pull requests" AutomationProperties.Name="{Binding SessionPullRequestsLabel}"
+                              Visibility="{Binding HasGitHubInfo, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <Popup x:Name="SessionPullRequestsPopup" PlacementTarget="{Binding ElementName=SessionPullRequestsButton}" Placement="Bottom"
+                       IsOpen="{Binding IsChecked, ElementName=SessionPullRequestsButton, Mode=TwoWay}" StaysOpen="False" AllowsTransparency="True"
+                       DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                    <Border Width="360" Padding="14" Margin="0,6,0,0" CornerRadius="10" BorderThickness="1"
+                            Background="{StaticResource Nord.PanelBackgroundBrush}" BorderBrush="{StaticResource Nord.BorderBrush}">
+                        <StackPanel>
+                            <Button HorizontalContentAlignment="Left" Padding="6" Command="{Binding OpenGitHubCommand}" CommandParameter="{Binding GitHubRepositoryUrl}">
+                                <TextBlock Text="{Binding GitHubInfo.Repository}" TextTrimming="CharacterEllipsis" />
+                            </Button>
+                            <TextBlock Margin="6,4,6,10" Text="{Binding GitHubInfo.Branch}" Foreground="{StaticResource Nord.SecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                            <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding GitHubInfo.PullRequests}">
+                                    <ItemsControl.ItemTemplate><DataTemplate>
+                                        <Button Margin="0,0,0,5" Padding="8" HorizontalContentAlignment="Stretch"
+                                                Command="{Binding DataContext.OpenGitHubCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding Url}" ToolTip="{Binding Url}" AutomationProperties.Name="{Binding Title}">
+                                            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                                        </Button>
+                                    </DataTemplate></ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <TextBlock Text="No linked pull requests" Foreground="{StaticResource Nord.SecondaryTextBrush}" Margin="6">
+                                <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers><DataTrigger Binding="{Binding GitHubInfo.PullRequests.Count}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                                </Style></TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+                </Popup>
             </Grid>
 
             <Border Grid.Row="1" Background="{StaticResource Nord.BorderBrush}" />
@@ -1392,43 +1367,24 @@
                         <RowDefinition Height="*" MinHeight="84" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <DockPanel Grid.Row="0" LastChildFill="True">
-                        <controls:MarkdownPreview DockPanel.Dock="Bottom" Source="{Binding InputText}" AutomationProperties.Name="Chat Markdown preview" />
-                        <ui:TextBox
-                            x:Name="ComposerInput"
-                            Margin="16,14,16,4"
-                            AcceptsReturn="True"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            FontFamily="{StaticResource OK.FontFamily}"
-                            FontSize="{StaticResource OK.Font.Body}"
-                            Foreground="{StaticResource Nord.PrimaryTextBrush}"
-                            MaxHeight="220"
-                            PlaceholderText="{Binding ComposerPlaceholder}"
-                            Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}"
-                            TextWrapping="Wrap"
-                            VerticalScrollBarVisibility="Auto">
-                            <ui:TextBox.Resources>
-                                <!-- Wpf.Ui's TextBox draws an accent underline on
-                                     focus via these brushes — override them locally
-                                     to Transparent so the inner control has no
-                                     bottom border. The outer card already owns the
-                                     focus ring. -->
-                                <SolidColorBrush x:Key="ControlStrokeColorDefaultBrush" Color="Transparent" />
-                                <SolidColorBrush x:Key="ControlStrokeColorSecondaryBrush" Color="Transparent" />
-                                <SolidColorBrush x:Key="TextControlFocusedBorderBrush" Color="Transparent" />
-                                <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
-                                <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
-                                <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
-                                <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
-                            </ui:TextBox.Resources>
-                        </ui:TextBox>
-                    </DockPanel>
+                    <controls:MarkdownInput
+                        x:Name="ComposerInput"
+                            AutomationProperties.Name="Agent chat input"
+                        Margin="16,14,16,4"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        FontFamily="{StaticResource OK.FontFamily}"
+                        FontSize="{StaticResource OK.Font.Body}"
+                        Foreground="{StaticResource Nord.PrimaryTextBrush}"
+                        MaxHeight="220"
+                        PlaceholderText="{Binding ComposerPlaceholder}"
+                        Source="{Binding InputText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                        </controls:MarkdownInput>
 
-                    <!-- Bottom toolbar: task chip + context indicator + send/stop -->
-                    <Grid Grid.Row="1" Margin="12,4,12,12">
+                        <!-- Bottom toolbar: task chip + context indicator + send/stop -->
+                        <Grid Grid.Row="1" Margin="12,4,12,12">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />

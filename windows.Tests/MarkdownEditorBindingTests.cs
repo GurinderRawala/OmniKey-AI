@@ -14,16 +14,36 @@ public sealed class MarkdownEditorBindingTests
     [InlineData("ChatPage.xaml", "InputText")]
     [InlineData("SkillsPage.xaml", "EditInstructions")]
     [InlineData("TaskInstructionsPage.xaml", "Instructions")]
-    public void LivePreviewSharesRawSourceWithoutReplacingEditor(string page, string property)
+    public void InlineMarkdownEditorPreservesTwoWaySource(string page, string property)
     {
         var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", page));
-        var preview = doc.Descendants().Single(e => e.Name.LocalName == "MarkdownPreview");
-        Assert.Equal("{Binding " + property + "}", (string?)preview.Attribute("Source"));
-        var editor = doc.Descendants().Single(e => e.Name.LocalName == "TextBox" &&
-            (string?)e.Attribute("Text") == "{Binding " + property + ", UpdateSourceTrigger=PropertyChanged}");
-        Assert.Equal("True", (string?)editor.Attribute("AcceptsReturn"));
+        Assert.DoesNotContain(doc.Descendants(), e => e.Name.LocalName == "MarkdownPreview");
+        var editor = doc.Descendants().Single(e => e.Name.LocalName == "MarkdownInput");
+        Assert.Equal("{Binding " + property + ", Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}", (string?)editor.Attribute("Source"));
         Assert.Null(editor.Attribute("IsReadOnly"));
-        Assert.Equal(editor.Parent, preview.Parent);
+    }
+
+    [Fact]
+    public void SkillsAreVisibleWithoutOpeningThinking()
+    {
+        var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", "ChatPage.xaml"));
+        var notices = doc.Descendants().Single(e => (string?)e.Attribute("ItemsSource") == "{Binding SkillNotices}");
+        Assert.Equal("{Binding HasSkillNotices, Converter={StaticResource BooleanToVisibilityConverter}}", (string?)notices.Attribute("Visibility"));
+        Assert.Contains(notices.Descendants(), e => (string?)e.Attribute("Text") == "{Binding ExpandedSummary}");
+    }
+
+    [Fact]
+    public void SidebarHasPersistentActionsButtonAndAnchoredPrCard()
+    {
+        var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", "ChatPage.xaml"));
+        var actions = doc.Descendants().Single(e => (string?)e.Attribute("Click") == "OnSessionActionsClick");
+        Assert.Null(actions.Attribute("Visibility"));
+        Assert.Equal("Chat actions", (string?)actions.Attribute("AutomationProperties.Name"));
+        var popup = doc.Descendants().Single(e => e.Name.LocalName == "Popup" && (string?)e.Attribute("PlacementTarget") == "{Binding ElementName=SessionPullRequestsButton}");
+        Assert.Equal("{Binding ElementName=SessionPullRequestsButton}", (string?)popup.Attribute("PlacementTarget"));
+        Assert.Equal("False", (string?)popup.Attribute("StaysOpen"));
+        Assert.Contains(popup.Descendants(), e => (string?)e.Attribute("ItemsSource") == "{Binding GitHubInfo.PullRequests}");
+        Assert.Contains(popup.Descendants(), e => ((string?)e.Attribute("Command"))?.Contains("AncestorType=ItemsControl") == true);
     }
 
     [Fact]

@@ -34,6 +34,7 @@ namespace OmniKey.Windows.Views.Pages
 
             ComposerInput.PreviewKeyDown += OnComposerKeyDown;
 
+
             // Wire scroll-to-bottom behaviour: when the VM finishes loading
             // an old session's history, when a new message is appended
             // (e.g. the user just sent one), and on initial page load.
@@ -67,6 +68,7 @@ namespace OmniKey.Windows.Views.Pages
 
         private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
+            if (e.PropertyName == nameof(ChatViewModel.GitHubInfo)) SessionPullRequestsButton.IsChecked = false;
             if (e.PropertyName == nameof(ChatViewModel.IsLoadingOlderHistory))
             {
                 if (!_loadingOlder && _vm.IsLoadingOlderHistory)
@@ -130,6 +132,21 @@ namespace OmniKey.Windows.Views.Pages
             _isNearLatest = true;
             JumpToLatestButton.Visibility = Visibility.Collapsed;
             ScheduleScrollToBottom();
+        }
+
+        private void OnSessionActionsClick(object sender, RoutedEventArgs e)
+        {
+            if (sender is not System.Windows.Controls.Button button) return;
+            DependencyObject? current = button;
+            while (current is not null && current is not Border { ContextMenu: not null })
+                current = VisualTreeHelper.GetParent(current);
+            if (current is Border row && row.ContextMenu is { } menu)
+            {
+                menu.PlacementTarget = row;
+                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+                menu.IsOpen = true;
+            }
+            e.Handled = true;
         }
 
         private void OnComposerKeyDown(object sender, KeyEventArgs e)
