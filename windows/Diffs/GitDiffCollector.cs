@@ -374,7 +374,15 @@ namespace OmniKey.Windows.Diffs
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(Timeout);
-            var start = new ProcessStartInfo("git") { WorkingDirectory = cwd, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+            // Git is a background probe, not an interactive console.
+            var start = new ProcessStartInfo("git")
+            {
+                WorkingDirectory = cwd,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
             foreach (string arg in args) start.ArgumentList.Add(arg);
             using var process = Process.Start(start) ?? throw new InvalidOperationException("Git is unavailable.");
             Task<string> stdout = ReadBoundedAsync(process.StandardOutput, MaxPatchBytes + 1, timeout.Token);

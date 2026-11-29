@@ -88,7 +88,15 @@ namespace OmniKey.Windows.GitHub
             {
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(2));
-                var start = new ProcessStartInfo("git") { WorkingDirectory = cwd, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+                // Git is a background probe, not an interactive console.
+                var start = new ProcessStartInfo("git")
+                {
+                    WorkingDirectory = cwd,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                };
                 foreach (string arg in args) start.ArgumentList.Add(arg);
                 using var process = Process.Start(start); if (process is null) return "";
                 Task<string> stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
