@@ -14,9 +14,11 @@ The Windows client follows the same server contracts as the macOS client. Diff p
 
 ## Markdown editors
 
-All editable multiline fields (chat, Skills, Task Instructions, scheduler prompts and MCP arguments/headers) use the established source editor plus a 30-DIP icon-only Markdown preview button overlaid inside the top-right corner (not in a separate row), backed by MdXaml/Nord. The preview is collapsed by default. The icon toggle retains its tooltip, accessible name and keyboard focus indication; the bordered Nord preview opens in an anchored popup and updates after a short debounce only while open. The popup dismisses on outside click or Escape without resizing the editor. A narrow right-side text inset keeps typing clear of the icon. The action remains visible but disabled for empty input, avoiding layout jumps. This restores the renderer used for assistant answers and for the previous Windows editor experience. The source TextBox remains authoritative, preserving caret, selection, undo, keyboard shortcuts and literal Markdown; the preview covers headings, paragraphs, lists, links, inline/fenced code, tables and blockquotes in the current light/dark theme resources.
+All six multiline inputs (chat, Skills, Task Instructions, scheduler prompts and MCP arguments/headers) use the shared AvalonEdit-based MarkdownInput with the existing Markdig parser. There is no preview button, popup, or extra preview row. Headings, emphasis, strikethrough, links, quotes and code are formatted in the editable source surface. Markdown delimiters and table/list source text remain editable; this is not a destructive rich-text conversion.
 
-TextBox clear buttons are disabled through the shared WPF-UI-based style; selecting and deleting text still works normally. Sent user messages use the same Markdown renderer as assistant answers, while copying retains the original Markdown source.
+Formatting commits after a newline (Enter in instruction fields, Shift+Enter in chat), multiline paste, or leaving the editor. A 180 ms debounce restarts if typing continues. Formatting offsets track document edits; typing, selection and caret movement do not clear and reapply styling. The document and undo history are never replaced for presentation changes. IME composition defers pending formatting until composition completes.
+
+Chat keeps Enter-to-send and Shift+Enter-to-insert-newline. Sent messages still render through MdXaml, and copying returns the original Markdown. TextBox clear buttons remain disabled. The editor inherits theme foreground/font resources and keeps its two-way source binding and disabled-during-save behavior.
 
 ## Discoverable session metadata
 

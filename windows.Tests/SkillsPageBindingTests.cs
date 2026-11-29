@@ -29,7 +29,7 @@ namespace OmniKey.Windows.Tests
         {
             var box = LoadPage().Descendants().Single(e => (string?)e.Attribute(X + "Name") == name);
 
-            Assert.Equal("TextBox", box.Name.LocalName);
+            Assert.Equal(name == "InstructionsBox" ? "MarkdownInput" : "TextBox", box.Name.LocalName);
             Assert.Equal("{Binding IsDraftEditable}", (string?)box.Attribute("IsEnabled"));
             Assert.Null(box.Attribute("IsReadOnly"));
         }

@@ -120,6 +120,44 @@ public sealed class GitDiffCollectorTests : IDisposable
         Assert.DoesNotContain("\r", patch);
     }
 
+    [Fact]
+    public async Task LiveGitCaptureWorksWithoutFilesystemFlagAndBeyondManifestLimits()
+    {
+        for (int i = 0; i < 310; i++) File.WriteAllText(Path.Combine(_root, $"file-{i}.txt"), "before\n");
+        Git("add", "."); Git("commit", "-m", "base");
+        var collector = new GitDiffCollector();
+        var baseline = await collector.CollectAsync(new() { request_id = "base", phase = "baseline", candidate_paths = { _root } }, CancellationToken.None);
+        File.WriteAllText(Path.Combine(_root, "file-0.txt"), "after\n");
+        File.Delete(Path.Combine(_root, "file-1.txt"));
+        File.WriteAllText(Path.Combine(_root, "new.txt"), "added\n");
+        var live = collector.CaptureLive("live", CancellationToken.None);
+        string patch = Assert.Single(live.repositories).patch;
+        Assert.Contains("+after", patch); Assert.Contains("+added", patch); Assert.Contains("deleted file mode", patch);
+        var final = await collector.CollectAsync(new() { request_id = "final", phase = "final", filesystem = true,
+            baselines = baseline.baselines, candidate_paths = { _root } }, CancellationToken.None);
+        Assert.Equal(patch, Assert.Single(final.repositories).patch);
+        Assert.All(final.coverage!, c => Assert.Equal("complete", c.status));
+    }
+
+    [Fact]
+    public async Task TrackerSuppressesDuplicateScansAndStopsAtCompletion()
+    {
+        File.WriteAllText(Path.Combine(_root, "tracked.txt"), "base\n"); Git("add", "."); Git("commit", "-m", "base");
+        var collector = new GitDiffCollector();
+        await collector.CollectAsync(new() { request_id = "base", phase = "baseline", candidate_paths = { _root } }, CancellationToken.None);
+        var snapshots = new System.Collections.Generic.List<LiveTurnDiff>();
+        await using var tracker = new LiveDiffTracker(collector, "unique-turn", snapshots.Add);
+        tracker.CaptureNow(); tracker.CaptureNow();
+        Assert.Single(snapshots);
+        File.WriteAllText(Path.Combine(_root, "tracked.txt"), "changed\n");
+        tracker.CaptureNow();
+        Assert.Equal(2, snapshots.Count);
+        await tracker.CompleteAsync();
+        Assert.Equal(LiveDiffState.Completed, snapshots.Last().State);
+        tracker.CaptureNow();
+        Assert.Equal(3, snapshots.Count);
+    }
+
     private void Git(params string[] args)
     {
         var start = new ProcessStartInfo("git") { WorkingDirectory = _root, RedirectStandardError = true, UseShellExecute = false };

@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -12,6 +14,8 @@ internal sealed class LiveDiffTracker : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private Task? _loop;
     private int _revision;
+    private string? _lastPayload;
+    private bool _completed;
     private readonly object _captureLock = new();
 
     public LiveDiffTracker(GitDiffCollector collector, string turnId, Action<LiveTurnDiff> publish)
@@ -26,27 +30,44 @@ internal sealed class LiveDiffTracker : IAsyncDisposable
         _loop = LoopAsync();
     }
 
-    public void CaptureNow(bool completed = false) => PublishCapture(completed);
+    public void CaptureNow(bool completed = false) => PublishCapture(completed, _stop.Token);
 
     private async Task LoopAsync()
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
-        try { while (await timer.WaitForNextTickAsync(_stop.Token)) PublishCapture(completed: false); }
+        try { while (await timer.WaitForNextTickAsync(_stop.Token)) PublishCapture(false, _stop.Token); }
         catch (OperationCanceledException) { }
     }
 
-    private void PublishCapture(bool completed)
+    private void PublishCapture(bool completed, CancellationToken token)
     {
         lock (_captureLock)
-        try { _publish(LiveTurnDiff.From(_turnId, ++_revision, _collector.CaptureLive($"live-{_turnId}-{_revision}", _stop.Token), completed)); }
-        catch (OperationCanceledException) { }
-        catch (Exception) { _publish(new(_turnId, ++_revision, LiveDiffState.Error, Array.Empty<GitDiffRepositoryPatch>(), Array.Empty<TurnRootCoverage>(), "Live changes could not be captured.")); }
+        {
+            if (_completed) return;
+            GitDiffResponse response;
+            try { response = _collector.CaptureLive("live", token); }
+            catch (OperationCanceledException) { return; }
+            catch (Exception) { response = new() { status = "unavailable", reason = "Live changes could not be captured." }; }
+            string payload = JsonSerializer.Serialize(response);
+            if (!completed && payload == _lastPayload) return;
+            _lastPayload = payload;
+            _publish(LiveTurnDiff.From(_turnId, ++_revision, response, completed));
+            _completed = completed;
+        }
+    }
+
+    public async Task CompleteAsync()
+    {
+        _stop.Cancel();
+        if (_loop is not null) await _loop;
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        PublishCapture(true, deadline.Token);
     }
 
     public async ValueTask DisposeAsync()
     {
         _stop.Cancel();
-        if (_loop is not null) try { await _loop; } catch { }
+        if (_loop is not null) await _loop;
         _stop.Dispose();
     }
 }

@@ -922,7 +922,7 @@ namespace OmniKey.Windows.ViewModels
         private void DetachRow(ChatMessageRow row)
         {
             row.PropertyChanged -= OnRowPropertyChanged;
-            foreach (var block in row.ThinkingBlocks)
+            foreach (var block in row.ThinkingBlocks.Concat(row.ToolActivities))
                 block.PropertyChanged -= OnBlockPropertyChanged;
             if (row.FinalAnswer != null)
                 row.FinalAnswer.PropertyChanged -= OnBlockPropertyChanged;
@@ -937,10 +937,12 @@ namespace OmniKey.Windows.ViewModels
         {
             if (_thinkingExpandedByMessage.TryGetValue(row.Source.Id, out var expanded))
                 row.IsThinkingExpanded = expanded;
+            if (_toolsExpandedByMessage.TryGetValue(row.Source.Id, out var toolsExpanded))
+                row.IsToolsExpanded = toolsExpanded;
 
             row.PropertyChanged += OnRowPropertyChanged;
 
-            foreach (var block in row.ThinkingBlocks)
+            foreach (var block in row.ThinkingBlocks.Concat(row.ToolActivities))
                 AttachBlockTracking(block);
 
             if (row.FinalAnswer != null)
@@ -957,9 +959,11 @@ namespace OmniKey.Windows.ViewModels
 
         private void OnRowPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName != nameof(ChatMessageRow.IsThinkingExpanded)) return;
             if (sender is not ChatMessageRow row) return;
-            _thinkingExpandedByMessage[row.Source.Id] = row.IsThinkingExpanded;
+            if (e.PropertyName == nameof(ChatMessageRow.IsThinkingExpanded))
+                _thinkingExpandedByMessage[row.Source.Id] = row.IsThinkingExpanded;
+            else if (e.PropertyName == nameof(ChatMessageRow.IsToolsExpanded))
+                _toolsExpandedByMessage[row.Source.Id] = row.IsToolsExpanded;
         }
 
         private void OnBlockPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -1045,6 +1049,9 @@ namespace OmniKey.Windows.ViewModels
         /// expanded thinking panel would snap shut on the next streamed
         /// step. Key is <see cref="ChatMessage.Id"/>.</summary>
         private readonly Dictionary<Guid, bool> _thinkingExpandedByMessage = new();
+
+        /// <summary>Keep the tools disclosure independent from Thinking across row rebuilds.</summary>
+        private readonly Dictionary<Guid, bool> _toolsExpandedByMessage = new();
 
         /// <summary>Per-block persisted "expanded" flag. Same rationale as
         /// <see cref="_thinkingExpandedByMessage"/> but for individual
@@ -1196,7 +1203,7 @@ namespace OmniKey.Windows.ViewModels
         public bool HasThinking => ThinkingBlocks.Count > 0;
         public bool HasChanges => ChangeBlocks.Count > 0;
         public bool HasFinalAnswer => FinalAnswer is not null;
-        public bool IsAwaitingFirstBlock => IsAssistant && IsStreaming && !HasThinking && !HasSkillNotices && !HasFinalAnswer && !HasPlainText;
+        public bool IsAwaitingFirstBlock => IsAssistant && IsStreaming && !HasThinking && !HasToolActivities && !HasProgressMilestones && !HasSkillNotices && !HasFinalAnswer && !HasPlainText;
 
         public string ThinkingHeaderText =>
             IsStreaming
@@ -1373,14 +1380,19 @@ namespace OmniKey.Windows.ViewModels
         public string LiveDiffStatus => Source.LiveDiff?.StatusText ?? "Checking changes.";
         public string LiveDiffDetail => Source.LiveDiff is { } live ? $"{live.Counts.Files} files  +{live.Counts.Additions}  -{live.Counts.Deletions}" : "";
         public string DiffDetail => Source.SessionDiff?.Detail ?? "Saved changes";
+        public string ChangesTitle => Source.LiveDiff?.StatusText ?? "Saved changes";
+        public string ChangesDetail => IsLiveDiff ? LiveDiffDetail : DiffDetail;
+        public bool CanOpenChanges => Source.LiveDiff is not null || Source.SessionDiff is { IsViewable: true };
 
-        [RelayCommand]
+        [RelayCommand(CanExecute = nameof(CanOpenChanges))]
         private void OpenChanges()
         {
-            if (Source.SessionDiff is not { IsViewable: true } diff) return;
             string? sessionId = ChatModel.Shared.ActiveSessionId;
             if (string.IsNullOrWhiteSpace(sessionId)) return;
-            new SessionDiffWindow(sessionId, diff) { Owner = System.Windows.Application.Current.MainWindow }.Show();
+            if (Source.LiveDiff is { } live)
+                new LiveDiffWindow(sessionId, live) { Owner = System.Windows.Application.Current.MainWindow }.Show();
+            else if (Source.SessionDiff is { IsViewable: true } diff)
+                new SessionDiffWindow(sessionId, diff) { Owner = System.Windows.Application.Current.MainWindow }.Show();
         }
 
         public ChatBlockRow(ChatBlock source, bool isActive = false)

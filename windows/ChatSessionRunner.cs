@@ -332,7 +332,7 @@ namespace OmniKey.Windows
                 // Fresh per turn: notice dedup never survives a new turn.
                 var skillTracker = new SkillStatusTracker();
                 var diffCollector = new GitDiffCollector();
-                await using var liveDiff = new LiveDiffTracker(diffCollector, sessionId, onLiveDiff);
+                await using var liveDiff = new LiveDiffTracker(diffCollector, Guid.NewGuid().ToString("N"), onLiveDiff);
                 foreach (string root in WorkspaceEvidence.AbsolutePaths(userText).Where(System.IO.Directory.Exists).Take(GitDiffCollector.MaxRepositories))
                     diffCollector.BeginLiveTracking(new[] { root }, cts.Token);
                 liveDiff.Start();
@@ -352,6 +352,7 @@ namespace OmniKey.Windows
                     var msg = action.Message;
                     if (msg?.git_diff_request is { } diffRequest)
                     {
+                        if (msg.session_id != sessionId || msg.sender != "agent") continue;
                         using var receiveBlock = handle.Receive.Block();
                         GitDiffResponse response = await diffCollector.CollectAsync(diffRequest, cts.Token);
                         if (diffRequest.filesystem == true && diffRequest.phase == "baseline") liveDiff.Start();
@@ -398,7 +399,7 @@ namespace OmniKey.Windows
                             continue;
 
                         case AgentFrameKind.FinalAnswer:
-                            liveDiff.CaptureNow(completed: true);
+                            await liveDiff.CompleteAsync();
                             if (msg?.session_diff is { IsViewable: true } savedDiff)
                                 onBlock(new ChatBlock(ChatBlockKind.SessionDiff, "", savedDiff));
                             await AgentRunner.CloseWebSocketAsync(ws);

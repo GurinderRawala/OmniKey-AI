@@ -18,23 +18,14 @@ public sealed class MarkdownEditorBindingTests
     [InlineData("ScheduledJobsPage.xaml", "EditorPrompt")]
     [InlineData("MCPServersPage.xaml", "EditArgs")]
     [InlineData("MCPServersPage.xaml", "EditHeaders")]
-    public void RestoredMarkdownPreviewKeepsRawEditorSource(string page, string property)
+    public void InlineEditorKeepsRawSourceAndHasNoPreview(string page, string property)
     {
         var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", page));
-        var preview = doc.Descendants().Single(e => e.Name.LocalName == "MarkdownPreview" && (string?)e.Attribute("Source") == "{Binding " + property + "}");
-        Assert.Equal("{Binding " + property + "}", (string?)preview.Attribute("Source"));
-        Assert.Null(preview.Attribute("DockPanel.Dock"));
-        Assert.Equal("Right", (string?)preview.Attribute("HorizontalAlignment"));
-        Assert.Equal("Top", (string?)preview.Attribute("VerticalAlignment"));
-        Assert.Equal("1", (string?)preview.Attribute("Panel.ZIndex"));
-        var editor = doc.Descendants().Single(e => e.Name.LocalName == "TextBox" && (string?)e.Attribute("Text") == "{Binding " + property + ", UpdateSourceTrigger=PropertyChanged}");
-        Assert.Equal("True", (string?)editor.Attribute("AcceptsReturn"));
+        Assert.DoesNotContain(doc.Descendants(), e => e.Name.LocalName == "MarkdownPreview");
+        var editor = doc.Descendants().Single(e => e.Name.LocalName == "MarkdownInput" &&
+            (string?)e.Attribute("Source") == "{Binding " + property + ", Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}");
         Assert.Null(editor.Attribute("IsReadOnly"));
-        Assert.Equal(preview.Parent, editor.Parent);
-        Assert.Equal("Grid", editor.Parent!.Name.LocalName);
-        Assert.Equal("8,8,52,8", (string?)editor.Attribute("Padding"));
-        Assert.Null(preview.Attribute("Grid.Row"));
-        Assert.Null(editor.Attribute("Grid.Row"));
+        Assert.Null(editor.Attribute("Panel.ZIndex"));
     }
 
     [Fact]
@@ -95,53 +86,43 @@ public sealed class MarkdownEditorBindingTests
         Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("ItemsSource") == "{Binding ProgressMilestones}");
         Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Command") == "{Binding ToggleToolsExpandedCommand}");
         Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("ItemsSource") == "{Binding ToolActivities}");
-        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Text") == "{Binding LiveDiffStatus}");
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Text") == "{Binding ChangesTitle}");
         string vm = System.IO.File.ReadAllText(Path.Combine(Root(), "windows", "ViewModels", "ChatViewModel.cs"));
         Assert.Contains("if (_model.IsRunning && !force) return", vm);
         Assert.Contains("turnCompleted", vm);
     }
     [Fact]
-    public void PreviewUsesAStableAccessibleButtonAndFramedPanel()
+    public void EveryTextareaUsesInlineEditorWithoutClearButtons()
     {
-        var doc = XDocument.Load(Path.Combine(Root(), "windows", "Controls", "MarkdownPreview.xaml"));
-        var button = doc.Descendants().Single(e => (string?)e.Attribute(X + "Name") == "PreviewButton");
-        Assert.Equal("ToggleButton", button.Name.LocalName);
-        Assert.Equal("False", (string?)button.Attribute("IsChecked"));
-        Assert.Equal("Markdown preview", (string?)button.Attribute("AutomationProperties.Name"));
-        var panel = doc.Descendants().Single(e => (string?)e.Attribute(X + "Name") == "PreviewPanel");
-        var popup = doc.Descendants().Single(e => (string?)e.Attribute(X + "Name") == "PreviewPopup");
-        Assert.Equal(panel.Parent, popup);
-        Assert.Equal("False", (string?)popup.Attribute("StaysOpen"));
-        Assert.Equal("{Binding IsChecked, ElementName=PreviewButton, Mode=TwoWay}", (string?)popup.Attribute("IsOpen"));
-        Assert.Equal("8", (string?)panel.Attribute("CornerRadius"));
-        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Property") == "Foreground" && (string?)e.Attribute("Value") == "White");
-        foreach (string state in new[] { "IsChecked", "IsMouseOver", "IsPressed", "IsKeyboardFocused", "IsEnabled" })
-            Assert.Contains(doc.Descendants(), e => e.Name.LocalName == "Trigger" && (string?)e.Attribute("Property") == state);
-        Assert.DoesNotContain(doc.Descendants(), e => e.Name.LocalName == "Expander");
-        Assert.Equal("Right", (string?)button.Attribute("HorizontalAlignment"));
-        Assert.DoesNotContain(button.Descendants(), e => e.Name.LocalName == "TextBlock");
-        Assert.Single(button.Elements(), e => e.Name.LocalName == "SymbolIcon");
-        Assert.Equal("Preview Markdown", (string?)button.Attribute("ToolTip"));
-        foreach (string dimension in new[] { "Width", "Height" })
-            Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Property") == dimension && (string?)e.Attribute("Value") == "30");
-    }
-    [Fact]
-    public void AllEditableMultilineInputsHavePreviewAndNoClearButtonOverrides()
-    {
+        int count = 0;
         foreach (string path in Directory.EnumerateFiles(Path.Combine(Root(), "windows", "Views"), "*.xaml", SearchOption.AllDirectories))
         {
             var doc = XDocument.Load(path);
-            foreach (var editor in doc.Descendants().Where(e => e.Name.LocalName == "TextBox" && (string?)e.Attribute("AcceptsReturn") == "True"))
-            {
-                Assert.Equal("Grid", editor.Parent!.Name.LocalName);
-                Assert.Single(editor.Parent.Elements(), e => e.Name.LocalName == "MarkdownPreview");
-            }
-            Assert.DoesNotContain(doc.Descendants(), e => (string?)e.Attribute("ClearButtonEnabled") == "True");
+            Assert.DoesNotContain(doc.Descendants(), e => e.Name.LocalName == "MarkdownPreview");
+            Assert.DoesNotContain(doc.Descendants(), e => e.Name.LocalName == "TextBox" && (string?)e.Attribute("AcceptsReturn") == "True");
+            count += doc.Descendants().Count(e => e.Name.LocalName == "MarkdownInput");
         }
-        var app = XDocument.Load(Path.Combine(Root(), "windows", "App.xaml"));
-        var style = app.Descendants().Single(e => e.Name.LocalName == "Style" && (string?)e.Attribute("TargetType") == "{x:Type ui:TextBox}");
-        Assert.Equal("{StaticResource DefaultUiTextBoxStyle}", (string?)style.Attribute("BasedOn"));
-        Assert.Contains(style.Elements(), e => (string?)e.Attribute("Property") == "ClearButtonEnabled" && (string?)e.Attribute("Value") == "False");
+        Assert.Equal(6, count);
+        string source = File.ReadAllText(Path.Combine(Root(), "windows", "Controls", "MarkdownInput.cs"));
+        Assert.DoesNotContain("Caret.PositionChanged", source);
+        Assert.DoesNotContain("SelectionChanged", source);
+        Assert.Contains("TextSegmentCollection<Range>", source);
+        Assert.Contains("_renderedSource == _editor.Text", source);
+    }
+
+    [Fact]
+    public void ChangesUseThemedClickableCardAndModernViewer()
+    {
+        var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", "ChatPage.xaml"));
+        var changes = Assert.Single(doc.Descendants(), e => (string?)e.Attribute("ItemsSource") == "{Binding ChangeBlocks}");
+        var button = Assert.Single(changes.Descendants(), e => e.Name.LocalName == "Button");
+        Assert.Equal("{StaticResource OK.ChangesButtonStyle}", (string?)button.Attribute("Style"));
+        Assert.Equal("{Binding OpenChangesCommand}", (string?)button.Attribute("Command"));
+        var window = XDocument.Load(Path.Combine(Root(), "windows", "Views", "SessionDiffWindow.xaml"));
+        Assert.Contains(window.Descendants(), e => e.Name.LocalName == "WebView2");
+        Assert.DoesNotContain(window.Descendants(), e => e.Name.LocalName == "WebBrowser");
+        Assert.DoesNotContain("Nord.BackgroundBrush", window.ToString());
+        Assert.DoesNotContain("Nord.SurfaceBrush", window.ToString());
     }
 
     [Fact]

@@ -24,6 +24,7 @@
     <Compile Include="..\windows\ModelDisplayName.cs" Link="AppSources\ModelDisplayName.cs" />
     <Compile Include="..\windows\AgentRunner.Wire.cs" Link="AppSources\AgentRunner.Wire.cs" />
     <Compile Include="..\windows\Diffs\WorkspaceEvidence.cs" Link="AppSources\Diffs\WorkspaceEvidence.cs" />
+    <Compile Include="..\windows\Diffs\LiveDiffTracker.cs" Link="AppSources\Diffs\LiveDiffTracker.cs" />
     <Compile Include="..\windows\Diffs\LiveTurnDiff.cs" Link="AppSources\Diffs\LiveTurnDiff.cs" />
     <Compile Include="..\windows\Diffs\GitDiffModels.cs" Link="AppSources\Diffs\GitDiffModels.cs" />
     <Compile Include="..\windows\Diffs\GitDiffCollector.cs" Link="AppSources\Diffs\GitDiffCollector.cs" />

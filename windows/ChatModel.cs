@@ -676,6 +676,7 @@ namespace OmniKey.Windows
             sessionSt.Messages.Add(assistantMessage);
             enforceMessageCap(sessionSt);
             sessionSt.Steering.BeginTurn(turnRoot);
+            sessionSt.LiveDiff = null;
             sessionSt.IsRunning = true;
 
             Messages = new List<ChatMessage>(sessionSt.Messages);
@@ -1341,9 +1342,10 @@ namespace OmniKey.Windows
 
             if (block.LiveDiff is { } live)
             {
-                if (state.LiveDiff is { Revision: >= 0 } current && current.Revision >= live.Revision) return;
+                if (state.LiveDiff is { } current && current.TurnId == live.TurnId && current.Revision >= live.Revision) return;
                 state.LiveDiff = live;
-                message.Blocks.RemoveAll(item => item.Kind == ChatBlockKind.LiveDiff);
+                foreach (var turnMessage in state.Messages)
+                    turnMessage.Blocks.RemoveAll(item => item.LiveDiff?.TurnId == live.TurnId);
             }
             if (block.SessionDiff is not null)
             {

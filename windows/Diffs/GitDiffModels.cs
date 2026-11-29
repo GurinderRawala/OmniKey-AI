@@ -12,7 +12,7 @@ namespace OmniKey.Windows.Diffs
         public string? phase { get; set; }
         public List<GitTurnBaseline>? baselines { get; set; }
         public string? baseline_source { get; set; }
-        [JsonPropertyName("displayLimit")]
+        [JsonPropertyName("display_limit")]
         public int? display_limit { get; set; }
         [JsonPropertyName("filesystem")]
         public bool? filesystem { get; set; }
@@ -27,10 +27,10 @@ namespace OmniKey.Windows.Diffs
         [JsonPropertyName("scope")]
         public string scope { get; set; } = "working_tree";
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? commit { get; set; }
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? baseline_head { get; set; }
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? head { get; set; }
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? baseline_captured_at { get; set; }
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? baseline_source { get; set; }
+        [JsonPropertyName("baselineHead")] public string? baseline_head { get; set; }
+        public string? head { get; set; }
+        [JsonPropertyName("baselineCapturedAt")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? baseline_captured_at { get; set; }
+        [JsonPropertyName("baselineSource")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? baseline_source { get; set; }
     }
     internal sealed class GitRootAlias { public string root { get; set; } = ""; public string alias { get; set; } = ""; }
     internal sealed class GitDiscoveredWorktree { public string root { get; set; } = ""; public string repository { get; set; } = ""; public string? scope { get; set; } public string? physical_scope { get; set; } }

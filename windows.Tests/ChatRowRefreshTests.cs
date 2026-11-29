@@ -33,8 +33,9 @@ namespace OmniKey.Windows.Tests
         public void EarlierAssistantRowIsRebuiltWhenItsBlocksOrStreamingChange()
         {
             var id = Guid.NewGuid();
-            // Streaming target above a trailing steering bubble keeps refreshing.
-            Assert.True(ChatRowRefresh.NeedsRebuild(Row(id, streaming: true, blocks: 2), Row(id, streaming: true, blocks: 2)));
+            // Streaming alone must not rebuild identical visuals while typing.
+            Assert.False(ChatRowRefresh.NeedsRebuild(Row(id, streaming: true, blocks: 2), Row(id, streaming: true, blocks: 2)));
+            Assert.True(ChatRowRefresh.NeedsRebuild(Row(id, streaming: true, revision: 1), Row(id, streaming: true, revision: 2)));
             // Output moved to a continuation: the old bubble stops streaming.
             Assert.True(ChatRowRefresh.NeedsRebuild(Row(id, streaming: true, blocks: 3), Row(id, streaming: false, blocks: 3)));
             // Blocks were appended to a non-last, non-streaming row.

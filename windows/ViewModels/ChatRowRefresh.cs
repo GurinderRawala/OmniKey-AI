@@ -37,6 +37,6 @@ namespace OmniKey.Windows.ViewModels
         /// streaming flag flipped, steering status moved) or while the row is
         /// streaming. Unchanged rows keep their realized visuals.</summary>
         public static bool NeedsRebuild(ChatRowSnapshot current, ChatRowSnapshot next) =>
-            next.IsStreaming || current != next;
+            current != next;
     }
 }
