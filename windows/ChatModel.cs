@@ -106,6 +106,7 @@ namespace OmniKey.Windows
         public int TrimmedOlderMessageCount { get; set; }
         public bool HasMoreBefore { get; set; }
         public string? OldestCursor { get; set; }
+        public int HistoryGeneration { get; set; }
         public bool IsLoadingOlder { get; set; }
         public string? OlderHistoryError { get; set; }
         public bool IsRunning { get; set; }
@@ -609,13 +610,18 @@ namespace OmniKey.Windows
             {
                 if (updated is null)
                 {
-                    session.Title = oldTitle; session.IsPinned = oldPinned;
-                    if (ActiveSessionId == session.Id) ActiveSessionTitle = oldTitle;
+                    if (title is not null)
+                    {
+                        session.Title = oldTitle;
+                        if (ActiveSessionId == session.Id) ActiveSessionTitle = oldTitle;
+                    }
+                    if (isPinned.HasValue) session.IsPinned = oldPinned;
                     LastErrorMessage = "Chat details could not be saved.";
                 }
                 else
                 {
-                    session.Title = updated.Title; session.IsPinned = updated.IsPinned;
+                    if (title is not null) session.Title = updated.Title;
+                    if (isPinned.HasValue) session.IsPinned = updated.IsPinned;
                     if (ActiveSessionId == session.Id) ActiveSessionTitle = session.Title;
                 }
                 Sessions = Sessions.OrderByDescending(x => x.IsPinned).ThenByDescending(x => x.LastActiveAt).ToList();
@@ -1113,6 +1119,7 @@ namespace OmniKey.Windows
                     if (ActiveSessionId != sessionId) return;
 
                     var state = sessionState(sessionId);
+                    state.HistoryGeneration++;
                     state.Messages = visible;
                     state.TrimmedOlderMessageCount = 0;
                     state.HasMoreBefore = page.HasMoreBefore;
@@ -1337,6 +1344,8 @@ namespace OmniKey.Windows
             if (ActiveSessionId is not { Length: > 0 } sessionId) return;
             var state = sessionState(sessionId);
             if (!state.HasMoreBefore || state.IsLoadingOlder || string.IsNullOrWhiteSpace(state.OldestCursor)) return;
+            int generation = state.HistoryGeneration;
+            string cursor = state.OldestCursor;
             state.IsLoadingOlder = true;
             state.OlderHistoryError = null;
             IsLoadingOlderHistory = true;
@@ -1344,11 +1353,16 @@ namespace OmniKey.Windows
             NotifyStateChanged();
             try
             {
-                var page = await _apiClient.FetchSessionMessagesAsync(sessionId, state.OldestCursor);
+                var page = await _apiClient.FetchSessionMessagesAsync(sessionId, cursor);
                 var older = HydrateTranscript(page.Messages);
                 RunOnUi(() =>
                 {
                     state.IsLoadingOlder = false;
+                    if (state.HistoryGeneration != generation)
+                    {
+                        if (ActiveSessionId == sessionId) { IsLoadingOlderHistory = false; NotifyStateChanged(); }
+                        return;
+                    }
                     var known = new HashSet<string>(state.Messages.Select(m => m.PersistedId).OfType<string>(), StringComparer.Ordinal);
                     older = older.Where(m => m.PersistedId is null || known.Add(m.PersistedId)).ToList();
                     state.Messages.InsertRange(0, older);

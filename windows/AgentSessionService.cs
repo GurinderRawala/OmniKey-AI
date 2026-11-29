@@ -151,15 +151,26 @@ namespace OmniKey.Windows
             {
                 string? token = await EnsureTokenAsync();
                 if (token is null) return null;
-                using var request = new HttpRequestMessage(HttpMethod.Patch, ApiClient.BaseUrl + $"/api/agent/sessions/{Uri.EscapeDataString(sessionId)}");
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-                var payload = new Dictionary<string, object>();
-                if (title is not null) payload["title"] = title;
-                if (isPinned.HasValue) payload["isPinned"] = isPinned.Value;
-                request.Content = JsonContent.Create(payload, options: JsonOptions);
-                using var response = await Http.SendAsync(request);
-                if (!response.IsSuccessStatusCode) return null;
-                return JsonSerializer.Deserialize<AgentSessionInfo>(await response.Content.ReadAsStringAsync(), JsonOptions);
+                for (int attempt = 0; attempt < 2; attempt++)
+                {
+                    using var request = new HttpRequestMessage(HttpMethod.Patch, ApiClient.BaseUrl + $"/api/agent/sessions/{Uri.EscapeDataString(sessionId)}");
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                    var payload = new Dictionary<string, object>();
+                    if (title is not null) payload["title"] = title;
+                    if (isPinned.HasValue) payload["isPinned"] = isPinned.Value;
+                    request.Content = JsonContent.Create(payload, options: JsonOptions);
+                    using var response = await Http.SendAsync(request);
+                    if (attempt == 0 && response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+                    {
+                        if (!await SubscriptionManager.Instance.ReactivateStoredKeyIfNeededAsync()) return null;
+                        token = SubscriptionManager.Instance.JwtToken;
+                        if (string.IsNullOrWhiteSpace(token)) return null;
+                        continue;
+                    }
+                    if (!response.IsSuccessStatusCode) return null;
+                    return JsonSerializer.Deserialize<AgentSessionInfo>(await response.Content.ReadAsStringAsync(), JsonOptions);
+                }
+                return null;
             }
             catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)
             {

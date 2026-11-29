@@ -92,6 +92,34 @@ public sealed class GitDiffCollectorTests : IDisposable
         Assert.Contains("\\ No newline at end of file", patch);
     }
 
+    [Fact]
+    public async Task CleanTreeCapturesExplicitlyEligibleCommit()
+    {
+        File.WriteAllText(Path.Combine(_root, "committed.txt"), "agent change\n");
+        Git("add", "."); Git("commit", "-m", "agent change");
+        var start = new ProcessStartInfo("git") { WorkingDirectory = _root, RedirectStandardOutput = true, UseShellExecute = false };
+        start.ArgumentList.Add("rev-parse"); start.ArgumentList.Add("HEAD");
+        using var process = Process.Start(start)!;
+        string commit = (await process.StandardOutput.ReadToEndAsync()).Trim();
+        await process.WaitForExitAsync();
+        var result = await new GitDiffCollector().CollectAsync(new() { request_id = "commit", candidate_paths = new() { _root },
+            eligible_commits = new() { new() { root = _root, commit = commit } } }, CancellationToken.None);
+        var patch = Assert.Single(result.repositories);
+        Assert.Equal("commit", patch.scope);
+        Assert.Equal(commit, patch.commit);
+        Assert.Contains("+agent change", patch.patch);
+    }
+
+    [Fact]
+    public async Task UntrackedCrLfIsNormalizedBeforeTrimming()
+    {
+        File.WriteAllText(Path.Combine(_root, "crlf.txt"), "a\r\nb\r\n");
+        var result = await new GitDiffCollector().CollectAsync(new() { request_id = "crlf", candidate_paths = new() { _root } }, CancellationToken.None);
+        string patch = Assert.Single(result.repositories).patch;
+        Assert.Contains("@@ -0,0 +1,2 @@\n+a\n+b\n", patch);
+        Assert.DoesNotContain("\r", patch);
+    }
+
     private void Git(params string[] args)
     {
         var start = new ProcessStartInfo("git") { WorkingDirectory = _root, RedirectStandardError = true, UseShellExecute = false };

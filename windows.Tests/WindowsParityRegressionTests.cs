@@ -24,4 +24,13 @@ public sealed class WindowsParityRegressionTests
         Assert.Contains("\"fileCount\":1", json);
         Assert.DoesNotContain("file_count", json);
     }
+    [Fact]
+    public void BaselineTimestampUsesServerContract()
+    {
+        var baseline = new GitTurnBaseline { captured_at = "2026-11-29T00:00:00Z" };
+        string json = JsonSerializer.Serialize(baseline);
+        Assert.Contains("\"capturedAt\":", json);
+        Assert.DoesNotContain("captured_at", json);
+        Assert.Equal(baseline.captured_at, JsonSerializer.Deserialize<GitTurnBaseline>(json)!.captured_at);
+    }
 }

@@ -19,7 +19,7 @@ namespace OmniKey.Windows.Diffs
         public bool? discover_worktrees { get; set; }
     }
     internal sealed class GitEligibleCommit { public string root { get; set; } = ""; public string commit { get; set; } = ""; }
-    internal sealed class GitTurnBaseline { public string root { get; set; } = ""; public string? head { get; set; } public string captured_at { get; set; } = ""; public string source { get; set; } = "turn_start"; }
+    internal sealed class GitTurnBaseline { public string root { get; set; } = ""; public string? head { get; set; } [JsonPropertyName("capturedAt")] public string captured_at { get; set; } = ""; public string source { get; set; } = "turn_start"; }
     internal sealed class GitDiffRepositoryPatch
     {
         public string root { get; set; } = "";

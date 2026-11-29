@@ -27,7 +27,7 @@ namespace OmniKey.Windows.Diffs
             try
             {
                 var resolved = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                foreach (string candidate in request.candidate_paths.Concat(request.baselines?.Select(x => x.root) ?? Array.Empty<string>()))
+                foreach (string candidate in request.candidate_paths.Concat(request.baselines?.Select(x => x.root) ?? Array.Empty<string>()).Concat(request.eligible_commits?.Select(x => x.root) ?? Array.Empty<string>()))
                 {
                     string? root = await ResolveRootAsync(candidate, cancellationToken);
                     if (root is not null) resolved[root] = candidate;
@@ -80,6 +80,18 @@ namespace OmniKey.Windows.Diffs
                 patch += untracked;
                 bytes += Encoding.UTF8.GetByteCount(patch);
                 if (bytes > MaxPatchBytes) throw new InvalidOperationException("Changes exceed snapshot size limit.");
+                if (baseline is null && patch.Length == 0)
+                {
+                    foreach (var eligible in (request.eligible_commits ?? new()).Where(item => PathEquals(item.root, root)).Take(32))
+                    {
+                        if (!System.Text.RegularExpressions.Regex.IsMatch(eligible.commit, "^[0-9a-fA-F]{40}$")) continue;
+                        string commitPatch = await GitAsync(root, new[] { "show", "--format=", "--binary", "--no-ext-diff", eligible.commit, "--", "." }, token);
+                        bytes += Encoding.UTF8.GetByteCount(commitPatch);
+                        if (bytes > MaxPatchBytes) throw new InvalidOperationException("Changes exceed snapshot size limit.");
+                        if (commitPatch.Length > 0) patches.Add(new() { root = root, patch = commitPatch, scope = "commit", commit = eligible.commit });
+                    }
+                    continue;
+                }
                 if (patch.Length == 0) continue;
                 string head = (await GitAsync(root, new[] { "rev-parse", "--verify", "HEAD" }, token, true)).Trim();
                 patches.Add(new() { root = root, patch = patch, scope = baseline is null ? "working_tree" : "turn", baseline_head = baseline?.head,
@@ -223,10 +235,23 @@ namespace OmniKey.Windows.Diffs
                     {
                         token.ThrowIfCancellationRequested();
                         var info = new FileInfo(file);
+                        if ((info.Attributes & FileAttributes.ReparsePoint) != 0) continue;
                         if (++files > 300) return new(result, false, "The file count limit was reached.");
                         if (info.Length > 512 * 1024 || bytes + info.Length > MaxPatchBytes)
                             return new(result, false, "The snapshot byte limit was reached.");
-                        byte[] data = File.ReadAllBytes(file);
+                        using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+                        if (stream.Length > 512 * 1024 || bytes + stream.Length > MaxPatchBytes)
+                            return new(result, false, "The snapshot byte limit was reached.");
+                        byte[] data = new byte[stream.Length];
+                        int offset = 0;
+                        while (offset < data.Length)
+                        {
+                            token.ThrowIfCancellationRequested();
+                            int count = stream.Read(data, offset, data.Length - offset);
+                            if (count == 0) break;
+                            offset += count;
+                        }
+                        if (offset != data.Length || stream.ReadByte() != -1) return new(result, false, "A file changed while it was captured.");
                         if (data.Length != info.Length) return new(result, false, "A file changed while it was captured.");
                         if (data.Contains((byte)0)) continue;
                         result[Path.GetRelativePath(root, file).Replace('\\', '/')] = data;
@@ -259,8 +284,12 @@ namespace OmniKey.Windows.Diffs
 
         private static string UnifiedHunk(string before, string after)
         {
-            static string[] Lines(string value) => value.Length == 0 ? Array.Empty<string>() :
-                (value.EndsWith("\n", StringComparison.Ordinal) ? value[..^1] : value).Replace("\r\n", "\n").Split('\n');
+            static string[] Lines(string value)
+            {
+                string normalized = value.Replace("\r\n", "\n");
+                return normalized.Length == 0 ? Array.Empty<string>() :
+                    (normalized.EndsWith("\n", StringComparison.Ordinal) ? normalized[..^1] : normalized).Split('\n');
+            }
             string[] oldLines = Lines(before), newLines = Lines(after);
             var result = new StringBuilder($"@@ -{(oldLines.Length == 0 ? 0 : 1)},{oldLines.Length} +{(newLines.Length == 0 ? 0 : 1)},{newLines.Length} @@\n");
             foreach (string line in oldLines) result.Append('-').Append(line).Append('\n');

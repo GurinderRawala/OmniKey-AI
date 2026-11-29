@@ -35,9 +35,14 @@ namespace OmniKey.Windows.GitHub
             return string.Join("\n", evidence);
         }
 
-        internal static async Task<SessionGitHubInfo?> DiscoverAsync(IEnumerable<ChatMessage> messages, CancellationToken token = default)
+        internal static string[] SnapshotText(IEnumerable<ChatMessage> messages) =>
+            messages.SelectMany(m => new[] { m.Text }.Concat(m.Blocks.Select(b => b.Text))).ToArray();
+
+        internal static Task<SessionGitHubInfo?> DiscoverAsync(IEnumerable<ChatMessage> messages, CancellationToken token = default) =>
+            DiscoverAsync(SnapshotText(messages), token);
+
+        internal static async Task<SessionGitHubInfo?> DiscoverAsync(string[] text, CancellationToken token = default)
         {
-            string[] text = messages.SelectMany(m => new[] { m.Text }.Concat(m.Blocks.Select(b => b.Text))).ToArray();
             string root = "", repository = "";
             foreach (string path in text.SelectMany(AbsolutePaths).Distinct(StringComparer.OrdinalIgnoreCase))
             {
@@ -64,12 +69,16 @@ namespace OmniKey.Windows.GitHub
         {
             foreach (Match match in Regex.Matches(text, "(?:[A-Za-z]:\\\\|/)[^\\r\\n\\\"'`<>]+"))
             {
+                yield return match.Value;
                 string candidate = match.Value.TrimEnd('.', ',', ')', ']', '}');
                 yield return candidate;
                 // A quoted path can contain spaces; unquoted shell evidence may
                 // instead have trailing prose. Prefer the full path, then prefixes.
                 for (int end = candidate.LastIndexOf(' '); end > 0; end = candidate.LastIndexOf(' ', end - 1))
+                {
+                    yield return candidate[..end];
                     yield return candidate[..end].TrimEnd('.', ',', ')', ']', '}');
+                }
             }
         }
 

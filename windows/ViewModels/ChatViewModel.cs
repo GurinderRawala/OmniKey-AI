@@ -565,7 +565,10 @@ namespace OmniKey.Windows.ViewModels
             _gitHubDiscoveryKey = key;
             _gitHubDiscoveryCancellation?.Cancel();
             var cancellation = _gitHubDiscoveryCancellation = new CancellationTokenSource();
-            var snapshot = _model.Messages.ToList();
+            GitHubInfo = null;
+            OnPropertyChanged(nameof(HasGitHubInfo));
+            OnPropertyChanged(nameof(GitHubRepositoryUrl));
+            var snapshot = SessionGitHubDiscovery.SnapshotText(_model.Messages);
             _ = Task.Run(() => SessionGitHubDiscovery.DiscoverAsync(snapshot, cancellation.Token), cancellation.Token)
                 .ContinueWith(task =>
                 {

@@ -9,7 +9,7 @@ public sealed class SessionGitHubDiscoveryTests
     public async System.Threading.Tasks.Task DiscoverySkipsUnrelatedPathsAndOversizedPullNumbers()
     {
         string parent = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "omnikey-discovery-" + System.Guid.NewGuid().ToString("N"));
-        string repo = System.IO.Path.Combine(parent, "repo with spaces");
+        string repo = System.IO.Path.Combine(parent, "repo with spaces (copy)");
         System.IO.Directory.CreateDirectory(repo);
         try
         {
