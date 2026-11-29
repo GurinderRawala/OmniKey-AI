@@ -21,6 +21,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\windows\ViewModels\ChatScrollFollow.cs" Link="AppSources\ViewModels\ChatScrollFollow.cs" />
     <Compile Include="..\windows\ModelDisplayName.cs" Link="AppSources\ModelDisplayName.cs" />
     <Compile Include="..\windows\AgentRunner.Wire.cs" Link="AppSources\AgentRunner.Wire.cs" />
     <Compile Include="..\windows\Diffs\WorkspaceEvidence.cs" Link="AppSources\Diffs\WorkspaceEvidence.cs" />

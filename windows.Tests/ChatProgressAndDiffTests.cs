@@ -8,6 +8,42 @@ namespace OmniKey.Windows.Tests;
 
 public sealed class ChatProgressAndDiffTests
 {
+    [Theory]
+    [InlineData("Found the cause. The timer was cancelled.")]
+    [InlineData("<progress_summary>Found the cause. The timer was cancelled.</progress_summary>")]
+    public void LiveAndReplayedReasoningUseSameProgressPresentation(string raw)
+    {
+        Assert.True(ProgressMilestoneText.TrySanitizeReasoning(raw, out string text));
+        Assert.Equal("Found the cause. The timer was cancelled.", text);
+    }
+
+    [Theory]
+    [InlineData("TERMINAL OUTPUT: command log")]
+    [InlineData("COMMAND ERROR: command log")]
+    [InlineData("[terminal success] command log")]
+    [InlineData("")]
+    public void RawCommandContentIsNotProgress(string raw) =>
+        Assert.False(ProgressMilestoneText.TrySanitizeReasoning(raw, out _));
+
+    [Theory]
+    [InlineData("final_answer")]
+    [InlineData("shell_script")]
+    public void ControlContentIsNotProgress(string tag)
+    {
+        string content = "<" + tag + ">body</" + tag + ">";
+        Assert.False(ProgressMilestoneText.TrySanitizeReasoning(content, out _));
+    }
+
+    [Fact]
+    public void PlainProgressIsRedactedAndBoundedLikeTaggedProgress()
+    {
+        string raw = "Found api_key=private and sk-abcdefghijklmno " + string.Join(" ", Enumerable.Repeat("word", 170));
+        Assert.True(ProgressMilestoneText.TrySanitizeReasoning(raw, out var text));
+        Assert.DoesNotContain("private", text);
+        Assert.DoesNotContain("sk-abcdefghijklmno", text);
+        Assert.True(text.Split(' ').Length <= 150);
+    }
+
     [Fact]
     public void ThinkingPersistsThroughProseSkillsAndDiffsButNotToolActivity()
     {

@@ -19,7 +19,8 @@ namespace OmniKey.Windows.Views.Pages
         /// and scroll the transcript to the bottom — same behaviour every other
         /// modern chat app has when you re-open an old conversation.</summary>
         private bool _wasLoadingHistory;
-        private bool _isNearLatest = true;
+        private readonly ChatScrollFollow _scrollFollow = new();
+        private bool _scrollScheduled;
         private bool _loadingOlder;
         private double _olderExtent;
 
@@ -74,6 +75,7 @@ namespace OmniKey.Windows.Views.Pages
                 if (!_loadingOlder && _vm.IsLoadingOlderHistory)
                 {
                     _loadingOlder = true;
+                    _scrollFollow.Pause();
                     _olderExtent = TranscriptScroll?.ExtentHeight ?? 0;
                 }
                 else if (_loadingOlder && !_vm.IsLoadingOlderHistory)
@@ -90,23 +92,24 @@ namespace OmniKey.Windows.Views.Pages
             // a freshly opened session's transcript has been populated.
             bool now = _vm.IsLoadingHistory;
             if (_wasLoadingHistory && !now)
+            {
+                _scrollFollow.JumpToLatest();
                 ScheduleScrollToBottom();
+            }
             _wasLoadingHistory = now;
         }
 
         private void OnMessagesCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
         {
-            // A new turn (user sent OR assistant placeholder created)
-            // appended a row — keep the conversation pinned to the bottom
-            // so the user always sees the latest content, matching the UX
-            // of every other modern chat app. We deliberately do NOT
-            // auto-scroll on Replace because streaming updates the last
-            // row in place; the user may have scrolled up to read history
-            // during a streaming response and shouldn't be yanked down.
-            if (e.Action == NotifyCollectionChangedAction.Add && _isNearLatest)
-                ScheduleScrollToBottom();
-            else if (e.Action == NotifyCollectionChangedAction.Add)
-                JumpToLatestButton.Visibility = Visibility.Visible;
+            // Progress/tool blocks replace the existing assistant row, rather
+            // than adding a new message. Keep following only if the reader was
+            // already at the bottom; never interrupt older-history pagination.
+            if (_loadingOlder || _vm.IsLoadingOlderHistory) return;
+            if (e.Action is NotifyCollectionChangedAction.Add or NotifyCollectionChangedAction.Replace)
+            {
+                if (_scrollFollow.FollowsLatest) ScheduleScrollToBottom();
+                else JumpToLatestButton.Visibility = Visibility.Visible;
+            }
         }
 
         /// <summary>Defer the scroll until after the FlowDocument has finished
@@ -115,21 +118,31 @@ namespace OmniKey.Windows.Views.Pages
         /// reflects the final document height.</summary>
         private void ScheduleScrollToBottom()
         {
+            if (_scrollScheduled) return;
+            _scrollScheduled = true;
             Dispatcher.BeginInvoke(
                 System.Windows.Threading.DispatcherPriority.Loaded,
-                new System.Action(() => TranscriptScroll?.ScrollToBottom()));
+                new Action(() =>
+                {
+                    _scrollScheduled = false;
+                    if (IsLoaded && !_loadingOlder && !_vm.IsLoadingOlderHistory && _scrollFollow.FollowsLatest)
+                        TranscriptScroll?.ScrollToBottom();
+                }));
         }
 
         private void OnTranscriptScrollChanged(object sender, ScrollChangedEventArgs e)
         {
-            if (_loadingOlder) return;
-            _isNearLatest = e.VerticalOffset >= e.ExtentHeight - e.ViewportHeight - 48;
-            JumpToLatestButton.Visibility = _isNearLatest ? Visibility.Collapsed : Visibility.Visible;
+            // Nested tool/Markdown viewers bubble ScrollChanged too.
+            if (!ReferenceEquals(e.OriginalSource, TranscriptScroll) || _loadingOlder || _vm.IsLoadingOlderHistory) return;
+            if (_scrollFollow.OnScroll(e.VerticalOffset, e.ExtentHeight, e.ViewportHeight,
+                                      e.ExtentHeightChange, e.ViewportHeightChange))
+                ScheduleScrollToBottom();
+            JumpToLatestButton.Visibility = _scrollFollow.FollowsLatest ? Visibility.Collapsed : Visibility.Visible;
         }
 
         private void OnJumpToLatest(object sender, RoutedEventArgs e)
         {
-            _isNearLatest = true;
+            _scrollFollow.JumpToLatest();
             JumpToLatestButton.Visibility = Visibility.Collapsed;
             ScheduleScrollToBottom();
         }

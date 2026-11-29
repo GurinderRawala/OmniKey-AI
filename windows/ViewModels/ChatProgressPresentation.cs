@@ -18,14 +18,29 @@ internal static partial class ProgressMilestoneText
     {
         Match match = Tagged().Match(raw ?? "");
         if (!match.Success) { text = ""; return false; }
-        string candidate = match.Groups[1].Value;
+        return TrySanitizeProse(match.Groups[1].Value, out text);
+    }
+
+    // The API removes progress_summary tags before streaming and replaying
+    // agentReasoning. Only call this for prose, after control/tool routing.
+    public static bool TrySanitizeReasoning(string raw, out string text) =>
+        TrySanitize(raw, out text) || TrySanitizeProse(raw, out text);
+
+    private static bool TrySanitizeProse(string candidate, out string text)
+    {
+        text = "";
+        if (string.IsNullOrWhiteSpace(candidate)
+            || candidate.Contains("<shell_script>", StringComparison.OrdinalIgnoreCase)
+            || candidate.Contains("<final_answer>", StringComparison.OrdinalIgnoreCase)) return false;
         text = Regex.Replace(Secret().Replace(Markup().Replace(candidate, " "), "$1=[REDACTED]"), @"\s+", " ").Trim();
+        text = Regex.Replace(text, @"\bsk-[A-Za-z0-9_-]{12,}\b", "[REDACTED]");
         if (text.Length == 0) return false;
         string[] words = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         if (words.Length > WordLimit) text = string.Join(" ", words.Take(WordLimit)) + ".";
         // Progress frames are prose emitted immediately before a tool call.
         // Reject obvious command/result payloads that belong in Tool activity.
-        return !text.StartsWith("TERMINAL OUTPUT:", StringComparison.OrdinalIgnoreCase)
+        return !text.StartsWith("[terminal ", StringComparison.OrdinalIgnoreCase)
+            && !text.StartsWith("TERMINAL OUTPUT:", StringComparison.OrdinalIgnoreCase)
             && !text.StartsWith("COMMAND ERROR:", StringComparison.OrdinalIgnoreCase)
             && !text.Contains("<shell_script>", StringComparison.OrdinalIgnoreCase);
     }

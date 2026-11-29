@@ -12,6 +12,21 @@ public sealed class MarkdownEditorBindingTests
     private static string Root([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..");
 
     [Fact]
+    public void ProgressRowsStayVisibleAndStreamingReplacementsFollowReadingIntent()
+    {
+        var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", "ChatPage.xaml"));
+        var timeline = doc.Descendants().Single(e => (string?)e.Attribute("ItemsSource") == "{Binding TimelineBlocks}");
+        Assert.Null(timeline.Attribute("Visibility"));
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Text") == "{Binding ReasoningText}");
+        string page = File.ReadAllText(Path.Combine(Root(), "windows", "Views", "Pages", "ChatPage.xaml.cs"));
+        Assert.Contains("NotifyCollectionChangedAction.Replace", page);
+        Assert.Contains("ReferenceEquals(e.OriginalSource, TranscriptScroll)", page);
+        Assert.Contains("_scrollFollow.FollowsLatest", page);
+        string vm = File.ReadAllText(Path.Combine(Root(), "windows", "ViewModels", "ChatViewModel.cs"));
+        Assert.Contains("ReasoningText => ProgressMilestoneText.TrySanitizeReasoning", vm);
+    }
+
+    [Fact]
     public void ChatTimelineAndSetupUseBoundedSeparateLayoutRegions()
     {
         var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", "ChatPage.xaml"));

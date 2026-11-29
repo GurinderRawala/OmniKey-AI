@@ -1364,9 +1364,9 @@ namespace OmniKey.Windows.ViewModels
             _ => GetBrush("Nord.SecondaryTextBrush"),
         };
 
-        public bool IsProgressMilestone => Kind == ChatBlockKind.AgentReasoning && !IsSkillNotice && ProgressMilestoneText.TrySanitize(Text, out _);
-        public string ReasoningText => ProgressMilestoneText.TrySanitize(Text, out string prose) ? prose : Text;
-        public string ProgressText => ProgressMilestoneText.TrySanitize(Text, out string text) ? text : "";
+        public bool IsProgressMilestone => Kind == ChatBlockKind.AgentReasoning && !IsSkillNotice && ProgressMilestoneText.TrySanitizeReasoning(Text, out _);
+        public string ReasoningText => ProgressMilestoneText.TrySanitizeReasoning(Text, out string prose) ? prose : "";
+        public string ProgressText => ProgressMilestoneText.TrySanitizeReasoning(Text, out string text) ? text : "";
         public bool IsToolActivity => ChatThinkingPresentation.IsToolActivity(Kind);
         public string ToolStatusLabel => ToolActivityPresentation.Label(Kind, Text, IsActive);
         public bool IsCode => Kind is ChatBlockKind.ShellCommand or ChatBlockKind.TerminalOutput;

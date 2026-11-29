@@ -35,3 +35,9 @@ Reasoning and progress milestones remain visible in a chronological timeline alo
 rows. Expand a tool row to select/copy its details; expansion survives streaming refreshes. Skills,
 changes, and final answers retain their dedicated views. Composer setup pickers wrap on their own
 row above context/send controls so they do not compete for width on smaller windows.
+
+Progress presentation accepts both tagged summaries and the plain-text prose actually emitted by
+our API (including replayed history), with the same redaction and length cap. A reader following
+the latest message stays at the bottom when streaming replaces the assistant row; layout growth
+and nested tool-view scroll events do not change that intent. Scrolling up or loading older history
+pauses following until the reader returns to the bottom or chooses Jump to latest.
