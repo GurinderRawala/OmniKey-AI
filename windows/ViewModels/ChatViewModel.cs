@@ -1203,7 +1203,8 @@ namespace OmniKey.Windows.ViewModels
         public IReadOnlyList<ChatBlockRow> ToolActivities { get; }
         public bool HasProgressMilestones => ProgressMilestones.Count > 0;
         public bool HasToolActivities => ToolActivities.Count > 0;
-        public string ToolDisclosureLabel => ToolActivities.LastOrDefault()?.ToolStatusLabel ?? "Tool activity";
+        public string ToolDisclosureLabel => (ToolActivities.LastOrDefault(tool => tool.IsActive) ?? ToolActivities.LastOrDefault())?.ToolStatusLabel ?? "Tool activity";
+        public IEnumerable<ChatBlockRow> ProgressRows => TimelineBlocks.Where(block => block.IsReasoning);
         public bool HasSkillNotices => SkillNotices.Count > 0;
         public IReadOnlyList<ChatBlockRow> TimelineBlocks { get; }
         public IReadOnlyList<ChatBlockRow> ThinkingBlocks { get; }

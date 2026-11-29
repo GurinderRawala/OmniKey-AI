@@ -194,9 +194,8 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                         <Grid Grid.Column="0" Margin="0,0,7,0" VerticalAlignment="Center">
-                            <ui:SymbolIcon FontSize="12" Foreground="{Binding AccentBrush}" Symbol="{Binding IconGlyph}"
+                            <ui:SymbolIcon FontSize="11.5" Foreground="{Binding AccentBrush}" Symbol="{Binding IconGlyph}"
                                            Visibility="{Binding IsActive, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
                             <ui:ProgressRing Width="13" Height="13" IsIndeterminate="{Binding IsActive}"
                                              Visibility="{Binding IsActive, Converter={StaticResource BooleanToVisibilityConverter}}"
@@ -426,29 +425,20 @@
                     </DataTemplate></ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <!-- Reasoning, progress and tool calls retain their arrival order. -->
-                <ItemsControl Margin="0,4,0,4" ItemsSource="{Binding TimelineBlocks}"
-                              HorizontalContentAlignment="Stretch">
-                    <ItemsControl.ItemContainerStyle>
-                        <Style TargetType="ContentPresenter"><Setter Property="HorizontalAlignment" Value="Stretch" /></Style>
-                    </ItemsControl.ItemContainerStyle>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:ChatBlockRow}">
-                            <ContentControl Content="{Binding}" HorizontalContentAlignment="Stretch">
-                                <ContentControl.Style>
-                                    <Style TargetType="ContentControl">
-                                        <Setter Property="ContentTemplate" Value="{StaticResource TimelineRowTemplate}" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsReasoning}" Value="True">
-                                                <Setter Property="ContentTemplate" Value="{StaticResource ReasoningRowTemplate}" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ContentControl.Style>
-                            </ContentControl>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <!-- Match macOS: compact activity disclosure, then chronological progress prose. -->
+                <Expander x:Name="ToolsDisclosure" IsExpanded="{Binding IsToolsExpanded, Mode=TwoWay}"
+                          Margin="0,4,0,8" HorizontalContentAlignment="Stretch"
+                          Foreground="{DynamicResource Nord.PrimaryTextBrush}" FontSize="11.5"
+                          Visibility="{Binding HasToolActivities, Converter={StaticResource BooleanToVisibilityConverter}}"
+                          AutomationProperties.Name="{Binding ToolDisclosureLabel}">
+                    <Expander.Header><TextBlock Text="{Binding ToolDisclosureLabel}" FontSize="11.5"
+                        Foreground="{DynamicResource Nord.PrimaryTextBrush}" TextTrimming="CharacterEllipsis" /></Expander.Header>
+                    <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding ToolActivities}" ItemTemplate="{StaticResource TimelineRowTemplate}" />
+                    </ScrollViewer>
+                </Expander>
+                <ItemsControl Margin="0,4,0,4" ItemsSource="{Binding ProgressRows}"
+                              ItemTemplate="{StaticResource ReasoningRowTemplate}" HorizontalContentAlignment="Stretch" />
 
                 <!-- Inline plain assistant text (when no blocks at all) -->
                 <TextBlock
@@ -613,7 +603,7 @@
                     <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="8,0,0,0">
                         <Ellipse Width="6" Height="6" Margin="0,0,6,0" Fill="{StaticResource Nord.AccentBrush}" ToolTip="Current group"
                                  Visibility="{Binding IsActive, Converter={StaticResource BooleanToVisibilityConverter}}" AutomationProperties.Name="Current group" />
-                        <ui:ProgressRing Width="12" Height="12" IsIndeterminate="{Binding IsRunning}" ToolTip="Group has a running session"
+                        <Ellipse Width="6" Height="6" Fill="{DynamicResource Nord.AccentBlueBrush}" VerticalAlignment="Center" ToolTip="Group has a running session"
                                          Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibilityConverter}}" AutomationProperties.Name="Group has a running session" />
                     </StackPanel>
                     <TextBlock
@@ -692,28 +682,17 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <!-- Active session indicator bar -->
-                    <Border
-                        Grid.Column="0"
-                        Width="3"
-                        Margin="2,4,0,4"
-                        Background="{StaticResource Nord.AccentBrush}"
-                        CornerRadius="2">
-                        <Border.Style>
-                            <Style TargetType="Border">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                        <Setter Property="Visibility" Value="Visible" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Border.Style>
-                    </Border>
+                    <!-- Selected or running sessions use a quiet blue dot. -->
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <ui:ProgressRing Width="12" Height="12" Margin="8,0,0,0" IsIndeterminate="{Binding IsRunning}"
-                                         Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                         ToolTip="Session is running" AutomationProperties.Name="Session is running" />
+                        <Ellipse Width="6" Height="6" Margin="8,0,0,0" Fill="{DynamicResource Nord.AccentBlueBrush}" VerticalAlignment="Center"
+                                         ToolTip="Selected or running session" AutomationProperties.Name="Selected or running session">
+                            <Ellipse.Style><Style TargetType="Ellipse"><Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsActive}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding IsRunning}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style></Ellipse.Style>
+                        </Ellipse>
                         <ui:SymbolIcon Margin="8,0,0,0" Width="14" FontSize="10" Foreground="{StaticResource Nord.AccentBrush}" Symbol="Pin24"
                                        Visibility="{Binding IsPinned, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     </StackPanel>
@@ -1228,7 +1207,7 @@
 
                     <!-- Bottom toolbar: task chip + context indicator + send/stop -->
                     <Grid Grid.Row="1" Margin="12,4,12,12">
-                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
@@ -1237,7 +1216,8 @@
                         </Grid.ColumnDefinitions>
 
                         <!-- Composer pickers cluster (task instruction + project) -->
-                        <WrapPanel Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="4" Margin="0,0,0,8" VerticalAlignment="Center">
+                        <ScrollViewer Grid.Column="0" VerticalAlignment="Center" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
 
                                                 <!-- Task-instruction pill.
                                                      Two mutually-exclusive faces:
@@ -1617,7 +1597,8 @@
                             </StackPanel>
                         </Border>
 
-                        </WrapPanel>
+                        </StackPanel>
+                        </ScrollViewer>
 
                         <!-- Spacer between left chip and right cluster -->
                         <Border Grid.Column="1" Width="8" />
@@ -1625,7 +1606,7 @@
                         <!-- Remaining context window — compact ring; tooltip
                              shows the exact tokens-left numbers. -->
                         <ctl:ContextRing
-                            Grid.Row="1" Grid.Column="2"
+                            Grid.Column="2"
                             Width="16"
                             Height="16"
                             Margin="0,0,12,0"
@@ -1638,7 +1619,7 @@
                             Visibility="{Binding HasContextSummary, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
                         <!-- Send / Steer / Stop -->
-                        <Grid Grid.Row="1" Grid.Column="3">
+                        <Grid Grid.Column="3">
                             <ui:Button
                                 Width="36"
                                 Height="36"

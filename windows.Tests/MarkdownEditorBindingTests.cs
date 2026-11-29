@@ -18,10 +18,9 @@ public sealed class MarkdownEditorBindingTests
     {
         var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", "ChatPage.xaml"));
         var template = doc.Descendants().Single(e => (string?)e.Attribute(X + "Key") == key);
-        var ring = Assert.Single(template.Descendants(), e => e.Name.LocalName == "ProgressRing");
-        Assert.Equal("{Binding IsRunning}", (string?)ring.Attribute("IsIndeterminate"));
-        Assert.Equal("{Binding IsRunning, Converter={StaticResource BooleanToVisibilityConverter}}", (string?)ring.Attribute("Visibility"));
-        Assert.NotNull(ring.Attribute("AutomationProperties.Name"));
+        Assert.DoesNotContain(template.Descendants(), e => e.Name.LocalName == "ProgressRing");
+        Assert.Contains(template.Descendants(), e => e.Name.LocalName == "Ellipse" && (string?)e.Attribute("Fill") == "{DynamicResource Nord.AccentBlueBrush}");
+        Assert.Contains(template.Descendants().Attributes(), a => a.Value.Contains("Binding IsRunning"));
         Assert.Contains(template.Descendants().Attributes(), a => a.Value.Contains("Binding IsActive"));
     }
 
@@ -55,7 +54,7 @@ public sealed class MarkdownEditorBindingTests
     public void ProgressRowsStayVisibleAndStreamingReplacementsFollowReadingIntent()
     {
         var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", "ChatPage.xaml"));
-        var timeline = doc.Descendants().Single(e => (string?)e.Attribute("ItemsSource") == "{Binding TimelineBlocks}");
+        var timeline = doc.Descendants().Single(e => (string?)e.Attribute("ItemsSource") == "{Binding ProgressRows}");
         Assert.Null(timeline.Attribute("Visibility"));
         Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Text") == "{Binding ReasoningText}");
         string page = File.ReadAllText(Path.Combine(Root(), "windows", "Views", "Pages", "ChatPage.xaml.cs"));
@@ -72,16 +71,22 @@ public sealed class MarkdownEditorBindingTests
         var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", "ChatPage.xaml"));
         var transcript = doc.Descendants().Single(e => (string?)e.Attribute(X + "Name") == "TranscriptScroll");
         Assert.Equal("Stretch", (string?)transcript.Attribute("HorizontalContentAlignment"));
-        var timeline = doc.Descendants().Single(e => (string?)e.Attribute("ItemsSource") == "{Binding TimelineBlocks}");
+        var timeline = doc.Descendants().Single(e => (string?)e.Attribute("ItemsSource") == "{Binding ProgressRows}");
         Assert.Null(timeline.Attribute("Visibility"));
         Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("IsIndeterminate") == "{Binding IsAwaitingTool}");
         Assert.DoesNotContain(doc.Descendants(), e => (string?)e.Attribute("Text") == "{Binding ThinkingHeaderText}");
         var tools = doc.Descendants().Single(e => (string?)e.Attribute(X + "Key") == "TimelineRowTemplate");
         Assert.Contains(tools.Descendants(), e => (string?)e.Attribute("Text") == "{Binding Text, Mode=OneWay}" && (string?)e.Attribute("IsReadOnly") == "True");
         Assert.DoesNotContain(tools.Descendants(), e => e.Name.LocalName == "Button.Template");
-        var setup = doc.Descendants().Single(e => e.Name.LocalName == "WrapPanel" && (string?)e.Attribute("Grid.ColumnSpan") == "4");
-        Assert.Equal("0", (string?)setup.Attribute("Grid.Row"));
-        Assert.Contains(setup.Parent!.Elements(), e => e.Name.LocalName == "Grid" && (string?)e.Attribute("Grid.Column") == "3" && (string?)e.Attribute("Grid.Row") == "1");
+        var setup = doc.Descendants().Single(e => e.Name.LocalName == "ScrollViewer" && (string?)e.Attribute("Grid.Column") == "0" && (string?)e.Attribute("HorizontalScrollBarVisibility") == "Auto");
+        Assert.Null(setup.Attribute("Grid.Row"));
+        Assert.DoesNotContain(setup.Parent!.Elements(), e => e.Name.LocalName == "Grid.RowDefinitions");
+        Assert.Contains(setup.Parent.Elements(), e => e.Name.LocalName == "Grid" && (string?)e.Attribute("Grid.Column") == "3" && e.Attribute("Grid.Row") == null);
+        var disclosure = doc.Descendants().Single(e => (string?)e.Attribute(X + "Name") == "ToolsDisclosure");
+        Assert.Equal("{Binding IsToolsExpanded, Mode=TwoWay}", (string?)disclosure.Attribute("IsExpanded"));
+        Assert.Equal("11.5", (string?)disclosure.Attribute("FontSize"));
+        Assert.Contains(disclosure.Descendants(), e => (string?)e.Attribute("ItemsSource") == "{Binding ToolActivities}");
+        Assert.Contains(disclosure.ElementsAfterSelf(), e => (string?)e.Attribute("ItemsSource") == "{Binding ProgressRows}");
     }
 
     [Theory]
@@ -156,7 +161,7 @@ public sealed class MarkdownEditorBindingTests
         var button = doc.Descendants().Single(e => (string?)e.Attribute(X + "Name") == "SessionPullRequestsButton");
         Assert.Equal("StackPanel", button.Parent!.Name.LocalName);
         Assert.Equal("1", (string?)button.Parent.Attribute("Grid.Column"));
-        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("ItemsSource") == "{Binding TimelineBlocks}");
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("ItemsSource") == "{Binding ProgressRows}");
         Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Text") == "{Binding ReasoningText}");
         Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Text") == "{Binding ToolStatusLabel}");
         Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Text") == "{Binding ChangesTitle}");
