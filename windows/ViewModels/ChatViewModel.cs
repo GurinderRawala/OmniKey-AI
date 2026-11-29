@@ -940,6 +940,10 @@ namespace OmniKey.Windows.ViewModels
             if (_toolsExpandedByMessage.TryGetValue(row.Source.Id, out var toolsExpanded))
                 row.IsToolsExpanded = toolsExpanded;
 
+            if (_toolHistoryByMessage.TryGetValue(row.Source.Id, out var history))
+                row.VisibleToolCount = history.Visible <= ToolActivityPagination.PageSize ? ToolActivityPagination.PageSize
+                    : Math.Max(history.Visible, history.Visible + row.ToolActivities.Count - history.Total);
+            _toolHistoryByMessage[row.Source.Id] = (row.VisibleToolCount, row.ToolActivities.Count);
             row.PropertyChanged += OnRowPropertyChanged;
 
             foreach (var block in row.TimelineBlocks)
@@ -964,6 +968,8 @@ namespace OmniKey.Windows.ViewModels
                 _thinkingExpandedByMessage[row.Source.Id] = row.IsThinkingExpanded;
             else if (e.PropertyName == nameof(ChatMessageRow.IsToolsExpanded))
                 _toolsExpandedByMessage[row.Source.Id] = row.IsToolsExpanded;
+            else if (e.PropertyName == nameof(ChatMessageRow.VisibleToolCount))
+                _toolHistoryByMessage[row.Source.Id] = (row.VisibleToolCount, row.ToolActivities.Count);
         }
 
         private void OnBlockPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -1052,6 +1058,7 @@ namespace OmniKey.Windows.ViewModels
 
         /// <summary>Keep the tools disclosure independent from Thinking across row rebuilds.</summary>
         private readonly Dictionary<Guid, bool> _toolsExpandedByMessage = new();
+        private readonly Dictionary<Guid, (int Visible, int Total)> _toolHistoryByMessage = new();
 
         /// <summary>Per-block persisted "expanded" flag. Same rationale as
         /// <see cref="_thinkingExpandedByMessage"/> but for individual
@@ -1203,6 +1210,17 @@ namespace OmniKey.Windows.ViewModels
         public IReadOnlyList<ChatBlockRow> ToolActivities { get; }
         public bool HasProgressMilestones => ProgressMilestones.Count > 0;
         public bool HasToolActivities => ToolActivities.Count > 0;
+        public IEnumerable<ChatBlockRow> VisibleToolActivities => ToolActivities.Skip(ToolActivityPagination.StartIndex(ToolActivities.Count, VisibleToolCount));
+        public bool HasMoreToolActivities => ToolActivityPagination.StartIndex(ToolActivities.Count, VisibleToolCount) > 0;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(VisibleToolActivities))]
+        [NotifyPropertyChangedFor(nameof(HasMoreToolActivities))]
+        [NotifyCanExecuteChangedFor(nameof(ShowMoreToolsCommand))]
+        private int visibleToolCount = ToolActivityPagination.PageSize;
+
+        [RelayCommand(CanExecute = nameof(HasMoreToolActivities))]
+        private void ShowMoreTools() => VisibleToolCount = ToolActivityPagination.NextCount(ToolActivities.Count, VisibleToolCount);
         public string ToolDisclosureLabel => (ToolActivities.LastOrDefault(tool => tool.IsActive) ?? ToolActivities.LastOrDefault())?.ToolStatusLabel ?? "Tool activity";
         public IEnumerable<ChatBlockRow> ProgressRows => TimelineBlocks.Where(block => block.IsReasoning);
         public bool HasSkillNotices => SkillNotices.Count > 0;

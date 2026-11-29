@@ -85,7 +85,7 @@ public sealed class MarkdownEditorBindingTests
         var disclosure = doc.Descendants().Single(e => (string?)e.Attribute(X + "Name") == "ToolsDisclosure");
         Assert.Equal("{Binding IsToolsExpanded, Mode=TwoWay}", (string?)disclosure.Attribute("IsExpanded"));
         Assert.Equal("11.5", (string?)disclosure.Attribute("FontSize"));
-        Assert.Contains(disclosure.Descendants(), e => (string?)e.Attribute("ItemsSource") == "{Binding ToolActivities}");
+        Assert.Contains(disclosure.Descendants(), e => (string?)e.Attribute("ItemsSource") == "{Binding VisibleToolActivities}");
         Assert.Contains(disclosure.ElementsAfterSelf(), e => (string?)e.Attribute("ItemsSource") == "{Binding ProgressRows}");
     }
 
