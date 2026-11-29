@@ -1,0 +1,19 @@
+<Window x:Class="OmniKey.Windows.Views.SessionDiffWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="OmniKey AI · Changes" Width="980" Height="720" MinWidth="680" MinHeight="460"
+        Background="{StaticResource Nord.BackgroundBrush}" WindowStartupLocation="CenterOwner">
+    <Grid Margin="16">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,12">
+            <TextBlock x:Name="StatusText" VerticalAlignment="Center" Foreground="{StaticResource Nord.SecondaryTextBrush}" Text="Loading saved changes…"/>
+            <ComboBox x:Name="LayoutPicker" Width="110" HorizontalAlignment="Right" SelectionChanged="OnLayoutChanged">
+                <ComboBoxItem Content="Unified" Tag="unified" IsSelected="True"/><ComboBoxItem Content="Split" Tag="split"/>
+            </ComboBox>
+        </DockPanel>
+        <Border Grid.Row="1" Background="{StaticResource Nord.SurfaceBrush}" BorderBrush="{StaticResource Nord.BorderBrush}" BorderThickness="1" CornerRadius="8">
+            <WebBrowser x:Name="Browser" Visibility="Collapsed"/>
+        </Border>
+        <TextBlock x:Name="ErrorText" Grid.Row="1" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource Nord.SecondaryTextBrush}"/>
+    </Grid>
+</Window>

@@ -22,6 +22,9 @@
 
   <ItemGroup>
     <Compile Include="..\windows\AgentRunner.Wire.cs" Link="AppSources\AgentRunner.Wire.cs" />
+    <Compile Include="..\windows\Diffs\GitDiffModels.cs" Link="AppSources\Diffs\GitDiffModels.cs" />
+    <Compile Include="..\windows\Diffs\GitDiffCollector.cs" Link="AppSources\Diffs\GitDiffCollector.cs" />
+    <Compile Include="..\windows\GitHub\SessionGitHubDiscovery.cs" Link="AppSources\GitHub\SessionGitHubDiscovery.cs" />
     <Compile Include="..\windows\Skills\*.cs" Link="AppSources\Skills\%(Filename)%(Extension)" />
     <Compile Include="..\windows\ViewModels\SkillsViewModel.cs" Link="AppSources\ViewModels\SkillsViewModel.cs" />
     <Compile Include="..\windows\ViewModels\ChatRowRefresh.cs" Link="AppSources\ViewModels\ChatRowRefresh.cs" />

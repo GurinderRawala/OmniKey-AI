@@ -4,6 +4,7 @@ using System.Net.WebSockets;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using OmniKey.Windows.Diffs;
 using OmniKey.Windows.Skills;
 
 namespace OmniKey.Windows
@@ -316,12 +317,17 @@ namespace OmniKey.Windows
                     // Every frame below goes through AgentFrameRouter, which
                     // consumes skill_status notices before shell/final parsing.
                     supports_skill_status = true,
+                    supports_git_diff = true,
+                    supports_git_turn_diff = true,
+                    supports_agent_patches = false,
+                    supports_filesystem_diff = true,
                 };
 
                 await handle.SendWebSocketMessageAsync(initial, cts.Token);
 
                 // Fresh per turn: notice dedup never survives a new turn.
                 var skillTracker = new SkillStatusTracker();
+                var diffCollector = new GitDiffCollector();
 
                 while (ws.State == WebSocketState.Open && !cts.Token.IsCancellationRequested)
                 {
@@ -336,6 +342,19 @@ namespace OmniKey.Windows
 
                     var action = AgentFrameRouter.ForChat(raw, skillTracker);
                     var msg = action.Message;
+                    if (msg?.git_diff_request is { } diffRequest)
+                    {
+                        GitDiffResponse response = await diffCollector.CollectAsync(diffRequest, cts.Token);
+                        await handle.SendWebSocketMessageAsync(new AgentRunner.AgentMessage
+                        {
+                            session_id = msg.session_id ?? sessionId,
+                            sender = "client",
+                            content = "",
+                            platform = "windows",
+                            git_diff_response = response,
+                        }, cts.Token);
+                        continue;
+                    }
 
                     switch (action.Kind)
                     {
@@ -368,6 +387,8 @@ namespace OmniKey.Windows
                             continue;
 
                         case AgentFrameKind.FinalAnswer:
+                            if (msg?.session_diff is { IsViewable: true } savedDiff)
+                                onBlock(new ChatBlock(ChatBlockKind.SessionDiff, "", savedDiff));
                             await AgentRunner.CloseWebSocketAsync(ws);
                             onFinal(action.Text);
                             return;

@@ -1,3 +1,4 @@
+using System;
 using System.ComponentModel;
 using System.Collections.Specialized;
 using System.Windows;
@@ -18,6 +19,9 @@ namespace OmniKey.Windows.Views.Pages
         /// and scroll the transcript to the bottom — same behaviour every other
         /// modern chat app has when you re-open an old conversation.</summary>
         private bool _wasLoadingHistory;
+        private bool _isNearLatest = true;
+        private bool _loadingOlder;
+        private double _olderExtent;
 
         public ChatPage()
         {
@@ -63,6 +67,21 @@ namespace OmniKey.Windows.Views.Pages
 
         private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
+            if (e.PropertyName == nameof(ChatViewModel.IsLoadingOlderHistory))
+            {
+                if (!_loadingOlder && _vm.IsLoadingOlderHistory)
+                {
+                    _loadingOlder = true;
+                    _olderExtent = TranscriptScroll?.ExtentHeight ?? 0;
+                }
+                else if (_loadingOlder && !_vm.IsLoadingOlderHistory)
+                {
+                    _loadingOlder = false;
+                    Dispatcher.BeginInvoke(new System.Action(() =>
+                        TranscriptScroll?.ScrollToVerticalOffset(TranscriptScroll.VerticalOffset + Math.Max(0, TranscriptScroll.ExtentHeight - _olderExtent))));
+                }
+                return;
+            }
             if (e.PropertyName != nameof(ChatViewModel.IsLoadingHistory)) return;
 
             // We only care about the true → false edge — that's the moment
@@ -82,8 +101,10 @@ namespace OmniKey.Windows.Views.Pages
             // auto-scroll on Replace because streaming updates the last
             // row in place; the user may have scrolled up to read history
             // during a streaming response and shouldn't be yanked down.
-            if (e.Action == NotifyCollectionChangedAction.Add)
+            if (e.Action == NotifyCollectionChangedAction.Add && _isNearLatest)
                 ScheduleScrollToBottom();
+            else if (e.Action == NotifyCollectionChangedAction.Add)
+                JumpToLatestButton.Visibility = Visibility.Visible;
         }
 
         /// <summary>Defer the scroll until after the FlowDocument has finished
@@ -95,6 +116,20 @@ namespace OmniKey.Windows.Views.Pages
             Dispatcher.BeginInvoke(
                 System.Windows.Threading.DispatcherPriority.Loaded,
                 new System.Action(() => TranscriptScroll?.ScrollToBottom()));
+        }
+
+        private void OnTranscriptScrollChanged(object sender, ScrollChangedEventArgs e)
+        {
+            if (_loadingOlder) return;
+            _isNearLatest = e.VerticalOffset >= e.ExtentHeight - e.ViewportHeight - 48;
+            JumpToLatestButton.Visibility = _isNearLatest ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void OnJumpToLatest(object sender, RoutedEventArgs e)
+        {
+            _isNearLatest = true;
+            JumpToLatestButton.Visibility = Visibility.Collapsed;
+            ScheduleScrollToBottom();
         }
 
         private void OnComposerKeyDown(object sender, KeyEventArgs e)

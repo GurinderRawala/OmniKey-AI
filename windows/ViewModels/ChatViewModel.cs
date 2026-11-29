@@ -9,6 +9,10 @@ using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OmniKey.Windows.Skills;
+using OmniKey.Windows.Diffs;
+using OmniKey.Windows.Views;
+using OmniKey.Windows.GitHub;
+using System.Diagnostics;
 
 namespace OmniKey.Windows.ViewModels
 {
@@ -64,6 +68,10 @@ namespace OmniKey.Windows.ViewModels
         [ObservableProperty] private string? lastErrorMessage;
         [ObservableProperty] private string sessionSearchQuery = string.Empty;
         [ObservableProperty] private int trimmedOlderMessageCount;
+        [ObservableProperty] private bool hasMoreHistory;
+        [ObservableProperty] private bool isLoadingOlderHistory;
+        [ObservableProperty] private string? olderHistoryError;
+        [ObservableProperty] private SessionGitHubInfo? gitHubInfo;
         [ObservableProperty] private AgentSessionInfo? selectedSession;
         [ObservableProperty] private bool isSidebarCollapsed;
         [ObservableProperty] private bool isCustomAgentModelEditorOpen;
@@ -255,6 +263,8 @@ namespace OmniKey.Windows.ViewModels
         public bool IsSteeringState => IsRunning && !IsInputEmpty;
         public string ComposerPlaceholder => IsRunning ? "Steer the current task..." : "Ask OmniAgent anything...";
         public string SendButtonToolTip => IsSteeringState ? "Steer current task (Enter)" : "Send (Enter)";
+        public bool HasGitHubInfo => GitHubInfo is not null;
+        public string? GitHubRepositoryUrl => GitHubInfo is null ? null : "https://github.com/" + GitHubInfo.Repository;
         public bool HasError => !string.IsNullOrWhiteSpace(LastErrorMessage);
         public bool HasNoMessages => Messages.Count == 0;
         public bool HasSearchQuery => !string.IsNullOrWhiteSpace(SessionSearchQuery);
@@ -483,6 +493,21 @@ namespace OmniKey.Windows.ViewModels
         }
 
         [RelayCommand]
+        private void RenameSession(AgentSessionInfo? session)
+        {
+            if (session is null) return;
+            string? value = Microsoft.VisualBasic.Interaction.InputBox("Enter a new chat title", "Rename chat", session.Title);
+            if (value is not null && value.Trim() != session.Title) _model.RenameSession(session, value);
+        }
+
+        [RelayCommand]
+        private void TogglePinSession(AgentSessionInfo? session)
+        {
+            if (session is null) return;
+            _model.SetSessionPinned(session, !session.IsPinned);
+        }
+
+        [RelayCommand]
         private void DeleteSession(AgentSessionInfo? session)
         {
             if (session is null) return;
@@ -525,6 +550,16 @@ namespace OmniKey.Windows.ViewModels
 
             IsCustomAgentModelEditorOpen = false;
             _model.SetAgentModel(modelId);
+        }
+
+        [RelayCommand]
+        private async Task LoadOlderMessages() => await _model.LoadOlderMessagesAsync();
+
+        [RelayCommand]
+        private void OpenGitHub(string? url)
+        {
+            if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == "https" && uri.Host == "github.com")
+                Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
         }
 
         [RelayCommand]
@@ -639,6 +674,9 @@ namespace OmniKey.Windows.ViewModels
             // streamed block, which was the root cause of scroll lag in
             // long conversations.
             ProjectMessages();
+            GitHubInfo = SessionGitHubDiscovery.Discover(_model.Messages);
+            OnPropertyChanged(nameof(HasGitHubInfo));
+            OnPropertyChanged(nameof(GitHubRepositoryUrl));
 
             // Templates list — keep existing item references when only the
             // Default flag changed. Replacing the items wholesale forces the
@@ -690,6 +728,9 @@ namespace OmniKey.Windows.ViewModels
             IsLoadingHistory = _model.IsLoadingSessionHistory;
             LastErrorMessage = _model.LastErrorMessage;
             TrimmedOlderMessageCount = _model.TrimmedOlderMessageCount;
+            HasMoreHistory = _model.HasMoreHistory;
+            IsLoadingOlderHistory = _model.IsLoadingOlderHistory;
+            OlderHistoryError = _model.OlderHistoryError;
             OnPropertyChanged(nameof(InputText));
             OnPropertyChanged(nameof(HasError));
             OnPropertyChanged(nameof(CanSend));
@@ -1095,9 +1136,11 @@ namespace OmniKey.Windows.ViewModels
         public bool HasPlainText => !string.IsNullOrWhiteSpace(Text);
 
         public IReadOnlyList<ChatBlockRow> ThinkingBlocks { get; }
+        public IReadOnlyList<ChatBlockRow> ChangeBlocks { get; }
         public ChatBlockRow? FinalAnswer { get; }
 
         public bool HasThinking => ThinkingBlocks.Count > 0;
+        public bool HasChanges => ChangeBlocks.Count > 0;
         public bool HasFinalAnswer => FinalAnswer is not null;
         public bool IsAwaitingFirstBlock => IsAssistant && IsStreaming && !HasThinking && !HasFinalAnswer && !HasPlainText;
 
@@ -1154,6 +1197,7 @@ namespace OmniKey.Windows.ViewModels
             IsStreaming = isStreaming;
             Snapshot = SnapshotOf(source, isStreaming);
             var thinking = new List<ChatBlockRow>();
+            var changes = new List<ChatBlockRow>();
             ChatBlockRow? final = null;
             for (int i = 0; i < source.Blocks.Count; i++)
             {
@@ -1163,10 +1207,13 @@ namespace OmniKey.Windows.ViewModels
                 var row = new ChatBlockRow(b, streamingThis);
                 if (b.Kind == ChatBlockKind.FinalAnswer && final is null)
                     final = row;
+                else if (b.Kind == ChatBlockKind.SessionDiff)
+                    changes.Add(row);
                 else
                     thinking.Add(row);
             }
             ThinkingBlocks = thinking;
+            ChangeBlocks = changes;
             FinalAnswer = final;
         }
 
@@ -1198,6 +1245,7 @@ namespace OmniKey.Windows.ViewModels
             ChatBlockKind.WebCall => "Web Search",
             ChatBlockKind.McpCall => "MCP Call",
             ChatBlockKind.ImageRendering => "Image",
+            ChatBlockKind.SessionDiff => "Changes",
             ChatBlockKind.FinalAnswer => "Answer",
             _ => Kind.ToString(),
         };
@@ -1211,6 +1259,7 @@ namespace OmniKey.Windows.ViewModels
             ChatBlockKind.WebCall => "Globe24",
             ChatBlockKind.McpCall => "Server24",
             ChatBlockKind.ImageRendering => "Image24",
+            ChatBlockKind.SessionDiff => "DocumentEdit24",
             ChatBlockKind.FinalAnswer => "CheckmarkCircle24",
             _ => "Circle24",
         };
@@ -1233,6 +1282,7 @@ namespace OmniKey.Windows.ViewModels
             ChatBlockKind.WebCall => GetBrush("Nord.AccentBlueBrush"),
             ChatBlockKind.McpCall => GetBrush("Nord.AccentAmberBrush"),
             ChatBlockKind.ImageRendering => GetBrush("Nord.AccentGreenBrush"),
+            ChatBlockKind.SessionDiff => GetBrush("Nord.AccentBlueBrush"),
             ChatBlockKind.FinalAnswer => GetBrush("Nord.AccentGreenBrush"),
             _ => GetBrush("Nord.SecondaryTextBrush"),
         };
@@ -1242,6 +1292,17 @@ namespace OmniKey.Windows.ViewModels
         public bool IsFinalAnswer => Kind == ChatBlockKind.FinalAnswer;
         public bool IsExternalCall => Kind is ChatBlockKind.WebCall or ChatBlockKind.McpCall;
         public bool IsImage => Kind == ChatBlockKind.ImageRendering;
+        public bool IsSessionDiff => Kind == ChatBlockKind.SessionDiff;
+        public string DiffDetail => Source.SessionDiff?.Detail ?? "Saved changes";
+
+        [RelayCommand]
+        private void OpenChanges()
+        {
+            if (Source.SessionDiff is not { IsViewable: true } diff) return;
+            string? sessionId = ChatModel.Shared.ActiveSessionId;
+            if (string.IsNullOrWhiteSpace(sessionId)) return;
+            new SessionDiffWindow(sessionId, diff) { Owner = System.Windows.Application.Current.MainWindow }.Show();
+        }
 
         public ChatBlockRow(ChatBlock source, bool isActive = false)
         {

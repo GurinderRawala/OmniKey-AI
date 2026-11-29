@@ -622,6 +622,28 @@
                     </TextBlock.Style>
                 </TextBlock>
 
+                <!-- Turn-scoped saved changes. Patch bytes live on the server;
+                     this compact native control remains valid after worktree cleanup. -->
+                <ItemsControl Margin="0,10,0,0" ItemsSource="{Binding ChangeBlocks}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:ChatBlockRow}">
+                            <Button Margin="0,0,0,6" Padding="12,9" HorizontalContentAlignment="Stretch"
+                                    Command="{Binding OpenChangesCommand}" Cursor="Hand"
+                                    AutomationProperties.Name="Open saved changes">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <ui:SymbolIcon Margin="0,0,9,0" Foreground="{StaticResource Nord.AccentBlueBrush}" Symbol="DocumentEdit24"/>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock FontWeight="SemiBold" Text="Changes"/>
+                                        <TextBlock FontSize="11" Foreground="{StaticResource Nord.SecondaryTextBrush}" Text="{Binding DiffDetail}"/>
+                                    </StackPanel>
+                                    <ui:SymbolIcon Grid.Column="2" VerticalAlignment="Center" Foreground="{StaticResource Nord.SecondaryTextBrush}" Symbol="ChevronRight24"/>
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
                 <!-- Final Answer block — mirrors macOS FinalAnswerView:
                      soft "paper" surface, markdown content on top, copy
                      button anchored bottom-right BELOW the content (the
@@ -783,6 +805,16 @@
                 Background="Transparent"
                 CornerRadius="6"
                 Cursor="Hand">
+                <Border.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Rename chat" Command="{Binding DataContext.RenameSessionCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}"/>
+                        <MenuItem Command="{Binding DataContext.TogglePinSessionCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}">
+                            <MenuItem.Style><Style TargetType="MenuItem"><Setter Property="Header" Value="Pin chat"/><Style.Triggers><DataTrigger Binding="{Binding IsPinned}" Value="True"><Setter Property="Header" Value="Unpin chat"/></DataTrigger></Style.Triggers></Style></MenuItem.Style>
+                        </MenuItem>
+                        <Separator/>
+                        <MenuItem Header="Delete chat" Command="{Binding DataContext.DeleteSessionCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}"/>
+                    </ContextMenu>
+                </Border.ContextMenu>
                 <Border.InputBindings>
                     <MouseBinding
                         Command="{Binding DataContext.OpenSessionCommand, RelativeSource={RelativeSource AncestorType=Page}}"
@@ -822,6 +854,9 @@
                             </Style>
                         </Border.Style>
                     </Border>
+                    <ui:SymbolIcon Grid.Column="1" Margin="8,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                   FontSize="10" Foreground="{StaticResource Nord.AccentBrush}" Symbol="Pin24"
+                                   Visibility="{Binding IsPinned, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                     <TextBlock
                         Grid.Column="1"
                         Margin="9,9,0,9"
@@ -1144,6 +1179,26 @@
                 </StackPanel>
             </Grid>
 
+            <StackPanel Grid.Row="0" Margin="0,0,16,0" HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal"
+                        Visibility="{Binding HasGitHubInfo, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Button Padding="10,5" Command="{Binding OpenGitHubCommand}" CommandParameter="{Binding GitHubRepositoryUrl}"
+                        ToolTip="Open GitHub repository" AutomationProperties.Name="Open session GitHub repository">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Margin="0,0,6,0" Symbol="Code24"/>
+                        <TextBlock Text="{Binding GitHubInfo.Repository}"/>
+                        <TextBlock Margin="7,0,0,0" Foreground="{StaticResource Nord.SecondaryTextBrush}" Text="{Binding GitHubInfo.Branch}"/>
+                    </StackPanel>
+                </Button>
+                <ItemsControl Margin="6,0,0,0" ItemsSource="{Binding GitHubInfo.PullRequests}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate><DataTemplate>
+                        <Button Margin="3,0,0,0" Padding="8,5" Content="{Binding Number, StringFormat=#\{0\}}"
+                                Command="{Binding DataContext.OpenGitHubCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding Url}"
+                                ToolTip="{Binding Title}" AutomationProperties.Name="Open associated pull request"/>
+                    </DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
             <Border Grid.Row="1" Background="{StaticResource Nord.BorderBrush}" />
 
             <!-- Transcript -->
@@ -1152,7 +1207,7 @@
                 Grid.Row="2"
                 Padding="22,8,22,8"
                 HorizontalScrollBarVisibility="Disabled"
-                VerticalScrollBarVisibility="Auto">
+                VerticalScrollBarVisibility="Auto" ScrollChanged="OnTranscriptScrollChanged">
                 <!-- Transcript content is capped at 820 DIP and
                      horizontally centered, mirroring macOS ChatView
                      (".frame(maxWidth: 820).frame(maxWidth: .infinity,
@@ -1169,6 +1224,15 @@
                      to the right edge and the assistant turn sticks
                      to the left edge on every viewport size. -->
                 <Grid HorizontalAlignment="Stretch" MaxWidth="820">
+                    <StackPanel Margin="0,0,0,10" HorizontalAlignment="Center">
+                        <Button Padding="12,6" Command="{Binding LoadOlderMessagesCommand}" Content="Load older messages"
+                                Visibility="{Binding HasMoreHistory, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                AutomationProperties.Name="Load older chat messages"/>
+                        <ui:ProgressRing Width="16" Height="16" Margin="0,8,0,0" IsIndeterminate="True"
+                                         Visibility="{Binding IsLoadingOlderHistory, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                        <TextBlock Margin="0,8,0,0" Foreground="{StaticResource Nord.SecondaryTextBrush}" Text="{Binding OlderHistoryError}"/>
+                    </StackPanel>
+
                     <!-- Empty state (matches macOS copy) -->
                     <StackPanel
                         MaxWidth="320"
@@ -1238,6 +1302,10 @@
                     </ItemsControl>
                 </Grid>
             </ScrollViewer>
+
+            <Button x:Name="JumpToLatestButton" Grid.Row="2" Margin="0,0,28,18" Padding="12,7"
+                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Content="Jump to latest"
+                    Click="OnJumpToLatest" Visibility="Collapsed" AutomationProperties.Name="Jump to latest message"/>
 
             <!-- Error bar -->
             <Border

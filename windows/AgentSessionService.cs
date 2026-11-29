@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
@@ -20,6 +21,7 @@ namespace OmniKey.Windows
         public string Id { get; set; } = "";
         public string Title { get; set; } = "";
         public string Platform { get; set; } = "";
+        public bool IsPinned { get; set; }
         public int Turns { get; set; }
         public int TotalTokensUsed { get; set; }
         public int RemainingContextTokens { get; set; }
@@ -141,6 +143,18 @@ namespace OmniKey.Windows
             {
                 return new List<AgentSessionInfo>();
             }
+        }
+
+        internal static async Task<AgentSessionInfo?> UpdateSessionAsync(string sessionId, string? title = null, bool? isPinned = null)
+        {
+            string? token = await EnsureTokenAsync();
+            if (token is null) return null;
+            using var request = new HttpRequestMessage(HttpMethod.Patch, ApiClient.BaseUrl + $"/api/agent/sessions/{Uri.EscapeDataString(sessionId)}");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            request.Content = JsonContent.Create(new { title, isPinned }, options: JsonOptions);
+            using var response = await Http.SendAsync(request);
+            if (!response.IsSuccessStatusCode) return null;
+            return JsonSerializer.Deserialize<AgentSessionInfo>(await response.Content.ReadAsStringAsync(), JsonOptions);
         }
 
         /// <summary>
