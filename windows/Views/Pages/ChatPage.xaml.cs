@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.ComponentModel;
 using System.Collections.Specialized;
 using System.Windows;
@@ -13,6 +14,8 @@ namespace OmniKey.Windows.Views.Pages
     public partial class ChatPage : Page
     {
         private readonly ChatViewModel _vm;
+        private Guid? _diffMessageId;
+        private string? _diffSessionId;
 
         /// <summary>Tracks the prior value of <see cref="ChatViewModel.IsLoadingHistory"/>
         /// so we can detect the true → false transition (history finished loading)
@@ -34,6 +37,10 @@ namespace OmniKey.Windows.Views.Pages
             Unloaded += OnPageUnloaded;
 
             ComposerInput.PreviewKeyDown += OnComposerKeyDown;
+            DiffPanel.CloseRequested += (_, _) => CloseDiffPanel();
+            _vm.Messages.CollectionChanged += OnDiffMessagesChanged;
+            ChatModel.Shared.StateChanged += OnDiffModelChanged;
+            SizeChanged += (_, _) => UpdateDiffWidth();
 
 
             // Wire scroll-to-bottom behaviour: when the VM finishes loading
@@ -41,6 +48,41 @@ namespace OmniKey.Windows.Views.Pages
             // (e.g. the user just sent one), and on initial page load.
             _vm.PropertyChanged += OnVmPropertyChanged;
             _vm.Messages.CollectionChanged += OnMessagesCollectionChanged;
+        }
+
+        private void OnOpenChanges(object sender, RoutedEventArgs e)
+        {
+            if (sender is not FrameworkElement { DataContext: ChatBlockRow block }) return;
+            var message = _vm.Messages.FirstOrDefault(row => row.Source.Blocks.Contains(block.Source));
+            if (message is null) return;
+            _diffMessageId = message.Source.Id;
+            _diffSessionId = ChatModel.Shared.ActiveSessionId;
+            RefreshDiffPanel();
+        }
+
+        private void OnDiffModelChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() => { if (IsLoaded) RefreshDiffPanel(); }));
+
+        private void OnDiffMessagesChanged(object? sender, NotifyCollectionChangedEventArgs e) => RefreshDiffPanel();
+
+        private void RefreshDiffPanel()
+        {
+            if (_diffMessageId is null) return;
+            if (_diffSessionId != ChatModel.Shared.ActiveSessionId) { CloseDiffPanel(); return; }
+            var row = _vm.Messages.FirstOrDefault(item => item.Source.Id == _diffMessageId);
+            if (row is null) { CloseDiffPanel(); return; }
+            var selection = Diffs.DiffPanelSelection.Choose(_diffSessionId, row.Source.Blocks
+                .Where(b => b.SessionDiff is not null || b.LiveDiff is not null).Select(b => (b.SessionDiff, b.LiveDiff)));
+            if (selection is null) return;
+            DiffPanel.Visibility = Visibility.Visible; UpdateDiffWidth(); DiffPanel.Show(selection);
+        }
+
+        private void UpdateDiffWidth() => DiffColumn.Width = DiffPanel.Visibility == Visibility.Visible
+            ? new GridLength(Math.Max(280, Math.Min(600, ActualWidth * 0.42))) : new GridLength(0);
+
+        private void CloseDiffPanel()
+        {
+            _diffMessageId = null; _diffSessionId = null;
+            DiffPanel.Clear(); DiffPanel.Visibility = Visibility.Collapsed; UpdateDiffWidth();
         }
 
         private void OnPageLoaded(object? sender, RoutedEventArgs e)
@@ -64,6 +106,9 @@ namespace OmniKey.Windows.Views.Pages
         {
             _vm.PropertyChanged -= OnVmPropertyChanged;
             _vm.Messages.CollectionChanged -= OnMessagesCollectionChanged;
+            _vm.Messages.CollectionChanged -= OnDiffMessagesChanged;
+            ChatModel.Shared.StateChanged -= OnDiffModelChanged;
+            DiffPanel.Dispose();
             _vm.Dispose();
         }
 

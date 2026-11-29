@@ -208,7 +208,7 @@ app.get('/macos/appcast', (req, res) => {
 // ── Windows distribution endpoints ───────────────────────────────────────────
 // These should match the values in windows/OmniKey.Windows.csproj
 // <Version> and windows/build_release_zip.ps1 $APP_VERSION.
-const WIN_VERSION = '1.21.2';
+const WIN_VERSION = '1.22.0';
 const WIN_ZIP_FILENAME = 'OmniKeyAI-windows-win-x64.zip';
 const WIN_ZIP_PATH = path.join(process.cwd(), 'windows', WIN_ZIP_FILENAME);
 
@@ -262,12 +262,12 @@ app.get('/windows/update', (req, res) => {
       `What's new in ${WIN_VERSION}`,
       ``,
       `Fixes`,
-      `- Agents no longer hang while connecting to an MCP server on demand.`,
-      `- MCP servers remain available by name even when their tools would previously have fallen outside the initial 50-tool limit.`,
+      `- Windows chat now includes a right-hand live and saved diff panel.`,
+      `- Completed-turn changes remain accessible when final snapshot capture is incomplete.`,
       ``,
       `Improvements`,
-      `- MCP connections are now opened only when needed, reducing the initial prompt and connection overhead.`,
-      `- MCP configuration now explains that the configured server name can be mentioned directly in a task.`,
+      `- Shared backend rendering supports unified and split diffs in light and dark themes.`,
+      `- Improved Markdown editing, progress milestones, and compact tool history.`,
     ].join('\n'),
   });
 });

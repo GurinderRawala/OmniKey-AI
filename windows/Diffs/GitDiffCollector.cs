@@ -202,7 +202,7 @@ namespace OmniKey.Windows.Diffs
         {
             var request = new GitDiffRequest { request_id = requestId, phase = "final", baselines = _liveGitBaselines.Values.ToList() };
             var roots = _liveGitBaselines.Keys.Where(Directory.Exists).ToDictionary(root => root, root => root, StringComparer.OrdinalIgnoreCase);
-            var response = CapturePatchesAsync(request, roots, new(), token).GetAwaiter().GetResult();
+            var response = Task.Run(() => CapturePatchesAsync(request, roots, new(), token), token).GetAwaiter().GetResult();
             response.coverage ??= new();
             foreach (string root in _filesystemRoots.Keys.Concat(_liveGitBaselines.Keys).Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxRepositories))
             {
@@ -237,13 +237,13 @@ namespace OmniKey.Windows.Diffs
                 string captureRoot = root;
                 try
                 {
-                    string gitRoot = GitAsync(root, new[] { "rev-parse", "--show-toplevel" }, token, true).GetAwaiter().GetResult().Trim();
+                    string gitRoot = Task.Run(() => GitAsync(root, new[] { "rev-parse", "--show-toplevel" }, token, true), token).GetAwaiter().GetResult().Trim();
                     if (Directory.Exists(gitRoot))
                     {
                         captureRoot = Path.GetFullPath(gitRoot);
                         if (!_liveGitBaselines.ContainsKey(captureRoot))
                         {
-                            string head = GitAsync(captureRoot, new[] { "rev-parse", "--verify", "HEAD" }, token, true).GetAwaiter().GetResult().Trim();
+                            string head = Task.Run(() => GitAsync(captureRoot, new[] { "rev-parse", "--verify", "HEAD" }, token, true), token).GetAwaiter().GetResult().Trim();
                             _liveGitBaselines[captureRoot] = new() { root = captureRoot, head = head.Length == 40 ? head : null,
                                 captured_at = DateTimeOffset.UtcNow.ToString("O") };
                         }

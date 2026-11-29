@@ -75,7 +75,11 @@ public sealed class DiffWorkspaceRegistrationTests
                 var start = new System.Diagnostics.ProcessStartInfo("git") { WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
                 foreach (var arg in args) start.ArgumentList.Add(arg);
                 using var process = System.Diagnostics.Process.Start(start)!;
-                process.WaitForExit(); Assert.Equal(0, process.ExitCode);
+                var stdout = process.StandardOutput.ReadToEndAsync();
+                var stderr = process.StandardError.ReadToEndAsync();
+                process.WaitForExit();
+                System.Threading.Tasks.Task.WhenAll(stdout, stderr).GetAwaiter().GetResult();
+                Assert.Equal(0, process.ExitCode);
             }
             Git("init"); Git("config", "user.name", "Tests"); Git("config", "user.email", "test@example.invalid");
             for (int n = 0; n < 310; n++) File.WriteAllText(Path.Combine(root, $"file-{n}.txt"), "before\n");

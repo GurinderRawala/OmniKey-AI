@@ -21,7 +21,9 @@ public sealed class DiffCaptureIsolationTests
             {
                 var start = new ProcessStartInfo("git") { WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
                 foreach (var arg in args) start.ArgumentList.Add(arg);
-                using var p = Process.Start(start)!; p.WaitForExit(); Assert.Equal(0, p.ExitCode);
+                using var p = Process.Start(start)!;
+                var stdout = p.StandardOutput.ReadToEndAsync(); var stderr = p.StandardError.ReadToEndAsync();
+                p.WaitForExit(); System.Threading.Tasks.Task.WhenAll(stdout, stderr).GetAwaiter().GetResult(); Assert.Equal(0, p.ExitCode);
             }
             Git("init"); Git("config", "user.name", "Tests"); Git("config", "user.email", "test@example.invalid");
             File.WriteAllText(Path.Combine(root, "note.txt"), "before\n"); Git("add", "."); Git("commit", "-m", "baseline");

@@ -48,3 +48,9 @@ The sidebar marks the selected session separately from running sessions. Session
 show a running ring using per-session state, so background runs remain discoverable even in a
 collapsed group. Tool disclosures use a lighter surface and a running spinner that stops when the
 tool completes or the turn stops.
+
+## Windows 1.22.0 changes inspector
+
+Changes cards open an anchored right-hand panel in Agent Chat. Both live preview POSTs and saved snapshot GETs use the shared backend Pierre renderer and WebView2, with bounded HTTP reads, session isolation, cancellation, retry and unified/split layouts. The final response uses the backend `suggestedFix` coverage field; incomplete saved snapshots do not remove a locally captured live patch. Local fallback is retained for this app session, while saved snapshots remain the history source after restart.
+
+Update metadata: Windows 1.22.0, CLI/API 1.8.25. Production discovery is `https://getomnikey.com/windows/update` and bundle download is `https://getomnikey.com/windows/download`. The source/ZIP must be deployed together before public update verification can pass. Packaging follows `windows/build_release_zip.ps1`; this repository has no Windows Authenticode signing step.

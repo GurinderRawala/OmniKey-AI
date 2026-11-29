@@ -39,7 +39,7 @@ namespace OmniKey.Windows.Diffs
     }
     internal sealed class GitRootAlias { public string root { get; set; } = ""; public string alias { get; set; } = ""; }
     internal sealed class GitDiscoveredWorktree { public string root { get; set; } = ""; public string repository { get; set; } = ""; public string? scope { get; set; } public string? physical_scope { get; set; } }
-    internal sealed class TurnRootCoverage { public string root { get; set; } = ""; public string status { get; set; } = "complete"; public string reason { get; set; } = ""; public string suggested_fix { get; set; } = ""; }
+    internal sealed class TurnRootCoverage { public string root { get; set; } = ""; public string status { get; set; } = "complete"; public string reason { get; set; } = ""; [JsonPropertyName("suggestedFix")] public string suggested_fix { get; set; } = ""; }
     internal sealed class GitDiffResponse
     {
         public string request_id { get; set; } = "";

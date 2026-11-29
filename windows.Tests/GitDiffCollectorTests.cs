@@ -185,6 +185,8 @@ public sealed class GitDiffCollectorTests : IDisposable
     {
         var start = new ProcessStartInfo("git") { WorkingDirectory = _root, RedirectStandardError = true, UseShellExecute = false };
         foreach (string arg in args) start.ArgumentList.Add(arg);
-        using var p = Process.Start(start)!; p.WaitForExit(); Assert.True(p.ExitCode == 0, p.StandardError.ReadToEnd());
+        using var p = Process.Start(start)!;
+        var error = p.StandardError.ReadToEndAsync();
+        p.WaitForExit(); Assert.True(p.ExitCode == 0, error.GetAwaiter().GetResult());
     }
 }

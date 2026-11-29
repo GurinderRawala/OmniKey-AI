@@ -62,7 +62,9 @@ describe('database worker process isolation', () => {
     expect(message).toEqual({ type: 'runJob', jobId: 'job', sessionId: 'session' });
     expect(worker.worker.pid).not.toBe(originalPid);
     await worker.stop();
-    expect(worker.worker.exitCode).toBe(0);
+    // Windows terminates on SIGTERM instead of invoking the POSIX signal handler.
+    if (process.platform === 'win32') expect(worker.worker.signalCode).toBe('SIGTERM');
+    else expect(worker.worker.exitCode).toBe(0);
   }, 12_000);
 
   it('bounds shutdown of an unresponsive child and does not restart after stop', async () => {
@@ -75,7 +77,7 @@ describe('database worker process isolation', () => {
     const stopping = worker.stop();
     expect(worker.stop()).toBe(stopping);
     await stopping;
-    expect(worker.worker.signalCode).toBe('SIGKILL');
+    expect(worker.worker.signalCode).toBe(process.platform === 'win32' ? 'SIGTERM' : 'SIGKILL');
     expect(mocks.forks).toBe(1);
   }, 8_000);
 });

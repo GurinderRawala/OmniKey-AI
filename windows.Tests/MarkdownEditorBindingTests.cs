@@ -195,7 +195,7 @@ public sealed class MarkdownEditorBindingTests
         var changes = Assert.Single(doc.Descendants(), e => (string?)e.Attribute("ItemsSource") == "{Binding ChangeBlocks}");
         var button = Assert.Single(changes.Descendants(), e => e.Name.LocalName == "Button");
         Assert.Equal("{StaticResource OK.ChangesButtonStyle}", (string?)button.Attribute("Style"));
-        Assert.Equal("{Binding OpenChangesCommand}", (string?)button.Attribute("Command"));
+        Assert.Equal("OnOpenChanges", (string?)button.Attribute("Click"));
         var window = XDocument.Load(Path.Combine(Root(), "windows", "Views", "SessionDiffWindow.xaml"));
         Assert.Contains(window.Descendants(), e => e.Name.LocalName == "WebView2");
         Assert.DoesNotContain(window.Descendants(), e => e.Name.LocalName == "WebBrowser");

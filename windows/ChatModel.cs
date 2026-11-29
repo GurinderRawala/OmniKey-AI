@@ -1356,7 +1356,7 @@ namespace OmniKey.Windows
                 foreach (var turnMessage in state.Messages)
                     turnMessage.Blocks.RemoveAll(item => item.LiveDiff?.TurnId == live.TurnId);
             }
-            if (block.SessionDiff is not null)
+            if (block.SessionDiff is { HasIncompleteCoverage: false })
             {
                 state.LiveDiff = null;
                 message.Blocks.RemoveAll(item => item.Kind == ChatBlockKind.LiveDiff);
