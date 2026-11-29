@@ -11,6 +11,24 @@ public sealed class MarkdownEditorBindingTests
     private static readonly XNamespace X = "http://schemas.microsoft.com/winfx/2006/xaml";
     private static string Root([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..");
 
+    [Fact]
+    public void ChatTimelineAndSetupUseBoundedSeparateLayoutRegions()
+    {
+        var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", "ChatPage.xaml"));
+        var transcript = doc.Descendants().Single(e => (string?)e.Attribute(X + "Name") == "TranscriptScroll");
+        Assert.Equal("Stretch", (string?)transcript.Attribute("HorizontalContentAlignment"));
+        var timeline = doc.Descendants().Single(e => (string?)e.Attribute("ItemsSource") == "{Binding TimelineBlocks}");
+        Assert.Null(timeline.Attribute("Visibility"));
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("IsIndeterminate") == "{Binding IsAwaitingTool}");
+        Assert.DoesNotContain(doc.Descendants(), e => (string?)e.Attribute("Text") == "{Binding ThinkingHeaderText}");
+        var tools = doc.Descendants().Single(e => (string?)e.Attribute(X + "Key") == "TimelineRowTemplate");
+        Assert.Contains(tools.Descendants(), e => (string?)e.Attribute("Text") == "{Binding Text, Mode=OneWay}" && (string?)e.Attribute("IsReadOnly") == "True");
+        Assert.DoesNotContain(tools.Descendants(), e => e.Name.LocalName == "Button.Template");
+        var setup = doc.Descendants().Single(e => e.Name.LocalName == "WrapPanel" && (string?)e.Attribute("Grid.ColumnSpan") == "4");
+        Assert.Equal("0", (string?)setup.Attribute("Grid.Row"));
+        Assert.Contains(setup.Parent!.Elements(), e => e.Name.LocalName == "Grid" && (string?)e.Attribute("Grid.Column") == "3" && (string?)e.Attribute("Grid.Row") == "1");
+    }
+
     [Theory]
     [InlineData("ChatPage.xaml", "InputText")]
     [InlineData("SkillsPage.xaml", "EditInstructions")]
@@ -92,9 +110,9 @@ public sealed class MarkdownEditorBindingTests
         var button = doc.Descendants().Single(e => (string?)e.Attribute(X + "Name") == "SessionPullRequestsButton");
         Assert.Equal("StackPanel", button.Parent!.Name.LocalName);
         Assert.Equal("1", (string?)button.Parent.Attribute("Grid.Column"));
-        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("ItemsSource") == "{Binding ProgressMilestones}");
-        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Command") == "{Binding ToggleToolsExpandedCommand}");
-        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("ItemsSource") == "{Binding ToolActivities}");
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("ItemsSource") == "{Binding TimelineBlocks}");
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Text") == "{Binding ReasoningText}");
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Text") == "{Binding ToolStatusLabel}");
         Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Text") == "{Binding LiveDiffStatus}");
         string vm = System.IO.File.ReadAllText(Path.Combine(Root(), "windows", "ViewModels", "ChatViewModel.cs"));
         Assert.Contains("if (_model.IsRunning && !force) return", vm);

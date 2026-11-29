@@ -27,3 +27,11 @@ Each sidebar row has a persistent three-dot actions button exposing the same Ren
 Windows now mirrors the macOS data flow: filesystem turn baselines start a bounded live tracker, captures reconcile every two seconds and at shell-tool boundaries, and a revisioned in-turn card updates without navigation. The server-provided saved session diff replaces the live card at final completion and remains available in history. Partial, empty, loading, error and completed states are explicit.
 
 Progress prose is sanitized/redacted and rendered as persistent milestone paragraphs. Shell, web, MCP and image activity is grouped behind one keyboard-accessible disclosure whose label follows the latest tool and state. Repository/PR discovery is stable during a running turn and refreshes once after completion; its anchored button lives at the right end of the top bar.
+
+## Agent chat presentation
+
+Windows shows a separate thinking indicator from send until the first tool call (or final answer).
+Reasoning and progress milestones remain visible in a chronological timeline alongside compact tool
+rows. Expand a tool row to select/copy its details; expansion survives streaming refreshes. Skills,
+changes, and final answers retain their dedicated views. Composer setup pickers wrap on their own
+row above context/send controls so they do not compete for width on smaller windows.

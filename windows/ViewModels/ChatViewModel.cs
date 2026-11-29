@@ -922,7 +922,7 @@ namespace OmniKey.Windows.ViewModels
         private void DetachRow(ChatMessageRow row)
         {
             row.PropertyChanged -= OnRowPropertyChanged;
-            foreach (var block in row.ThinkingBlocks)
+            foreach (var block in row.TimelineBlocks)
                 block.PropertyChanged -= OnBlockPropertyChanged;
             if (row.FinalAnswer != null)
                 row.FinalAnswer.PropertyChanged -= OnBlockPropertyChanged;
@@ -940,7 +940,7 @@ namespace OmniKey.Windows.ViewModels
 
             row.PropertyChanged += OnRowPropertyChanged;
 
-            foreach (var block in row.ThinkingBlocks)
+            foreach (var block in row.TimelineBlocks)
                 AttachBlockTracking(block);
 
             if (row.FinalAnswer != null)
@@ -1189,6 +1189,7 @@ namespace OmniKey.Windows.ViewModels
         public bool HasToolActivities => ToolActivities.Count > 0;
         public string ToolDisclosureLabel => ToolActivities.LastOrDefault()?.ToolStatusLabel ?? "Tool activity";
         public bool HasSkillNotices => SkillNotices.Count > 0;
+        public IReadOnlyList<ChatBlockRow> TimelineBlocks { get; }
         public IReadOnlyList<ChatBlockRow> ThinkingBlocks { get; }
         public IReadOnlyList<ChatBlockRow> ChangeBlocks { get; }
         public ChatBlockRow? FinalAnswer { get; }
@@ -1196,7 +1197,7 @@ namespace OmniKey.Windows.ViewModels
         public bool HasThinking => ThinkingBlocks.Count > 0;
         public bool HasChanges => ChangeBlocks.Count > 0;
         public bool HasFinalAnswer => FinalAnswer is not null;
-        public bool IsAwaitingFirstBlock => IsAssistant && IsStreaming && !HasThinking && !HasSkillNotices && !HasFinalAnswer && !HasPlainText;
+        public bool IsAwaitingTool => IsAssistant && ChatThinkingPresentation.IsAwaitingTool(Source.Blocks.Select(b => b.Kind), IsStreaming);
 
         public string ThinkingHeaderText =>
             IsStreaming
@@ -1257,15 +1258,18 @@ namespace OmniKey.Windows.ViewModels
             var skills = new List<ChatBlockRow>();
             var milestones = new List<ChatBlockRow>();
             var tools = new List<ChatBlockRow>();
+            var timeline = new List<ChatBlockRow>();
             var thinking = new List<ChatBlockRow>();
             var changes = new List<ChatBlockRow>();
             ChatBlockRow? final = null;
+            int activeTool = ChatThinkingPresentation.ActiveToolIndex(source.Blocks.Select(b => b.Kind).ToArray(), isStreaming);
             for (int i = 0; i < source.Blocks.Count; i++)
             {
                 var b = source.Blocks[i];
-                var isLast = i == source.Blocks.Count - 1;
-                var streamingThis = isStreaming && isLast && b.Kind != ChatBlockKind.FinalAnswer;
-                var row = new ChatBlockRow(b, streamingThis);
+                var row = new ChatBlockRow(b, i == activeTool);
+                if (!row.IsSkillNotice && ChatThinkingPresentation.IsTimelineActivity(b.Kind)
+                    && !string.IsNullOrWhiteSpace(row.IsReasoning ? row.ReasoningText : row.Text))
+                    timeline.Add(row);
                 if (row.IsSkillNotice)
                     skills.Add(row);
                 else if (row.IsProgressMilestone)
@@ -1282,6 +1286,7 @@ namespace OmniKey.Windows.ViewModels
             SkillNotices = skills;
             ProgressMilestones = milestones;
             ToolActivities = tools;
+            TimelineBlocks = timeline;
             ThinkingBlocks = thinking;
             ChangeBlocks = changes;
             FinalAnswer = final;
@@ -1360,8 +1365,9 @@ namespace OmniKey.Windows.ViewModels
         };
 
         public bool IsProgressMilestone => Kind == ChatBlockKind.AgentReasoning && !IsSkillNotice && ProgressMilestoneText.TrySanitize(Text, out _);
+        public string ReasoningText => ProgressMilestoneText.TrySanitize(Text, out string prose) ? prose : Text;
         public string ProgressText => ProgressMilestoneText.TrySanitize(Text, out string text) ? text : "";
-        public bool IsToolActivity => Kind is ChatBlockKind.ShellCommand or ChatBlockKind.TerminalOutput or ChatBlockKind.WebCall or ChatBlockKind.McpCall or ChatBlockKind.ImageRendering;
+        public bool IsToolActivity => ChatThinkingPresentation.IsToolActivity(Kind);
         public string ToolStatusLabel => ToolActivityPresentation.Label(Kind, Text, IsActive);
         public bool IsCode => Kind is ChatBlockKind.ShellCommand or ChatBlockKind.TerminalOutput;
         public bool IsReasoning => Kind == ChatBlockKind.AgentReasoning && !IsSkillNotice;

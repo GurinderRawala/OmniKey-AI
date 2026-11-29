@@ -57,3 +57,23 @@ internal static class ToolActivityPresentation
         return colon >= 0 && colon + 1 < first.Length ? first[(colon + 1)..].Trim() : fallback;
     }
 }
+
+/// Matches macOS: prose and metadata do not end the initial thinking phase.
+internal static class ChatThinkingPresentation
+{
+    public static bool IsAwaitingTool(System.Collections.Generic.IEnumerable<ChatBlockKind> kinds, bool streaming) =>
+        streaming && !kinds.Any(kind => IsToolActivity(kind) || kind == ChatBlockKind.FinalAnswer);
+
+    public static bool IsToolActivity(ChatBlockKind kind) => kind is ChatBlockKind.ShellCommand
+        or ChatBlockKind.TerminalOutput or ChatBlockKind.WebCall or ChatBlockKind.McpCall or ChatBlockKind.ImageRendering;
+
+    public static bool IsTimelineActivity(ChatBlockKind kind) => kind == ChatBlockKind.AgentReasoning || IsToolActivity(kind);
+
+    public static int ActiveToolIndex(System.Collections.Generic.IReadOnlyList<ChatBlockKind> kinds, bool streaming)
+    {
+        if (!streaming || kinds.Contains(ChatBlockKind.FinalAnswer)) return -1;
+        for (int i = kinds.Count - 1; i >= 0; i--)
+            if (IsToolActivity(kinds[i])) return kinds[i] == ChatBlockKind.TerminalOutput ? -1 : i;
+        return -1;
+    }
+}

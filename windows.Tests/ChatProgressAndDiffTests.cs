@@ -9,6 +9,40 @@ namespace OmniKey.Windows.Tests;
 public sealed class ChatProgressAndDiffTests
 {
     [Fact]
+    public void ThinkingPersistsThroughProseSkillsAndDiffsButNotToolActivity()
+    {
+        Assert.True(ChatThinkingPresentation.IsAwaitingTool(System.Array.Empty<ChatBlockKind>(), true));
+        var metadata = new[] { ChatBlockKind.AgentReasoning, ChatBlockKind.SessionDiff, ChatBlockKind.LiveDiff };
+        Assert.True(ChatThinkingPresentation.IsAwaitingTool(metadata, true));
+        Assert.False(ChatThinkingPresentation.IsAwaitingTool(metadata, false));
+        foreach (var kind in new[] { ChatBlockKind.ShellCommand, ChatBlockKind.TerminalOutput, ChatBlockKind.WebCall,
+            ChatBlockKind.McpCall, ChatBlockKind.ImageRendering, ChatBlockKind.FinalAnswer })
+        {
+            Assert.False(ChatThinkingPresentation.IsAwaitingTool(metadata.Append(kind), true));
+            Assert.False(ChatThinkingPresentation.IsAwaitingTool(metadata.Append(kind).Append(ChatBlockKind.AgentReasoning), true));
+        }
+    }
+
+    [Fact]
+    public void MetadataCannotTurnOffAnActiveToolOrRestartCompletedTool()
+    {
+        var command = new[] { ChatBlockKind.AgentReasoning, ChatBlockKind.ShellCommand, ChatBlockKind.LiveDiff };
+        Assert.Equal(1, ChatThinkingPresentation.ActiveToolIndex(command, true));
+        Assert.Equal(-1, ChatThinkingPresentation.ActiveToolIndex(command, false));
+        Assert.Equal(-1, ChatThinkingPresentation.ActiveToolIndex(command.Append(ChatBlockKind.TerminalOutput).ToArray(), true));
+        Assert.Equal(-1, ChatThinkingPresentation.ActiveToolIndex(command.Append(ChatBlockKind.FinalAnswer).ToArray(), true));
+    }
+
+    [Fact]
+    public void TimelineKeepsProseAndToolsInOrderWithoutDiffMetadata()
+    {
+        var input = new[] { ChatBlockKind.AgentReasoning, ChatBlockKind.ShellCommand, ChatBlockKind.LiveDiff,
+            ChatBlockKind.TerminalOutput, ChatBlockKind.AgentReasoning, ChatBlockKind.McpCall, ChatBlockKind.FinalAnswer };
+        Assert.Equal(new[] { ChatBlockKind.AgentReasoning, ChatBlockKind.ShellCommand, ChatBlockKind.TerminalOutput,
+            ChatBlockKind.AgentReasoning, ChatBlockKind.McpCall }, input.Where(ChatThinkingPresentation.IsTimelineActivity));
+    }
+
+    [Fact]
     public void ProgressMilestoneIsSanitizedAndCapped()
     {
         string words = string.Join(" ", System.Linq.Enumerable.Repeat("word", 170));
