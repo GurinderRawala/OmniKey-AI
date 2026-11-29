@@ -74,6 +74,8 @@ namespace OmniKey.Windows.ViewModels
         [ObservableProperty] private bool isLoadingOlderHistory;
         [ObservableProperty] private string? olderHistoryError;
         [ObservableProperty] private SessionGitHubInfo? gitHubInfo;
+        private string? _gitHubDiscoverySessionId;
+        private bool _gitHubWasRunning;
         [ObservableProperty] private AgentSessionInfo? selectedSession;
         [ObservableProperty] private bool isSidebarCollapsed;
         [ObservableProperty] private bool isCustomAgentModelEditorOpen;
@@ -564,10 +566,14 @@ namespace OmniKey.Windows.ViewModels
         [RelayCommand]
         private async Task LoadOlderMessages() => await _model.LoadOlderMessagesAsync();
 
-        private void ScheduleGitHubDiscovery()
+        private void ScheduleGitHubDiscovery(bool force = false)
         {
+            // Repository/PR association is intentionally stable while a turn runs.
+            // Refresh only after final/error (or session activation), never per tool frame.
+            if (_model.IsRunning && !force) return;
             string key = $"{_model.ActiveSessionId}:{SessionGitHubDiscovery.EvidenceKey(_model.Messages)}";
-            if (_gitHubDiscoveryKey == key) return;
+            if (!force && _gitHubDiscoverySessionId == _model.ActiveSessionId && _gitHubDiscoveryKey == key) return;
+            _gitHubDiscoverySessionId = _model.ActiveSessionId;
             _gitHubDiscoveryKey = key;
             _gitHubDiscoveryCancellation?.Cancel();
             var cancellation = _gitHubDiscoveryCancellation = new CancellationTokenSource();
@@ -710,7 +716,10 @@ namespace OmniKey.Windows.ViewModels
             // streamed block, which was the root cause of scroll lag in
             // long conversations.
             ProjectMessages();
-            ScheduleGitHubDiscovery();
+            bool sessionChanged = _model.ActiveSessionId != _gitHubDiscoverySessionId;
+            bool turnCompleted = _gitHubWasRunning && !IsRunning;
+            if (sessionChanged || turnCompleted) ScheduleGitHubDiscovery(force: turnCompleted);
+            _gitHubWasRunning = IsRunning;
 
             // Templates list — keep existing item references when only the
             // Default flag changed. Replacing the items wholesale forces the
@@ -1151,7 +1160,7 @@ namespace OmniKey.Windows.ViewModels
         public ChatRowSnapshot Snapshot { get; }
 
         public static ChatRowSnapshot SnapshotOf(ChatMessage m, bool isStreaming) => new(
-            m.Id, isStreaming, m.Blocks.Count, m.SteeringState, m.SteeringFailureReason, m.SteeringUnconfirmed);
+            m.Id, isStreaming, m.Blocks.Count, ChatRowRefresh.ContentRevision(m.Blocks), m.SteeringState, m.SteeringFailureReason, m.SteeringUnconfirmed);
 
         public string? SteeringFailureReason => Snapshot.SteeringFailureReason;
         private SteeringBubbleState SteeringState =>
@@ -1174,6 +1183,11 @@ namespace OmniKey.Windows.ViewModels
         public bool HasPlainText => !string.IsNullOrWhiteSpace(Text);
 
         public IReadOnlyList<ChatBlockRow> SkillNotices { get; }
+        public IReadOnlyList<ChatBlockRow> ProgressMilestones { get; }
+        public IReadOnlyList<ChatBlockRow> ToolActivities { get; }
+        public bool HasProgressMilestones => ProgressMilestones.Count > 0;
+        public bool HasToolActivities => ToolActivities.Count > 0;
+        public string ToolDisclosureLabel => ToolActivities.LastOrDefault()?.ToolStatusLabel ?? "Tool activity";
         public bool HasSkillNotices => SkillNotices.Count > 0;
         public IReadOnlyList<ChatBlockRow> ThinkingBlocks { get; }
         public IReadOnlyList<ChatBlockRow> ChangeBlocks { get; }
@@ -1195,11 +1209,15 @@ namespace OmniKey.Windows.ViewModels
                 };
 
         [ObservableProperty] private bool isThinkingExpanded;
+        [ObservableProperty] private bool isToolsExpanded;
 
         [ObservableProperty] private bool justCopied;
 
         [RelayCommand]
         private void ToggleThinkingExpanded() => IsThinkingExpanded = !IsThinkingExpanded;
+
+        [RelayCommand]
+        private void ToggleToolsExpanded() => IsToolsExpanded = !IsToolsExpanded;
 
         /// <summary>
         /// Copies the user-visible text of this row to the clipboard:
@@ -1237,6 +1255,8 @@ namespace OmniKey.Windows.ViewModels
             IsStreaming = isStreaming;
             Snapshot = SnapshotOf(source, isStreaming);
             var skills = new List<ChatBlockRow>();
+            var milestones = new List<ChatBlockRow>();
+            var tools = new List<ChatBlockRow>();
             var thinking = new List<ChatBlockRow>();
             var changes = new List<ChatBlockRow>();
             ChatBlockRow? final = null;
@@ -1248,14 +1268,20 @@ namespace OmniKey.Windows.ViewModels
                 var row = new ChatBlockRow(b, streamingThis);
                 if (row.IsSkillNotice)
                     skills.Add(row);
+                else if (row.IsProgressMilestone)
+                    milestones.Add(row);
+                else if (row.IsToolActivity)
+                    tools.Add(row);
                 else if (b.Kind == ChatBlockKind.FinalAnswer && final is null)
                     final = row;
-                else if (b.Kind == ChatBlockKind.SessionDiff)
+                else if (b.Kind is ChatBlockKind.SessionDiff or ChatBlockKind.LiveDiff)
                     changes.Add(row);
                 else
                     thinking.Add(row);
             }
             SkillNotices = skills;
+            ProgressMilestones = milestones;
+            ToolActivities = tools;
             ThinkingBlocks = thinking;
             ChangeBlocks = changes;
             FinalAnswer = final;
@@ -1290,6 +1316,7 @@ namespace OmniKey.Windows.ViewModels
             ChatBlockKind.McpCall => "MCP Call",
             ChatBlockKind.ImageRendering => "Image",
             ChatBlockKind.SessionDiff => "Changes",
+            ChatBlockKind.LiveDiff => "Changes",
             ChatBlockKind.FinalAnswer => "Answer",
             _ => Kind.ToString(),
         };
@@ -1304,6 +1331,7 @@ namespace OmniKey.Windows.ViewModels
             ChatBlockKind.McpCall => "Server24",
             ChatBlockKind.ImageRendering => "Image24",
             ChatBlockKind.SessionDiff => "DocumentEdit24",
+            ChatBlockKind.LiveDiff => "DocumentEdit24",
             ChatBlockKind.FinalAnswer => "CheckmarkCircle24",
             _ => "Circle24",
         };
@@ -1331,12 +1359,19 @@ namespace OmniKey.Windows.ViewModels
             _ => GetBrush("Nord.SecondaryTextBrush"),
         };
 
+        public bool IsProgressMilestone => Kind == ChatBlockKind.AgentReasoning && !IsSkillNotice && ProgressMilestoneText.TrySanitize(Text, out _);
+        public string ProgressText => ProgressMilestoneText.TrySanitize(Text, out string text) ? text : "";
+        public bool IsToolActivity => Kind is ChatBlockKind.ShellCommand or ChatBlockKind.TerminalOutput or ChatBlockKind.WebCall or ChatBlockKind.McpCall or ChatBlockKind.ImageRendering;
+        public string ToolStatusLabel => ToolActivityPresentation.Label(Kind, Text, IsActive);
         public bool IsCode => Kind is ChatBlockKind.ShellCommand or ChatBlockKind.TerminalOutput;
         public bool IsReasoning => Kind == ChatBlockKind.AgentReasoning && !IsSkillNotice;
         public bool IsFinalAnswer => Kind == ChatBlockKind.FinalAnswer;
         public bool IsExternalCall => Kind is ChatBlockKind.WebCall or ChatBlockKind.McpCall;
         public bool IsImage => Kind == ChatBlockKind.ImageRendering;
         public bool IsSessionDiff => Kind == ChatBlockKind.SessionDiff;
+        public bool IsLiveDiff => Kind == ChatBlockKind.LiveDiff;
+        public string LiveDiffStatus => Source.LiveDiff?.StatusText ?? "Checking changes.";
+        public string LiveDiffDetail => Source.LiveDiff is { } live ? $"{live.Counts.Files} files  +{live.Counts.Additions}  -{live.Counts.Deletions}" : "";
         public string DiffDetail => Source.SessionDiff?.Detail ?? "Saved changes";
 
         [RelayCommand]

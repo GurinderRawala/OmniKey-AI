@@ -28,6 +28,7 @@ namespace OmniKey.Windows
         McpCall,
         ImageRendering,
         SessionDiff,
+        LiveDiff,
         FinalAnswer
     }
 
@@ -45,11 +46,13 @@ namespace OmniKey.Windows
         public ChatBlockKind Kind { get; }
         public string Text { get; set; }
         public SavedSessionDiff? SessionDiff { get; }
+        public LiveTurnDiff? LiveDiff { get; }
 
-        public ChatBlock(ChatBlockKind kind, string text, SavedSessionDiff? sessionDiff = null)
+        public ChatBlock(ChatBlockKind kind, string text, SavedSessionDiff? sessionDiff = null, LiveTurnDiff? liveDiff = null)
         {
             Kind = kind;
             SessionDiff = sessionDiff;
+            LiveDiff = liveDiff;
             Text = kind is ChatBlockKind.FinalAnswer or ChatBlockKind.SessionDiff ? text : TruncateForDisplay(text);
         }
 
@@ -110,6 +113,7 @@ namespace OmniKey.Windows
         public bool IsLoadingOlder { get; set; }
         public string? OlderHistoryError { get; set; }
         public bool IsRunning { get; set; }
+        public LiveTurnDiff? LiveDiff { get; set; }
         public ChatSessionRunHandle? RunHandle { get; set; }
 
         /// <summary>Which assistant bubble live output streams into, plus the
@@ -718,6 +722,11 @@ namespace OmniKey.Windows
                 {
                     if (sessionSt.Steering.IsTurn(turnRoot))
                         appendBlock(block, sessionSt);
+                }),
+                live => RunOnUi(() =>
+                {
+                    if (sessionSt.Steering.IsTurn(turnRoot))
+                        appendBlock(new ChatBlock(ChatBlockKind.LiveDiff, "", liveDiff: live), sessionSt);
                 }),
                 ack => RunOnUi(() =>
                 {
@@ -1330,6 +1339,17 @@ namespace OmniKey.Windows
             if (message.Role != ChatMessageRole.Assistant)
                 return;
 
+            if (block.LiveDiff is { } live)
+            {
+                if (state.LiveDiff is { Revision: >= 0 } current && current.Revision >= live.Revision) return;
+                state.LiveDiff = live;
+                message.Blocks.RemoveAll(item => item.Kind == ChatBlockKind.LiveDiff);
+            }
+            if (block.SessionDiff is not null)
+            {
+                state.LiveDiff = null;
+                message.Blocks.RemoveAll(item => item.Kind == ChatBlockKind.LiveDiff);
+            }
             message.Blocks.Add(block);
 
             if (ReferenceEquals(_states.GetValueOrDefault(activeStateKey), state))
@@ -1488,6 +1508,7 @@ namespace OmniKey.Windows
                 "mcpCall" => ChatBlockKind.McpCall,
                 "imageRendering" => ChatBlockKind.ImageRendering,
                 "finalAnswer" => ChatBlockKind.FinalAnswer,
+                "liveDiff" => ChatBlockKind.LiveDiff,
                 _ => null
             };
 

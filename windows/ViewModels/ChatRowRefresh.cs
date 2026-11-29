@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using OmniKey.Windows.Skills;
 
 namespace OmniKey.Windows.ViewModels
@@ -11,12 +12,21 @@ namespace OmniKey.Windows.ViewModels
         Guid Id,
         bool IsStreaming,
         int BlockCount,
+        int ContentRevision,
         SteeringBubbleState SteeringState,
         string? SteeringFailureReason,
         bool SteeringUnconfirmed);
 
     internal static class ChatRowRefresh
     {
+        public static int ContentRevision(IEnumerable<ChatBlock> blocks)
+        {
+            var hash = new HashCode();
+            foreach (var block in blocks) { hash.Add(block.Kind); hash.Add(block.Text); hash.Add(block.LiveDiff?.Revision ?? 0); hash.Add(block.SessionDiff?.id); }
+            return hash.ToHashCode();
+        }
+
+
         /// <summary>A row streams only when it is the ledger's actual target
         /// (by id), never merely because it is the last row: steering bubbles
         /// can sit below the assistant bubble that is still receiving output.</summary>

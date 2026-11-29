@@ -1,5 +1,6 @@
 using System;
 using System.Text.Json;
+using OmniKey.Windows.ViewModels;
 
 namespace OmniKey.Windows.Skills
 {
@@ -70,7 +71,9 @@ namespace OmniKey.Windows.Skills
             if (msg.is_error && final is not null)
                 return new(AgentFrameKind.Failure, msg, AgentFailureText.Sanitize(final));
 
-            string displayText = AgentRunner.CleanDisplayText(content);
+            string displayText = ProgressMilestoneText.TrySanitize(content, out string progress)
+                ? progress
+                : AgentRunner.CleanDisplayText(content);
             string? display = !string.IsNullOrWhiteSpace(displayText) &&
                               !displayText.StartsWith("[terminal ", StringComparison.OrdinalIgnoreCase)
                 ? displayText
@@ -110,7 +113,9 @@ namespace OmniKey.Windows.Skills
             string? script = AgentRunner.ExtractShellScript(content);
             if (script is not null) return new(AgentFrameKind.ShellScript, msg, script);
 
-            string displayText = AgentRunner.CleanDisplayText(content);
+            string displayText = ProgressMilestoneText.TrySanitize(content, out string progress)
+                ? $"<progress_summary>{progress}</progress_summary>"
+                : AgentRunner.CleanDisplayText(content);
             string? display = !string.IsNullOrWhiteSpace(displayText) &&
                               !displayText.StartsWith("[terminal ", StringComparison.OrdinalIgnoreCase)
                 ? displayText

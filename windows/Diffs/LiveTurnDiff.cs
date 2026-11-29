@@ -1,0 +1,48 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+
+namespace OmniKey.Windows.Diffs;
+
+internal enum LiveDiffState { Loading, Empty, Ready, Partial, Error, Completed }
+internal sealed record LiveTurnDiff(string TurnId, int Revision, LiveDiffState State, IReadOnlyList<GitDiffRepositoryPatch> Repositories,
+    IReadOnlyList<TurnRootCoverage> Coverage, string? Message = null)
+{
+    public static LiveTurnDiff From(string turnId, int revision, GitDiffResponse response, bool completed = false)
+    {
+        var repositories = response.repositories.ToArray();
+        var coverage = (response.coverage ?? new()).ToArray();
+        bool partial = coverage.Any(item => !string.Equals(item.status, "complete", StringComparison.OrdinalIgnoreCase));
+        var state = response.status != "ok" ? LiveDiffState.Error : repositories.Length > 0 ? (completed ? LiveDiffState.Completed : partial ? LiveDiffState.Partial : LiveDiffState.Ready) : partial ? LiveDiffState.Partial : LiveDiffState.Empty;
+        return new(turnId, revision, state, repositories, coverage, response.reason);
+    }
+
+    public DiffLineCounts Counts => DiffLineCounts.From(Repositories.Select(item => item.patch));
+    public bool HasChanges => Counts.Files > 0;
+    public string StatusText => State switch
+    {
+        LiveDiffState.Loading => "Checking changes.", LiveDiffState.Empty => "No changes yet", LiveDiffState.Partial => "Changes (partial capture)",
+        LiveDiffState.Error => Message ?? "Changes unavailable", LiveDiffState.Completed => "Completed changes", _ => "Live changes",
+    };
+}
+
+internal readonly record struct DiffLineCounts(int Files, int Additions, int Deletions)
+{
+    public static DiffLineCounts From(IEnumerable<string> patches)
+    {
+        int files = 0, additions = 0, deletions = 0;
+        foreach (string patch in patches)
+        {
+            bool inHunk = false;
+            foreach (string line in patch.Split('\n'))
+            {
+                if (line.StartsWith("diff --git ", StringComparison.Ordinal)) { files++; inHunk = false; }
+                else if (line.StartsWith("@@ ", StringComparison.Ordinal)) inHunk = true;
+                else if (inHunk && line.StartsWith('+') && !line.StartsWith("+++", StringComparison.Ordinal)) additions++;
+                else if (inHunk && line.StartsWith('-') && !line.StartsWith("---", StringComparison.Ordinal)) deletions++;
+            }
+        }
+        return new(files, additions, deletions);
+    }
+}

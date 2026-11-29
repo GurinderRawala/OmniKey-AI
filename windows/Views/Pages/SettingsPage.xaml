@@ -17,7 +17,7 @@
         <!--  Sidebar nav item: transparent pill that highlights when its
               bound Tag (IsXxxSelected) is true, mirroring the macOS settings
               sidebar.  -->
-        <Style x:Key="SidebarNavButton" TargetType="Button">
+        <Style x:Key="SidebarNavButton" TargetType="Button" BasedOn="{StaticResource OK.DisclosureButtonStyle}">
             <Setter Property="Height" Value="42" />
             <Setter Property="Margin" Value="0,2,0,2" />
             <Setter Property="Cursor" Value="Hand" />

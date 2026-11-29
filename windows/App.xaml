@@ -103,6 +103,33 @@
             <SolidColorBrush x:Key="TextOnAccentFillColorDisabledBrush"     Color="#80FFFFFF" />
             <SolidColorBrush x:Key="TextOnAccentFillColorSelectedTextBrush" Color="#FFFFFFFF" />
 
+            <!-- Shared disclosure/header foreground. Custom button templates do not inherit
+                 Wpf.Ui's theme foreground reliably, so use this token for collapsed labels
+                 in chat, Settings, and session timelines. White is intentional on the
+                 dark disclosure surface in every interaction state. -->
+            <SolidColorBrush x:Key="OK.DisclosureForegroundBrush" Color="#FFFFFFFF" />
+            <Style x:Key="OK.DisclosureButtonStyle" TargetType="Button">
+                <Setter Property="Foreground" Value="{StaticResource OK.DisclosureForegroundBrush}" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="Template">
+                    <Setter.Value><ControlTemplate TargetType="Button">
+                        <Border x:Name="DisclosureSurface" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="DisclosureSurface" Property="Background" Value="{DynamicResource Nord.HoverBrush}" /></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="DisclosureSurface" Property="Background" Value="{DynamicResource Nord.PressBrush}" /></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="DisclosureSurface" Property="BorderBrush" Value="{DynamicResource Nord.AccentBrush}" /><Setter TargetName="DisclosureSurface" Property="BorderThickness" Value="1" /></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate></Setter.Value>
+                </Setter>
+            </Style>
+
             <!--
                 Muted destructive red. Wpf.Ui's Button.baml references
                 PaletteRedColor (a Color) inline for the Danger

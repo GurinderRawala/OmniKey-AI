@@ -12,9 +12,9 @@ namespace OmniKey.Windows.Tests
     /// </summary>
     public class ChatRowRefreshTests
     {
-        private static ChatRowSnapshot Row(Guid id, bool streaming = false, int blocks = 0,
+        private static ChatRowSnapshot Row(Guid id, bool streaming = false, int blocks = 0, int revision = 0,
             SteeringBubbleState state = SteeringBubbleState.Pending, string? reason = null, bool unconfirmed = false) =>
-            new(id, streaming, blocks, state, reason, unconfirmed);
+            new(id, streaming, blocks, revision, state, reason, unconfirmed);
 
         [Fact]
         public void StreamingFollowsTheLedgerTargetNotTheLastRow()

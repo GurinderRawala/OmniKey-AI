@@ -8,19 +8,22 @@ namespace OmniKey.Windows.Tests;
 
 public sealed class MarkdownEditorBindingTests
 {
+    private static readonly XNamespace X = "http://schemas.microsoft.com/winfx/2006/xaml";
     private static string Root([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..");
 
     [Theory]
     [InlineData("ChatPage.xaml", "InputText")]
     [InlineData("SkillsPage.xaml", "EditInstructions")]
     [InlineData("TaskInstructionsPage.xaml", "Instructions")]
-    public void InlineMarkdownEditorPreservesTwoWaySource(string page, string property)
+    public void RestoredMarkdownPreviewKeepsRawEditorSource(string page, string property)
     {
         var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", page));
-        Assert.DoesNotContain(doc.Descendants(), e => e.Name.LocalName == "MarkdownPreview");
-        var editor = doc.Descendants().Single(e => e.Name.LocalName == "MarkdownInput");
-        Assert.Equal("{Binding " + property + ", Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}", (string?)editor.Attribute("Source"));
+        var preview = doc.Descendants().Single(e => e.Name.LocalName == "MarkdownPreview");
+        Assert.Equal("{Binding " + property + "}", (string?)preview.Attribute("Source"));
+        var editor = doc.Descendants().Single(e => e.Name.LocalName == "TextBox" && (string?)e.Attribute("Text") == "{Binding " + property + ", UpdateSourceTrigger=PropertyChanged}");
+        Assert.Equal("True", (string?)editor.Attribute("AcceptsReturn"));
         Assert.Null(editor.Attribute("IsReadOnly"));
+        Assert.Equal(preview.Parent, editor.Parent);
     }
 
     [Fact]
@@ -56,5 +59,34 @@ public sealed class MarkdownEditorBindingTests
             Assert.Contains("PlacementTarget.Tag.", (string?)item.Attribute("Command"));
             Assert.Equal("{Binding}", (string?)item.Attribute("CommandParameter"));
         }
+    }
+    [Fact]
+    public void SharedDisclosureStyleUsesWhiteForegroundAndFocusState()
+    {
+        var app = XDocument.Load(Path.Combine(Root(), "windows", "App.xaml"));
+        var style = app.Descendants().Single(e => e.Name.LocalName == "Style" && (string?)e.Attribute(X + "Key") == "OK.DisclosureButtonStyle");
+        Assert.Contains(style.Descendants(), e => e.Name.LocalName == "Setter" && (string?)e.Attribute("Property") == "Foreground" && ((string?)e.Attribute("Value"))?.Contains("OK.DisclosureForegroundBrush") == true);
+        Assert.Contains(style.Descendants(), e => e.Name.LocalName == "Trigger" && (string?)e.Attribute("Property") == "IsKeyboardFocused");
+        foreach (string page in new[] { "ChatPage.xaml", "SettingsPage.xaml", "AgentSessionPage.xaml" })
+        {
+            string text = System.IO.File.ReadAllText(Path.Combine(Root(), "windows", "Views", "Pages", page));
+            Assert.Contains("OK.DisclosureButtonStyle", text);
+        }
+    }
+
+    [Fact]
+    public void GithubButtonLivesInRightHeaderAndProgressToolsAndLiveDiffHaveDedicatedViews()
+    {
+        var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", "ChatPage.xaml"));
+        var button = doc.Descendants().Single(e => (string?)e.Attribute(X + "Name") == "SessionPullRequestsButton");
+        Assert.Equal("StackPanel", button.Parent!.Name.LocalName);
+        Assert.Equal("1", (string?)button.Parent.Attribute("Grid.Column"));
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("ItemsSource") == "{Binding ProgressMilestones}");
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Command") == "{Binding ToggleToolsExpandedCommand}");
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("ItemsSource") == "{Binding ToolActivities}");
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Text") == "{Binding LiveDiffStatus}");
+        string vm = System.IO.File.ReadAllText(Path.Combine(Root(), "windows", "ViewModels", "ChatViewModel.cs"));
+        Assert.Contains("if (_model.IsRunning && !force) return", vm);
+        Assert.Contains("turnCompleted", vm);
     }
 }

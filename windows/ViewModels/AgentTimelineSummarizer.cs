@@ -92,6 +92,8 @@ namespace OmniKey.Windows.ViewModels
             return new Summary(collapsed, $"Running shell script:\n{bullets}{suffix}");
         }
 
+        internal static bool TerminalOutputFailed(string text) => TerminalParts(text).IsError;
+
         private static Summary SummarizeTerminalOutput(string text)
         {
             var parts = TerminalParts(text);

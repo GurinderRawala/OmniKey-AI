@@ -139,15 +139,21 @@
                     Grid.Row="2"
                     BorderBrush="{StaticResource Nord.BorderBrush}"
                     BorderThickness="1"
-                    CornerRadius="8">                    <controls:MarkdownInput
-                        AcceptsTab="True"
-                        Background="{StaticResource Nord.EditorBackgroundBrush}"
-                        BorderThickness="0"
-                        FontFamily="{StaticResource OK.MonoFontFamily}"
-                        FontSize="13"
-                        Foreground="{StaticResource Nord.PrimaryTextBrush}"
-                        PlaceholderText="Describe the role, context, and task this template should apply when you press Ctrl+T…"
-                        Source="{Binding Instructions, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    CornerRadius="8">                    <DockPanel LastChildFill="True">
+                        <controls:MarkdownPreview DockPanel.Dock="Bottom" Source="{Binding Instructions}" AutomationProperties.Name="Task instructions Markdown preview" />
+                        <ui:TextBox
+                            AcceptsReturn="True"
+                            AcceptsTab="True"
+                            Background="{StaticResource Nord.EditorBackgroundBrush}"
+                            BorderThickness="0"
+                            FontFamily="{StaticResource OK.MonoFontFamily}"
+                            FontSize="13"
+                            Foreground="{StaticResource Nord.PrimaryTextBrush}"
+                            PlaceholderText="Describe the role, context, and task this template should apply when you press Ctrl+T…"
+                            Text="{Binding Instructions, UpdateSourceTrigger=PropertyChanged}"
+                            TextWrapping="Wrap"
+                            VerticalScrollBarVisibility="Auto" />
+                    </DockPanel>
                 </Border>
             </Grid>
         </Border>

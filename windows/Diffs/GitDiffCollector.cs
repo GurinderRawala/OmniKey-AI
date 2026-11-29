@@ -157,6 +157,35 @@ namespace OmniKey.Windows.Diffs
             return output.ToString();
         }
 
+        internal IReadOnlyList<string> LiveRoots => _filesystemRoots.Keys.ToArray();
+
+        internal void BeginLiveTracking(IEnumerable<string> candidates, CancellationToken token) =>
+            CaptureFilesystemBaselines(candidates, token);
+
+        internal GitDiffResponse CaptureLive(string requestId, CancellationToken token)
+        {
+            var response = new GitDiffResponse { request_id = requestId };
+            foreach (string root in _filesystemRoots.Keys.Take(MaxRepositories))
+            {
+                token.ThrowIfCancellationRequested();
+                if (!_filesystemBaselines.TryGetValue(root, out var before) || !before.Complete || !Directory.Exists(root))
+                {
+                    response.coverage ??= new();
+                    response.coverage.Add(Coverage(root, "partial", "Starting contents are unavailable."));
+                    continue;
+                }
+                Manifest after = ReadManifest(root, token);
+                response.coverage ??= new();
+                if (!after.Complete) { response.coverage.Add(Coverage(root, "partial", after.Reason ?? "Capture incomplete.")); continue; }
+                string patch = FilesystemPatch(root, before.Files, after.Files);
+                if (patch.Length > 0) response.repositories.Add(new() { root = root, patch = patch, scope = "turn" });
+                response.coverage.Add(Coverage(root, "complete", "Live turn baseline comparison."));
+            }
+            if (response.repositories.Sum(item => (long)Encoding.UTF8.GetByteCount(item.patch)) > MaxPatchBytes)
+                return Unavailable(requestId, "Live changes exceed the snapshot size limit.");
+            return response;
+        }
+
         private void CaptureFilesystemBaselines(IEnumerable<string> candidates, CancellationToken token)
         {
             foreach (string candidate in candidates.Where(Path.IsPathFullyQualified).Take(MaxRepositories))

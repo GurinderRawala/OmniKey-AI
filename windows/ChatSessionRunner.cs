@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Net.WebSockets;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -181,6 +182,7 @@ namespace OmniKey.Windows
             string userText,
             string? groupName,
             Action<ChatBlock> onBlock,
+            Action<LiveTurnDiff> onLiveDiff,
             Action<SteeringAck> onSteering,
             Action<string> onFinal,
             Action<Exception> onError)
@@ -222,6 +224,7 @@ namespace OmniKey.Windows
                         allowReauth: hadToken,
                         handle,
                         onBlock,
+                        onLiveDiff,
                         onSteering,
                         DeliverFinal);
                 }
@@ -273,6 +276,7 @@ namespace OmniKey.Windows
             bool allowReauth,
             ChatSessionRunHandle handle,
             Action<ChatBlock> onBlock,
+            Action<LiveTurnDiff> onLiveDiff,
             Action<SteeringAck> onSteering,
             Action<string> onFinal)
         {
@@ -299,7 +303,7 @@ namespace OmniKey.Windows
                 if (!ok)
                     throw new InvalidOperationException("Subscription is not active.");
 
-                await ConnectAndRunAsync(sessionId, userText, groupName, false, handle, onBlock, onSteering, onFinal);
+                await ConnectAndRunAsync(sessionId, userText, groupName, false, handle, onBlock, onLiveDiff, onSteering, onFinal);
                 return;
             }
 
@@ -328,6 +332,10 @@ namespace OmniKey.Windows
                 // Fresh per turn: notice dedup never survives a new turn.
                 var skillTracker = new SkillStatusTracker();
                 var diffCollector = new GitDiffCollector();
+                await using var liveDiff = new LiveDiffTracker(diffCollector, sessionId, onLiveDiff);
+                foreach (string root in WorkspaceEvidence.AbsolutePaths(userText).Where(System.IO.Directory.Exists).Take(GitDiffCollector.MaxRepositories))
+                    diffCollector.BeginLiveTracking(new[] { root }, cts.Token);
+                liveDiff.Start();
 
                 while (ws.State == WebSocketState.Open && !cts.Token.IsCancellationRequested)
                 {
@@ -346,6 +354,8 @@ namespace OmniKey.Windows
                     {
                         using var receiveBlock = handle.Receive.Block();
                         GitDiffResponse response = await diffCollector.CollectAsync(diffRequest, cts.Token);
+                        if (diffRequest.filesystem == true && diffRequest.phase == "baseline") liveDiff.Start();
+                        else if (diffRequest.phase == "final") liveDiff.CaptureNow();
                         await handle.SendWebSocketMessageAsync(new AgentRunner.AgentMessage
                         {
                             session_id = msg.session_id ?? sessionId,
@@ -388,6 +398,7 @@ namespace OmniKey.Windows
                             continue;
 
                         case AgentFrameKind.FinalAnswer:
+                            liveDiff.CaptureNow(completed: true);
                             if (msg?.session_diff is { IsViewable: true } savedDiff)
                                 onBlock(new ChatBlock(ChatBlockKind.SessionDiff, "", savedDiff));
                             await AgentRunner.CloseWebSocketAsync(ws);
@@ -405,6 +416,7 @@ namespace OmniKey.Windows
                             onBlock(new ChatBlock(ChatBlockKind.AgentReasoning, reasoning));
 
                         onBlock(new ChatBlock(ChatBlockKind.ShellCommand, script));
+                        liveDiff.CaptureNow();
 
                         // No frame is read until the command finishes and its
                         // output is sent; pause steering ack deadlines meanwhile.
@@ -420,6 +432,7 @@ namespace OmniKey.Windows
 
                             string statusLabel = exitCode == 0 ? "success" : $"error (exit code: {exitCode})";
                             onBlock(new ChatBlock(ChatBlockKind.TerminalOutput, $"[terminal {statusLabel}]\n{output}"));
+                            liveDiff.CaptureNow();
 
                             var reply = new AgentRunner.AgentMessage
                             {

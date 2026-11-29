@@ -1,0 +1,52 @@
+using System.Collections.Generic;
+using System.Linq;
+using OmniKey.Windows.Diffs;
+using OmniKey.Windows.ViewModels;
+using Xunit;
+
+namespace OmniKey.Windows.Tests;
+
+public sealed class ChatProgressAndDiffTests
+{
+    [Fact]
+    public void ProgressMilestoneIsSanitizedAndCapped()
+    {
+        string words = string.Join(" ", System.Linq.Enumerable.Repeat("word", 170));
+        Assert.True(ProgressMilestoneText.TrySanitize($"<progress_summary>Found root. api_key=secret {words}</progress_summary>", out string text));
+        Assert.Contains("api_key=[REDACTED]", text);
+        Assert.True(text.Split(' ').Length <= 150);
+        Assert.False(ProgressMilestoneText.TrySanitize("COMMAND ERROR: nope", out _));
+    }
+
+    [Theory]
+    [InlineData(ChatBlockKind.ShellCommand, "echo hi", true, "Shell command - running")]
+    [InlineData(ChatBlockKind.TerminalOutput, "[terminal success]\nok", false, "Shell command - completed")]
+    [InlineData(ChatBlockKind.TerminalOutput, "[terminal error (exit code: 1)]\nno", false, "Shell command - failed")]
+    public void ToolDisclosureTracksLatestToolState(ChatBlockKind kind, string text, bool active, string expected) =>
+        Assert.Equal(expected, ToolActivityPresentation.Label(kind, text, active));
+
+    [Fact]
+    public void LiveDiffCountsAddedRemovedAndModifiedLines()
+    {
+        var response = new GitDiffResponse { repositories = new List<GitDiffRepositoryPatch> { new() { patch =
+            "diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1,2 +1,2 @@\n-old\n+new\n same\n" }, new() { patch =
+            "diff --git a/b b/b\n--- /dev/null\n+++ b/b\n@@ -0,0 +1,1 @@\n+added\n" } } };
+        LiveTurnDiff live = LiveTurnDiff.From("turn", 1, response);
+        Assert.Equal(LiveDiffState.Ready, live.State);
+        Assert.Equal(new DiffLineCounts(2, 2, 1), live.Counts);
+    }
+
+    [Fact]
+    public void LiveDiffRevisionChangesRealizedRowSnapshot()
+    {
+        var block = new ChatBlock(ChatBlockKind.LiveDiff, "", liveDiff: new("turn", 1, LiveDiffState.Empty, new List<GitDiffRepositoryPatch>(), new List<TurnRootCoverage>()));
+        int first = ChatRowRefresh.ContentRevision(new[] { block });
+        block = new(ChatBlockKind.LiveDiff, "", liveDiff: new("turn", 2, LiveDiffState.Ready, new List<GitDiffRepositoryPatch>(), new List<TurnRootCoverage>()));
+        Assert.NotEqual(first, ChatRowRefresh.ContentRevision(new[] { block }));
+    }
+    [Fact]
+    public void WorkspaceEvidenceFindsWindowsAndUnixRoots()
+    {
+        Assert.Equal(new[] { @"C:\work\repo", "/tmp/repo" }, WorkspaceEvidence.AbsolutePaths(@"roots C:\work\repo" + "`n/tmp/repo").Select(value => value.TrimEnd()));
+    }
+}

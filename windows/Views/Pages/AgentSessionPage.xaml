@@ -19,7 +19,7 @@
         <SolidColorBrush x:Key="Sess.HoverBrush" Color="#1AFFFFFF" />
 
         <!-- Ghost button (used for copy + small toggles) -->
-        <Style x:Key="Sess.GhostButtonStyle" TargetType="Button">
+        <Style x:Key="Sess.GhostButtonStyle" TargetType="Button" BasedOn="{StaticResource OK.DisclosureButtonStyle}">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="6,3" />
@@ -125,7 +125,7 @@
                             FontFamily="{StaticResource OK.FontFamily}"
                             FontSize="11.5"
                             FontWeight="SemiBold"
-                            Foreground="{StaticResource Nord.PrimaryTextBrush}"
+                            Foreground="{StaticResource OK.DisclosureForegroundBrush}"
                             Text="{Binding Label}" />
                         <TextBlock
                             Grid.Column="2"
