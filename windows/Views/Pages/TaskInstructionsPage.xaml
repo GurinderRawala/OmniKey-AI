@@ -1,4 +1,5 @@
 <Page
+    xmlns:controls="clr-namespace:OmniKey.Windows.Controls"
     x:Class="OmniKey.Windows.Views.Pages.TaskInstructionsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -138,19 +139,21 @@
                     Grid.Row="2"
                     BorderBrush="{StaticResource Nord.BorderBrush}"
                     BorderThickness="1"
-                    CornerRadius="8">
-                    <ui:TextBox
-                        AcceptsReturn="True"
-                        AcceptsTab="True"
-                        Background="{StaticResource Nord.EditorBackgroundBrush}"
-                        BorderThickness="0"
-                        FontFamily="{StaticResource OK.MonoFontFamily}"
-                        FontSize="13"
-                        Foreground="{StaticResource Nord.PrimaryTextBrush}"
-                        PlaceholderText="Describe the role, context, and task this template should apply when you press Ctrl+T…"
-                        Text="{Binding Instructions, UpdateSourceTrigger=PropertyChanged}"
-                        TextWrapping="Wrap"
-                        VerticalScrollBarVisibility="Auto" />
+                    CornerRadius="8">                    <DockPanel LastChildFill="True">
+                        <controls:MarkdownPreview DockPanel.Dock="Bottom" Source="{Binding Instructions}" AutomationProperties.Name="Task instructions Markdown preview" />
+                        <ui:TextBox
+                            AcceptsReturn="True"
+                            AcceptsTab="True"
+                            Background="{StaticResource Nord.EditorBackgroundBrush}"
+                            BorderThickness="0"
+                            FontFamily="{StaticResource OK.MonoFontFamily}"
+                            FontSize="13"
+                            Foreground="{StaticResource Nord.PrimaryTextBrush}"
+                            PlaceholderText="Describe the role, context, and task this template should apply when you press Ctrl+T…"
+                            Text="{Binding Instructions, UpdateSourceTrigger=PropertyChanged}"
+                            TextWrapping="Wrap"
+                            VerticalScrollBarVisibility="Auto" />
+                    </DockPanel>
                 </Border>
             </Grid>
         </Border>

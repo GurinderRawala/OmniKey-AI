@@ -500,7 +500,7 @@ namespace OmniKey.Windows.ViewModels
         {
             if (session is null) return;
             string? value = Microsoft.VisualBasic.Interaction.InputBox("Enter a new chat title", "Rename chat", session.Title);
-            if (value is not null && value.Trim() != session.Title) _model.RenameSession(session, value);
+            if (!string.IsNullOrWhiteSpace(value) && value.Trim() != session.Title) _model.RenameSession(session, value);
         }
 
         [RelayCommand]
@@ -795,7 +795,11 @@ namespace OmniKey.Windows.ViewModels
 
         private IList<AgentModelOptionDto> AgentModelMenuOptions(IList<AgentModelOptionDto> source)
         {
-            var options = source.ToList();
+            var options = source.Select(option => new AgentModelOptionDto
+            {
+                Id = option.Id,
+                Label = ModelDisplayName.WithoutCustomPrefix(option.Label),
+            }).ToList();
             string active = _model.ActiveAgentModel;
             if (!string.IsNullOrWhiteSpace(active)
                 && !options.Any(o => string.Equals(o.Id, active, StringComparison.Ordinal)))
@@ -803,7 +807,7 @@ namespace OmniKey.Windows.ViewModels
                 options.Insert(0, new AgentModelOptionDto
                 {
                     Id = active,
-                    Label = $"Custom: {active}",
+                    Label = ModelDisplayName.WithoutCustomPrefix(active),
                 });
             }
             return options;

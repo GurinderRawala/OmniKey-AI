@@ -147,17 +147,24 @@ namespace OmniKey.Windows
 
         internal static async Task<AgentSessionInfo?> UpdateSessionAsync(string sessionId, string? title = null, bool? isPinned = null)
         {
-            string? token = await EnsureTokenAsync();
-            if (token is null) return null;
-            using var request = new HttpRequestMessage(HttpMethod.Patch, ApiClient.BaseUrl + $"/api/agent/sessions/{Uri.EscapeDataString(sessionId)}");
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            var payload = new Dictionary<string, object>();
-            if (title is not null) payload["title"] = title;
-            if (isPinned.HasValue) payload["isPinned"] = isPinned.Value;
-            request.Content = JsonContent.Create(payload, options: JsonOptions);
-            using var response = await Http.SendAsync(request);
-            if (!response.IsSuccessStatusCode) return null;
-            return JsonSerializer.Deserialize<AgentSessionInfo>(await response.Content.ReadAsStringAsync(), JsonOptions);
+            try
+            {
+                string? token = await EnsureTokenAsync();
+                if (token is null) return null;
+                using var request = new HttpRequestMessage(HttpMethod.Patch, ApiClient.BaseUrl + $"/api/agent/sessions/{Uri.EscapeDataString(sessionId)}");
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                var payload = new Dictionary<string, object>();
+                if (title is not null) payload["title"] = title;
+                if (isPinned.HasValue) payload["isPinned"] = isPinned.Value;
+                request.Content = JsonContent.Create(payload, options: JsonOptions);
+                using var response = await Http.SendAsync(request);
+                if (!response.IsSuccessStatusCode) return null;
+                return JsonSerializer.Deserialize<AgentSessionInfo>(await response.Content.ReadAsStringAsync(), JsonOptions);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)
+            {
+                return null;
+            }
         }
 
         /// <summary>

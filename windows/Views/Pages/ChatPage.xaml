@@ -1,4 +1,5 @@
 <Page
+    xmlns:controls="clr-namespace:OmniKey.Windows.Controls"
     x:Class="OmniKey.Windows.Views.Pages.ChatPage"
     x:Name="ChatPageRoot"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -835,6 +836,7 @@
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="4" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
@@ -856,11 +858,11 @@
                             </Style>
                         </Border.Style>
                     </Border>
-                    <ui:SymbolIcon Grid.Column="1" Margin="8,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"
+                    <ui:SymbolIcon Grid.Column="1" Margin="8,0,0,0" Width="14" HorizontalAlignment="Left" VerticalAlignment="Center"
                                    FontSize="10" Foreground="{StaticResource Nord.AccentBrush}" Symbol="Pin24"
                                    Visibility="{Binding IsPinned, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                     <TextBlock
-                        Grid.Column="1"
+                        Grid.Column="2"
                         Margin="9,9,0,9"
                         VerticalAlignment="Center"
                         FontFamily="{StaticResource OK.FontFamily}"
@@ -873,7 +875,7 @@
                          MouseBinding above because WPF Button suppresses
                          the underlying MouseLeftButtonDown event. -->
                     <Button
-                        Grid.Column="2"
+                        Grid.Column="3"
                         Width="22"
                         Height="22"
                         Margin="4,0,6,0"
@@ -1132,6 +1134,7 @@
 
             <!-- Header -->
             <Grid Grid.Row="0" Margin="22,14,22,12">
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
@@ -1179,9 +1182,7 @@
                         IsIndeterminate="True"
                         Visibility="{Binding IsLoadingHistory, Converter={StaticResource BooleanToVisibilityConverter}}" />
                 </StackPanel>
-            </Grid>
-
-            <StackPanel Grid.Row="0" Margin="0,0,16,0" HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal"
+            <StackPanel Grid.ColumnSpan="2" Grid.Row="1" Margin="0,10,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Orientation="Horizontal"
                         Visibility="{Binding HasGitHubInfo, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <Button Padding="10,5" Command="{Binding OpenGitHubCommand}" CommandParameter="{Binding GitHubRepositoryUrl}"
                         ToolTip="Open GitHub repository" AutomationProperties.Name="Open session GitHub repository">
@@ -1200,6 +1201,7 @@
                     </DataTemplate></ItemsControl.ItemTemplate>
                 </ItemsControl>
             </StackPanel>
+            </Grid>
 
             <Border Grid.Row="1" Background="{StaticResource Nord.BorderBrush}" />
 
@@ -1225,7 +1227,7 @@
                      to 820 DIP and then cap, so the user bubble sticks
                      to the right edge and the assistant turn sticks
                      to the left edge on every viewport size. -->
-                <Grid HorizontalAlignment="Stretch" MaxWidth="820">
+                <StackPanel HorizontalAlignment="Stretch" MaxWidth="820">
                     <StackPanel Margin="0,0,0,10" HorizontalAlignment="Center">
                         <Button Padding="12,6" Command="{Binding LoadOlderMessagesCommand}" Content="Load older messages"
                                 Visibility="{Binding HasMoreHistory, Converter={StaticResource BooleanToVisibilityConverter}}"
@@ -1302,7 +1304,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                </Grid>
+                </StackPanel>
             </ScrollViewer>
 
             <Button x:Name="JumpToLatestButton" Grid.Row="2" Margin="0,0,28,18" Padding="12,7"
@@ -1390,37 +1392,38 @@
                         <RowDefinition Height="*" MinHeight="84" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-
-                    <ui:TextBox
-                        x:Name="ComposerInput"
-                        Grid.Row="0"
-                        Margin="16,14,16,4"
-                        AcceptsReturn="True"
-                        Background="Transparent"
-                        BorderThickness="0"
-                        FontFamily="{StaticResource OK.FontFamily}"
-                        FontSize="{StaticResource OK.Font.Body}"
-                        Foreground="{StaticResource Nord.PrimaryTextBrush}"
-                        MaxHeight="220"
-                        PlaceholderText="{Binding ComposerPlaceholder}"
-                        Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}"
-                        TextWrapping="Wrap"
-                        VerticalScrollBarVisibility="Auto">
-                        <ui:TextBox.Resources>
-                            <!-- Wpf.Ui's TextBox draws an accent underline on
-                                 focus via these brushes — override them locally
-                                 to Transparent so the inner control has no
-                                 bottom border. The outer card already owns the
-                                 focus ring. -->
-                            <SolidColorBrush x:Key="ControlStrokeColorDefaultBrush" Color="Transparent" />
-                            <SolidColorBrush x:Key="ControlStrokeColorSecondaryBrush" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlFocusedBorderBrush" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
-                        </ui:TextBox.Resources>
-                    </ui:TextBox>
+                    <DockPanel Grid.Row="0" LastChildFill="True">
+                        <controls:MarkdownPreview DockPanel.Dock="Bottom" Source="{Binding InputText}" AutomationProperties.Name="Chat Markdown preview" />
+                        <ui:TextBox
+                            x:Name="ComposerInput"
+                            Margin="16,14,16,4"
+                            AcceptsReturn="True"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            FontFamily="{StaticResource OK.FontFamily}"
+                            FontSize="{StaticResource OK.Font.Body}"
+                            Foreground="{StaticResource Nord.PrimaryTextBrush}"
+                            MaxHeight="220"
+                            PlaceholderText="{Binding ComposerPlaceholder}"
+                            Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}"
+                            TextWrapping="Wrap"
+                            VerticalScrollBarVisibility="Auto">
+                            <ui:TextBox.Resources>
+                                <!-- Wpf.Ui's TextBox draws an accent underline on
+                                     focus via these brushes — override them locally
+                                     to Transparent so the inner control has no
+                                     bottom border. The outer card already owns the
+                                     focus ring. -->
+                                <SolidColorBrush x:Key="ControlStrokeColorDefaultBrush" Color="Transparent" />
+                                <SolidColorBrush x:Key="ControlStrokeColorSecondaryBrush" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlFocusedBorderBrush" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                            </ui:TextBox.Resources>
+                        </ui:TextBox>
+                    </DockPanel>
 
                     <!-- Bottom toolbar: task chip + context indicator + send/stop -->
                     <Grid Grid.Row="1" Margin="12,4,12,12">

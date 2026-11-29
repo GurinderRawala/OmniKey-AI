@@ -81,6 +81,17 @@ public sealed class GitDiffCollectorTests : IDisposable
         Assert.Equal("not_repository", missing.status);
     }
 
+    [Fact]
+    public async Task UntrackedPatchHasValidHunkAndPreservesBlankLines()
+    {
+        File.WriteAllText(Path.Combine(_root, "new.txt"), "first\n\nlast");
+        var result = await new GitDiffCollector().CollectAsync(new() { request_id = "hunk", candidate_paths = new() { _root } }, CancellationToken.None);
+        string patch = Assert.Single(result.repositories).patch;
+        Assert.Contains("@@ -0,0 +1,3 @@", patch);
+        Assert.Contains("+first\n+\n+last\n", patch);
+        Assert.Contains("\\ No newline at end of file", patch);
+    }
+
     private void Git(params string[] args)
     {
         var start = new ProcessStartInfo("git") { WorkingDirectory = _root, RedirectStandardError = true, UseShellExecute = false };

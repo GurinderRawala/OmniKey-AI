@@ -21,6 +21,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\windows\ModelDisplayName.cs" Link="AppSources\ModelDisplayName.cs" />
     <Compile Include="..\windows\AgentRunner.Wire.cs" Link="AppSources\AgentRunner.Wire.cs" />
     <Compile Include="..\windows\Diffs\GitDiffModels.cs" Link="AppSources\Diffs\GitDiffModels.cs" />
     <Compile Include="..\windows\Diffs\GitDiffCollector.cs" Link="AppSources\Diffs\GitDiffCollector.cs" />

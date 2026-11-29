@@ -344,6 +344,7 @@ namespace OmniKey.Windows
                     var msg = action.Message;
                     if (msg?.git_diff_request is { } diffRequest)
                     {
+                        using var receiveBlock = handle.Receive.Block();
                         GitDiffResponse response = await diffCollector.CollectAsync(diffRequest, cts.Token);
                         await handle.SendWebSocketMessageAsync(new AgentRunner.AgentMessage
                         {

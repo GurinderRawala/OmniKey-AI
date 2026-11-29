@@ -138,7 +138,7 @@ namespace OmniKey.Windows.Diffs
                 if (data.Contains((byte)0)) continue;
                 string text = Encoding.UTF8.GetString(data);
                 string section = $"diff --git a/{relative} b/{relative}\nnew file mode 100644\n--- /dev/null\n+++ b/{relative}\n" +
-                    string.Join("\n", text.Replace("\r\n", "\n").Split('\n').Select(x => "+" + x)) + "\n";
+                    UnifiedHunk("", text);
                 if (Encoding.UTF8.GetByteCount(section) > budget - Encoding.UTF8.GetByteCount(output.ToString())) break;
                 output.Append(section);
             }
@@ -192,6 +192,8 @@ namespace OmniKey.Windows.Diffs
                 }
                 coverage.Add(Coverage(root, "complete", "Captured from the turn baseline."));
             }
+            if (response.repositories.Sum(item => (long)Encoding.UTF8.GetByteCount(item.patch)) > MaxPatchBytes)
+                throw new InvalidOperationException("Changes exceed snapshot size limit.");
             response.coverage = coverage;
         }
 
@@ -249,11 +251,23 @@ namespace OmniKey.Windows.Diffs
                 string oldText = oldBytes is null ? "" : Encoding.UTF8.GetString(oldBytes).Replace("\r\n", "\n");
                 string newText = newBytes is null ? "" : Encoding.UTF8.GetString(newBytes).Replace("\r\n", "\n");
                 output.Append($"diff --git a/{path} b/{path}\n--- {(oldBytes is null ? "/dev/null" : "a/" + path)}\n+++ {(newBytes is null ? "/dev/null" : "b/" + path)}\n");
-                foreach (string line in oldText.Split('\n')) if (line.Length > 0) output.Append('-').AppendLine(line);
-                foreach (string line in newText.Split('\n')) if (line.Length > 0) output.Append('+').AppendLine(line);
+                output.Append(UnifiedHunk(oldText, newText));
                 if (Encoding.UTF8.GetByteCount(output.ToString()) > MaxPatchBytes) throw new InvalidOperationException("Changes exceed snapshot size limit.");
             }
             return output.ToString();
+        }
+
+        private static string UnifiedHunk(string before, string after)
+        {
+            static string[] Lines(string value) => value.Length == 0 ? Array.Empty<string>() :
+                (value.EndsWith("\n", StringComparison.Ordinal) ? value[..^1] : value).Replace("\r\n", "\n").Split('\n');
+            string[] oldLines = Lines(before), newLines = Lines(after);
+            var result = new StringBuilder($"@@ -{(oldLines.Length == 0 ? 0 : 1)},{oldLines.Length} +{(newLines.Length == 0 ? 0 : 1)},{newLines.Length} @@\n");
+            foreach (string line in oldLines) result.Append('-').Append(line).Append('\n');
+            if (oldLines.Length > 0 && !before.EndsWith("\n", StringComparison.Ordinal)) result.Append("\\ No newline at end of file\n");
+            foreach (string line in newLines) result.Append('+').Append(line).Append('\n');
+            if (newLines.Length > 0 && !after.EndsWith("\n", StringComparison.Ordinal)) result.Append("\\ No newline at end of file\n");
+            return result.ToString();
         }
 
         private static async Task<string> GitAsync(string cwd, string[] args, CancellationToken token, bool allowFailure = false)

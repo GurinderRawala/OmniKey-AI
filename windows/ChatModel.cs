@@ -178,7 +178,7 @@ namespace OmniKey.Windows
             {
                 var match = ActiveAgentModelOptions
                     .Find(o => string.Equals(o.Id, ActiveAgentModel, StringComparison.Ordinal));
-                return match?.Label ?? PrettyModelLabel(ActiveAgentModel);
+                return ModelDisplayName.WithoutCustomPrefix(match?.Label ?? PrettyModelLabel(ActiveAgentModel));
             }
         }
 
@@ -610,6 +610,7 @@ namespace OmniKey.Windows
                 if (updated is null)
                 {
                     session.Title = oldTitle; session.IsPinned = oldPinned;
+                    if (ActiveSessionId == session.Id) ActiveSessionTitle = oldTitle;
                     LastErrorMessage = "Chat details could not be saved.";
                 }
                 else
@@ -1015,10 +1016,15 @@ namespace OmniKey.Windows
             Messages = new List<ChatMessage>(state.Messages);
             TrimmedOlderMessageCount = state.TrimmedOlderMessageCount;
             IsRunning = state.IsRunning;
+            HasMoreHistory = state.HasMoreBefore;
+            IsLoadingOlderHistory = state.IsLoadingOlder;
+            OlderHistoryError = state.OlderHistoryError;
         }
 
         private static void enforceMessageCap(ChatSessionState state)
         {
+            // Keep fetched history aligned with its server cursor.
+            if (state.OldestCursor is not null) return;
             int overflow = state.Messages.Count - MaxVisibleMessages;
             if (overflow <= 0)
                 return;

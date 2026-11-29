@@ -19,6 +19,9 @@ namespace OmniKey.Windows.Diffs
             if (!Guid.TryParse(sessionId, out _) || !diffId.StartsWith("sdiff_", StringComparison.Ordinal) ||
                 theme is not ("dark" or "light") || layout is not ("unified" or "split"))
                 throw new SessionDiffException("This saved change reference is invalid.");
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+            deadline.CancelAfter(TimeSpan.FromSeconds(20));
+            token = deadline.Token;
             string url = $"{ApiClient.BaseUrl.TrimEnd('/')}/api/agent/sessions/{Uri.EscapeDataString(sessionId)}/diffs/{Uri.EscapeDataString(diffId)}?theme={theme}&layout={layout}";
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
             string? tokenValue = SubscriptionManager.Instance.JwtToken;

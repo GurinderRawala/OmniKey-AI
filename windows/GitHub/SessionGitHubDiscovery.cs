@@ -38,18 +38,23 @@ namespace OmniKey.Windows.GitHub
         internal static async Task<SessionGitHubInfo?> DiscoverAsync(IEnumerable<ChatMessage> messages, CancellationToken token = default)
         {
             string[] text = messages.SelectMany(m => new[] { m.Text }.Concat(m.Blocks.Select(b => b.Text))).ToArray();
-            string? path = text.SelectMany(AbsolutePaths).FirstOrDefault(Directory.Exists);
-            if (path is null) return null;
-            string root = await GitAsync(path, token, "rev-parse", "--show-toplevel");
-            if (!Directory.Exists(root)) return null;
-            string repository = RepositoryFromRemote(await GitAsync(root, token, "remote", "get-url", "origin")) ?? "";
+            string root = "", repository = "";
+            foreach (string path in text.SelectMany(AbsolutePaths).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                token.ThrowIfCancellationRequested();
+                if (!Directory.Exists(path)) continue;
+                root = await GitAsync(path, token, "rev-parse", "--show-toplevel");
+                if (!Directory.Exists(root)) continue;
+                repository = RepositoryFromRemote(await GitAsync(root, token, "remote", "get-url", "origin")) ?? "";
+                if (repository.Length > 0) break;
+            }
             if (repository.Length == 0) return null;
             string branch = await GitAsync(root, token, "branch", "--show-current");
             var pulls = new List<SessionPullRequest>();
             var regex = new Regex($@"https://github\.com/{Regex.Escape(repository)}/pull/(\d+)(?!\d)", RegexOptions.IgnoreCase);
             foreach (Match match in text.SelectMany(x => regex.Matches(x).Cast<Match>()).GroupBy(x => x.Groups[1].Value).Select(x => x.First()))
             {
-                int number = int.Parse(match.Groups[1].Value);
+                if (!int.TryParse(match.Groups[1].Value, out int number) || number <= 0) continue;
                 pulls.Add(new(number, $"Pull request #{number}", $"https://github.com/{repository}/pull/{number}", null));
             }
             return new(root, repository, branch, pulls);
@@ -58,7 +63,14 @@ namespace OmniKey.Windows.GitHub
         private static IEnumerable<string> AbsolutePaths(string text)
         {
             foreach (Match match in Regex.Matches(text, "(?:[A-Za-z]:\\\\|/)[^\\r\\n\\\"'`<>]+"))
-                yield return match.Value.TrimEnd('.', ',', ')', ']', '}');
+            {
+                string candidate = match.Value.TrimEnd('.', ',', ')', ']', '}');
+                yield return candidate;
+                // A quoted path can contain spaces; unquoted shell evidence may
+                // instead have trailing prose. Prefer the full path, then prefixes.
+                for (int end = candidate.LastIndexOf(' '); end > 0; end = candidate.LastIndexOf(' ', end - 1))
+                    yield return candidate[..end].TrimEnd('.', ',', ')', ']', '}');
+            }
         }
 
         private static async Task<string> GitAsync(string cwd, CancellationToken token, params string[] args)
