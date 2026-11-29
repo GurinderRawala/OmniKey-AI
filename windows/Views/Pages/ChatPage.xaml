@@ -1079,7 +1079,7 @@
                         Margin="0,0,0,12"
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Stretch"
-                        ItemsSource="{Binding Messages}">
+                        x:Name="TranscriptItems" ItemsSource="{Binding Messages}">
                         <ItemsControl.ItemContainerStyle>
                             <!-- Force every row to fill the column width
                                  so HorizontalAlignment inside templates

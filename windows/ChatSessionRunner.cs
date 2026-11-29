@@ -416,6 +416,7 @@ namespace OmniKey.Windows
                         if (reasoning.Length > 0)
                             onBlock(new ChatBlock(ChatBlockKind.AgentReasoning, reasoning));
 
+                        using var shellReceiveBlock = handle.Receive.Block();
                         // Register before execution; a post-tool snapshot is too late for a baseline.
                         var roots = WorkspaceEvidence.BeforeShell(script, msg?.working_directory, msg?.git_diff_context?.candidate_paths);
                         diffCollector.BeginLiveTracking(roots, cts.Token);

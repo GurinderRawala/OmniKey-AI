@@ -31,7 +31,7 @@ public sealed class MarkdownInput : UserControl
     private readonly TextBlock _placeholder = new() { IsHitTestVisible = false, Opacity = .5, Margin = new Thickness(3), TextWrapping = TextWrapping.Wrap };
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMilliseconds(180) };
     private readonly InlineStyles _styles;
-    private string _renderedSource = "";
+    private string? _renderedSource = "";
     private bool _updating;
     private bool _formatPending;
     private bool _isComposing;
@@ -60,6 +60,7 @@ public sealed class MarkdownInput : UserControl
         _editor.Document.Changed += (_, e) =>
         {
             if (_updating) return;
+            _renderedSource = null;
             // Enter/Shift+Enter and multiline paste commit formatting. Subsequent
             // typing postpones the pending pass instead of flashing plain text.
             if (e.InsertedText.Text.Contains('\n') || e.RemovedText.Text.Contains('\n') || _editor.Document.TextLength == 0)

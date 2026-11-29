@@ -17,6 +17,7 @@ namespace OmniKey.Windows.Diffs
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(9);
         private sealed record Manifest(Dictionary<string, byte[]> Files, bool Complete, string? Reason = null);
         private readonly SemaphoreSlim _captureGate = new(1, 1);
+        private readonly Dictionary<string, GitTurnBaseline> _recordedBaselines = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, GitTurnBaseline> _liveGitBaselines = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, Manifest> _filesystemBaselines = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> _filesystemRoots = new(StringComparer.OrdinalIgnoreCase);
@@ -36,10 +37,19 @@ namespace OmniKey.Windows.Diffs
             try
             {
                 var resolved = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                var resolutionFailures = new List<TurnRootCoverage>();
                 foreach (string candidate in request.candidate_paths.Concat(request.baselines?.Select(x => x.root) ?? Array.Empty<string>()).Concat(request.eligible_commits?.Select(x => x.root) ?? Array.Empty<string>()))
                 {
-                    string? root = await ResolveRootAsync(candidate, cancellationToken);
-                    if (root is not null) resolved[root] = candidate;
+                    try
+                    {
+                        string? root = await ResolveRootAsync(candidate, cancellationToken);
+                        if (root is not null) resolved[root] = candidate;
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException or InvalidOperationException or Win32Exception)
+                    {
+                        resolutionFailures.Add(Coverage(candidate, "unavailable", "Capture root could not be resolved."));
+                    }
                 }
                 // Capture only roots evidenced by this turn. Linked build/install
                 // worktrees are not implicitly authorized capture targets.
@@ -50,6 +60,8 @@ namespace OmniKey.Windows.Diffs
                 if (request.phase == "baseline")
                     return await CaptureBaselinesAsync(request, resolved, discoveries, cancellationToken);
                 GitDiffResponse response = await CapturePatchesAsync(request, resolved, discoveries, cancellationToken);
+                response.coverage ??= new();
+                response.coverage.AddRange(resolutionFailures.Where(f => !response.coverage.Any(c => PathEquals(c.root, f.root))));
                 if (request.filesystem == true) AppendFilesystemChanges(request, response, cancellationToken);
                 return response;
             }
@@ -65,11 +77,13 @@ namespace OmniKey.Windows.Diffs
             foreach (string root in roots.Keys.Concat(request.filesystem == true ? _filesystemRoots.Keys : Array.Empty<string>())
                          .Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxRepositories))
             {
+                if (_recordedBaselines.TryGetValue(root, out var recorded)) { baselines.Add(recorded); continue; }
                 string head = roots.ContainsKey(root)
                     ? (await GitAsync(root, new[] { "rev-parse", "--verify", "HEAD" }, token, allowFailure: true)).Trim()
                     : "";
                 var baseline = new GitTurnBaseline { root = root, head = head.Length == 40 ? head : null, captured_at = DateTimeOffset.UtcNow.ToString("O"), source = request.baseline_source ?? "turn_start" };
                 baselines.Add(baseline);
+                _recordedBaselines[root] = baseline;
                 if (roots.ContainsKey(root)) _liveGitBaselines[root] = baseline;
             }
             return new() { request_id = request.request_id, baselines = baselines, discovered_worktrees = discoveries.Count == 0 ? null : discoveries,
@@ -152,8 +166,9 @@ namespace OmniKey.Windows.Diffs
 
         private static async Task<string> UntrackedPatchAsync(string root, CancellationToken token, int budget)
         {
-            if (budget <= 0) throw new InvalidOperationException("Changes exceed snapshot size limit.");
             string list = await GitAsync(root, new[] { "ls-files", "--others", "--exclude-standard", "-z" }, token);
+            if (list.Length == 0) return "";
+            if (budget <= 0) throw new InvalidOperationException("Changes exceed snapshot size limit.");
             var output = new StringBuilder();
             foreach (string relative in list.Split('\0', StringSplitOptions.RemoveEmptyEntries))
             {
@@ -217,9 +232,15 @@ namespace OmniKey.Windows.Diffs
                 Manifest after = ReadManifest(root, token);
                 response.coverage ??= new();
                 if (!after.Complete) { response.coverage.Add(Coverage(root, "partial", after.Reason ?? "Capture incomplete.")); continue; }
-                string patch = FilesystemPatch(root, before.Files, after.Files);
-                if (patch.Length > 0) response.repositories.Add(new() { root = root, patch = patch, scope = "turn" });
-                response.coverage.Add(Coverage(root, "complete", "Live turn baseline comparison."));
+                try
+                {
+                    string patch = FilesystemPatch(root, before.Files, after.Files);
+                    if (response.repositories.Sum(item => (long)Encoding.UTF8.GetByteCount(item.patch)) + Encoding.UTF8.GetByteCount(patch) > MaxPatchBytes)
+                        throw new InvalidOperationException("Changes exceed snapshot size limit.");
+                    if (patch.Length > 0) response.repositories.Add(new() { root = root, patch = patch, scope = "turn" });
+                    response.coverage.Add(Coverage(root, "complete", "Live turn baseline comparison."));
+                }
+                catch (InvalidOperationException) { response.coverage.Add(Coverage(root, "unavailable", "Filesystem patch exceeds the snapshot limit.")); }
             }
             if (response.repositories.Sum(item => (long)Encoding.UTF8.GetByteCount(item.patch)) > MaxPatchBytes)
                 return Unavailable(requestId, "Live changes exceed the snapshot size limit.");
@@ -245,7 +266,7 @@ namespace OmniKey.Windows.Diffs
                         {
                             string head = Task.Run(() => GitAsync(captureRoot, new[] { "rev-parse", "--verify", "HEAD" }, token, true), token).GetAwaiter().GetResult().Trim();
                             _liveGitBaselines[captureRoot] = new() { root = captureRoot, head = head.Length == 40 ? head : null,
-                                captured_at = DateTimeOffset.UtcNow.ToString("O") };
+                                captured_at = DateTimeOffset.UtcNow.ToString("O"), source = "before_tool" };
                         }
                     }
                 }
@@ -263,6 +284,8 @@ namespace OmniKey.Windows.Diffs
             foreach (var baseline in request.baselines ?? new())
             {
                 string root = Path.GetFullPath(baseline.root);
+                try
+                {
                 if (coverage.Any(item => PathEquals(item.root, root))) continue;
                 if (!_filesystemBaselines.TryGetValue(root, out var before) || !Directory.Exists(root))
                 {
@@ -281,10 +304,18 @@ namespace OmniKey.Windows.Diffs
                 if (existing is null)
                 {
                     string patch = FilesystemPatch(root, before.Files, after.Files);
+                    if (response.repositories.Sum(item => (long)Encoding.UTF8.GetByteCount(item.patch)) + Encoding.UTF8.GetByteCount(patch) > MaxPatchBytes)
+                        throw new InvalidOperationException("Changes exceed snapshot size limit.");
                     if (patch.Length > 0) response.repositories.Add(new() { root = root, patch = patch, scope = "turn", baseline_head = baseline.head,
                         head = baseline.head, baseline_captured_at = baseline.captured_at, baseline_source = baseline.source });
                 }
                 coverage.Add(Coverage(root, "complete", "Captured from the turn baseline."));
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+                {
+                    coverage.Add(Coverage(root, "unavailable", "Filesystem capture failed or exceeded a size limit."));
+                }
             }
             if (response.repositories.Sum(item => (long)Encoding.UTF8.GetByteCount(item.patch)) > MaxPatchBytes)
                 throw new InvalidOperationException("Changes exceed snapshot size limit.");

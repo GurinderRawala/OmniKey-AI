@@ -115,4 +115,10 @@ describe('Windows diff workspace contract', () => {
     expect(final.repositories).toHaveLength(1);
     expect(final.repositories[0].patch).toContain('+after');
   });
+  it('rejects separator-only drive roots before normalization', () => {
+    for (const root of ['c://', 'C:////', 'C:/\\']) expect(isSafeAbsolutePath(root)).toBe(false);
+  });
+  it('uses the containing folder for Windows file evidence', () => {
+    expect(userInputDirectories('Edit C:/work/notes/readme.md')).toContain('C:/work/notes');
+  });
 });

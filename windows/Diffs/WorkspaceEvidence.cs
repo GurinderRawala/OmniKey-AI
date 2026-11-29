@@ -60,6 +60,7 @@ internal static class WorkspaceEvidence
     {
         if (string.IsNullOrWhiteSpace(workingDirectory)) return script;
         if (!IsSafeDirectory(workingDirectory)) throw new InvalidOperationException("The requested working directory is not a valid local project folder.");
-        return "Set-Location -LiteralPath '" + workingDirectory.Replace("'", "''") + "' -ErrorAction Stop\n" + script;
+        // Parse the original script independently so using/param remain legal.
+        return "Set-Location -LiteralPath '" + workingDirectory.Replace("'", "''") + "' -ErrorAction Stop\n& ([scriptblock]::Create('" + script.Replace("'", "''") + "'))";
     }
 }

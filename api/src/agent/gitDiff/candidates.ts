@@ -16,7 +16,7 @@
  */
 import { buildAbsolutePathRegex, stripUrls } from '../sessionGrouping/utils/pathExtraction';
 import { trimToProjectRoot } from '../sessionGrouping/utils/trimToProjectRoot';
-import { isLocalLookingPath } from '../sessionGrouping/utils/pathExtraction';
+import { isLocalLookingPath, looksLikeFile } from '../sessionGrouping/utils/pathExtraction';
 import {
   comparablePath,
   GIT_DIFF_MAX_CANDIDATES,
@@ -147,7 +147,11 @@ export function userInputDirectories(text: string): string[] {
     /(?:^|[\s(=])(?:"([A-Za-z]:[\\/][^"\r\n]+)"|'([A-Za-z]:[\\/][^'\r\n]+)'|([A-Za-z]:[\\/][^\s"'<>]+))/g;
   for (const match of stripped.matchAll(windowsPaths)) {
     const path = match[1] ?? match[2] ?? match[3].replace(/[.,;!)\]]+$/, '');
-    const accepted = acceptDirectoryCandidate(path);
+    const normalized = normalizeAbsolutePath(path);
+    const last = normalized.slice(normalized.lastIndexOf('/') + 1);
+    const accepted = acceptDirectoryCandidate(
+      looksLikeFile(last) ? normalized.slice(0, normalized.lastIndexOf('/')) : normalized,
+    );
     if (accepted) found.push(accepted);
     if (found.length >= GIT_DIFF_MAX_CANDIDATES) return found;
   }

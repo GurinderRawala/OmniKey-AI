@@ -621,6 +621,7 @@ namespace OmniKey.Windows
             RunOnUi(() =>
             {
                 _pendingMetadata.Remove(key);
+                session = Sessions.FirstOrDefault(item => item.Id == session.Id) ?? session;
                 if (updated is null)
                 {
                     if (title is not null)

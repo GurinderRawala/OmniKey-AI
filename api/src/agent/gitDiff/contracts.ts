@@ -381,7 +381,7 @@ export function isSafeAbsolutePath(value: unknown): value is string {
   const windows = /^[A-Za-z]:[\\/]/.test(value);
   if (windows) {
     const tail = value.slice(3);
-    if (!tail || /[:<>"|?*]/.test(tail)) return false;
+    if (!tail.replace(/[\\/]/g, '') || /[:<>"|?*]/.test(tail)) return false;
     const segments = tail.split(/[\\/]/);
     return !segments.some(
       (segment) => segment === '.' || segment === '..' || /[. ]$/.test(segment),

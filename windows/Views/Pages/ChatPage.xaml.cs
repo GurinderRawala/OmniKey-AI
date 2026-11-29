@@ -25,7 +25,8 @@ namespace OmniKey.Windows.Views.Pages
         private readonly ChatScrollFollow _scrollFollow = new();
         private bool _scrollScheduled;
         private bool _loadingOlder;
-        private double _olderExtent;
+        private Guid? _olderAnchorId;
+        private double _olderAnchorY;
 
         public ChatPage()
         {
@@ -62,7 +63,7 @@ namespace OmniKey.Windows.Views.Pages
 
         private void OnDiffModelChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() => { if (IsLoaded) RefreshDiffPanel(); }));
 
-        private void OnDiffMessagesChanged(object? sender, NotifyCollectionChangedEventArgs e) => RefreshDiffPanel();
+        private void OnDiffMessagesChanged(object? sender, NotifyCollectionChangedEventArgs e) => OnDiffModelChanged(sender, EventArgs.Empty);
 
         private void RefreshDiffPanel()
         {
@@ -121,13 +122,25 @@ namespace OmniKey.Windows.Views.Pages
                 {
                     _loadingOlder = true;
                     _scrollFollow.Pause();
-                    _olderExtent = TranscriptScroll?.ExtentHeight ?? 0;
+                    _olderAnchorId = null;
+                    for (int i = 0; i < _vm.Messages.Count; i++)
+                    {
+                        if (TranscriptItems.ItemContainerGenerator.ContainerFromIndex(i) is not FrameworkElement container) continue;
+                        double y = container.TranslatePoint(new Point(), TranscriptScroll).Y;
+                        if (y + container.ActualHeight < 0) continue;
+                        _olderAnchorId = _vm.Messages[i].Source.Id; _olderAnchorY = y; break;
+                    }
                 }
                 else if (_loadingOlder && !_vm.IsLoadingOlderHistory)
                 {
                     Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new System.Action(() =>
                     {
-                        try { TranscriptScroll?.ScrollToVerticalOffset(TranscriptScroll.VerticalOffset + Math.Max(0, TranscriptScroll.ExtentHeight - _olderExtent)); }
+                        try
+                        {
+                            var anchor = _vm.Messages.FirstOrDefault(row => row.Source.Id == _olderAnchorId);
+                            if (anchor is not null && TranscriptItems.ItemContainerGenerator.ContainerFromItem(anchor) is FrameworkElement container)
+                                TranscriptScroll.ScrollToVerticalOffset(TranscriptScroll.VerticalOffset + container.TranslatePoint(new Point(), TranscriptScroll).Y - _olderAnchorY);
+                        }
                         finally { _loadingOlder = false; }
                     }));
                 }
