@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace OmniKey.Windows.GitHub
 {
@@ -22,16 +24,27 @@ namespace OmniKey.Windows.GitHub
             return Regex.IsMatch(path, @"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$") ? path : null;
         }
 
-        internal static SessionGitHubInfo? Discover(IEnumerable<ChatMessage> messages)
+        internal static string EvidenceKey(IEnumerable<ChatMessage> messages)
+        {
+            string[] text = messages.SelectMany(m => new[] { m.Text }.Concat(m.Blocks.Select(b => b.Text))).ToArray();
+            var evidence = text.SelectMany(AbsolutePaths)
+                .Concat(text.SelectMany(value => Regex.Matches(value, @"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/\d+")
+                    .Cast<Match>().Select(match => match.Value)))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(value => value, StringComparer.OrdinalIgnoreCase);
+            return string.Join("\n", evidence);
+        }
+
+        internal static async Task<SessionGitHubInfo?> DiscoverAsync(IEnumerable<ChatMessage> messages, CancellationToken token = default)
         {
             string[] text = messages.SelectMany(m => new[] { m.Text }.Concat(m.Blocks.Select(b => b.Text))).ToArray();
             string? path = text.SelectMany(AbsolutePaths).FirstOrDefault(Directory.Exists);
             if (path is null) return null;
-            string root = Git(path, "rev-parse", "--show-toplevel");
+            string root = await GitAsync(path, token, "rev-parse", "--show-toplevel");
             if (!Directory.Exists(root)) return null;
-            string repository = RepositoryFromRemote(Git(root, "remote", "get-url", "origin")) ?? "";
+            string repository = RepositoryFromRemote(await GitAsync(root, token, "remote", "get-url", "origin")) ?? "";
             if (repository.Length == 0) return null;
-            string branch = Git(root, "branch", "--show-current");
+            string branch = await GitAsync(root, token, "branch", "--show-current");
             var pulls = new List<SessionPullRequest>();
             var regex = new Regex($@"https://github\.com/{Regex.Escape(repository)}/pull/(\d+)(?!\d)", RegexOptions.IgnoreCase);
             foreach (Match match in text.SelectMany(x => regex.Matches(x).Cast<Match>()).GroupBy(x => x.Groups[1].Value).Select(x => x.First()))
@@ -48,18 +61,32 @@ namespace OmniKey.Windows.GitHub
                 yield return match.Value.TrimEnd('.', ',', ')', ']', '}');
         }
 
-        private static string Git(string cwd, params string[] args)
+        private static async Task<string> GitAsync(string cwd, CancellationToken token, params string[] args)
         {
             try
             {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+                timeout.CancelAfter(TimeSpan.FromSeconds(2));
                 var start = new ProcessStartInfo("git") { WorkingDirectory = cwd, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
                 foreach (string arg in args) start.ArgumentList.Add(arg);
                 using var process = Process.Start(start); if (process is null) return "";
-                string output = process.StandardOutput.ReadToEnd();
-                if (!process.WaitForExit(2000) || process.ExitCode != 0) return "";
-                return output.Trim();
+                Task<string> stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
+                Task<string> stderr = process.StandardError.ReadToEndAsync(timeout.Token);
+                try
+                {
+                    await process.WaitForExitAsync(timeout.Token);
+                    string output = await stdout; _ = await stderr;
+                    return process.ExitCode == 0 && output.Length <= 4096 ? output.Trim() : "";
+                }
+                catch
+                {
+                    try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
+                    try { await process.WaitForExitAsync(CancellationToken.None); } catch { }
+                    return "";
+                }
             }
             catch { return ""; }
         }
+
     }
 }

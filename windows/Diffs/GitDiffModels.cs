@@ -12,7 +12,9 @@ namespace OmniKey.Windows.Diffs
         public string? phase { get; set; }
         public List<GitTurnBaseline>? baselines { get; set; }
         public string? baseline_source { get; set; }
+        [JsonPropertyName("displayLimit")]
         public int? display_limit { get; set; }
+        [JsonPropertyName("filesystem")]
         public bool? filesystem { get; set; }
         public bool? discover_worktrees { get; set; }
     }
@@ -22,6 +24,7 @@ namespace OmniKey.Windows.Diffs
     {
         public string root { get; set; } = "";
         public string patch { get; set; } = "";
+        [JsonPropertyName("scope")]
         public string scope { get; set; } = "working_tree";
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? commit { get; set; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? baseline_head { get; set; }
@@ -31,7 +34,7 @@ namespace OmniKey.Windows.Diffs
     }
     internal sealed class GitRootAlias { public string root { get; set; } = ""; public string alias { get; set; } = ""; }
     internal sealed class GitDiscoveredWorktree { public string root { get; set; } = ""; public string repository { get; set; } = ""; public string? scope { get; set; } public string? physical_scope { get; set; } }
-    internal sealed class TurnRootCoverage { public string root { get; set; } = ""; public string status { get; set; } = "complete"; public string? reason { get; set; } }
+    internal sealed class TurnRootCoverage { public string root { get; set; } = ""; public string status { get; set; } = "complete"; public string reason { get; set; } = ""; public string suggested_fix { get; set; } = ""; }
     internal sealed class GitDiffResponse
     {
         public string request_id { get; set; } = "";
@@ -45,12 +48,19 @@ namespace OmniKey.Windows.Diffs
     }
     internal sealed class SavedSessionDiff
     {
+        [JsonPropertyName("id")]
         public string id { get; set; } = "";
+        [JsonPropertyName("fileCount")]
         public int file_count { get; set; }
+        [JsonPropertyName("repositoryCount")]
         public int repository_count { get; set; }
+        [JsonPropertyName("createdAt")]
         public string created_at { get; set; } = "";
+        [JsonPropertyName("scope")]
         public string scope { get; set; } = "working_tree";
+        [JsonPropertyName("filesystem")]
         public bool? filesystem { get; set; }
+        [JsonPropertyName("displayLimit")]
         public int? display_limit { get; set; }
         public bool IsViewable => id.StartsWith("sdiff_", StringComparison.Ordinal) && file_count >= 0 && (repository_count > 0 || filesystem == true);
         public string Detail => $"{file_count} {(file_count == 1 ? "file" : "files")}" + (repository_count > 1 ? $" in {repository_count} repositories" : "");

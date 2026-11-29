@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -14,7 +15,8 @@ namespace OmniKey.Windows.Diffs
         internal const int MaxRepositories = 8;
         internal const int MaxPatchBytes = 2 * 1024 * 1024;
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(9);
-        private readonly Dictionary<string, Dictionary<string, byte[]>> _filesystemBaselines = new(StringComparer.OrdinalIgnoreCase);
+        private sealed record Manifest(Dictionary<string, byte[]> Files, bool Complete, string? Reason = null);
+        private readonly Dictionary<string, Manifest> _filesystemBaselines = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> _filesystemRoots = new(StringComparer.OrdinalIgnoreCase);
 
         public async Task<GitDiffResponse> CollectAsync(GitDiffRequest request, CancellationToken cancellationToken)
@@ -35,25 +37,28 @@ namespace OmniKey.Windows.Diffs
                 foreach (var item in discoveries) resolved.TryAdd(item.root, item.root);
                 if (resolved.Count == 0 && request.filesystem != true) return new() { request_id = request.request_id, status = "not_repository" };
                 if (request.filesystem == true && request.phase == "baseline")
-                    CaptureFilesystemBaselines(request.candidate_paths);
+                    CaptureFilesystemBaselines(request.candidate_paths, cancellationToken);
                 if (request.phase == "baseline")
                     return await CaptureBaselinesAsync(request, resolved, discoveries, cancellationToken);
                 GitDiffResponse response = await CapturePatchesAsync(request, resolved, discoveries, cancellationToken);
-                if (request.filesystem == true) AppendFilesystemChanges(request, response);
+                if (request.filesystem == true) AppendFilesystemChanges(request, response, cancellationToken);
                 return response;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException or InvalidOperationException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException or InvalidOperationException or Win32Exception)
             {
                 return Unavailable(request.request_id, ex is OperationCanceledException ? "Git snapshot timed out." : "Git snapshot failed.");
             }
         }
 
-        private static async Task<GitDiffResponse> CaptureBaselinesAsync(GitDiffRequest request, Dictionary<string, string> roots, List<GitDiscoveredWorktree> discoveries, CancellationToken token)
+        private async Task<GitDiffResponse> CaptureBaselinesAsync(GitDiffRequest request, Dictionary<string, string> roots, List<GitDiscoveredWorktree> discoveries, CancellationToken token)
         {
             var baselines = new List<GitTurnBaseline>();
-            foreach (string root in roots.Keys.Take(MaxRepositories))
+            foreach (string root in roots.Keys.Concat(request.filesystem == true ? _filesystemRoots.Keys : Array.Empty<string>())
+                         .Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxRepositories))
             {
-                string head = (await GitAsync(root, new[] { "rev-parse", "--verify", "HEAD" }, token, allowFailure: true)).Trim();
+                string head = roots.ContainsKey(root)
+                    ? (await GitAsync(root, new[] { "rev-parse", "--verify", "HEAD" }, token, allowFailure: true)).Trim()
+                    : "";
                 baselines.Add(new() { root = root, head = head.Length == 40 ? head : null, captured_at = DateTimeOffset.UtcNow.ToString("O"), source = request.baseline_source ?? "turn_start" });
             }
             return new() { request_id = request.request_id, baselines = baselines, discovered_worktrees = discoveries.Count == 0 ? null : discoveries,
@@ -116,8 +121,21 @@ namespace OmniKey.Windows.Diffs
             {
                 string full = Path.GetFullPath(Path.Combine(root, relative));
                 if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !File.Exists(full)) continue;
-                byte[] data = await File.ReadAllBytesAsync(full, token);
-                if (data.Length > 512 * 1024 || data.Contains((byte)0)) continue;
+                var info = new FileInfo(full);
+                if (info.Length > 512 * 1024) continue;
+                byte[] data = new byte[info.Length];
+                await using (var stream = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 8192, true))
+                {
+                    int offset = 0;
+                    while (offset < data.Length)
+                    {
+                        int read = await stream.ReadAsync(data.AsMemory(offset), token);
+                        if (read == 0) break;
+                        offset += read;
+                    }
+                    if (offset != data.Length || stream.ReadByte() != -1) continue;
+                }
+                if (data.Contains((byte)0)) continue;
                 string text = Encoding.UTF8.GetString(data);
                 string section = $"diff --git a/{relative} b/{relative}\nnew file mode 100644\n--- /dev/null\n+++ b/{relative}\n" +
                     string.Join("\n", text.Replace("\r\n", "\n").Split('\n').Select(x => "+" + x)) + "\n";
@@ -127,7 +145,7 @@ namespace OmniKey.Windows.Diffs
             return output.ToString();
         }
 
-        private void CaptureFilesystemBaselines(IEnumerable<string> candidates)
+        private void CaptureFilesystemBaselines(IEnumerable<string> candidates, CancellationToken token)
         {
             foreach (string candidate in candidates.Where(Path.IsPathFullyQualified).Take(MaxRepositories))
             {
@@ -142,11 +160,11 @@ namespace OmniKey.Windows.Diffs
                 }
                 catch { }
                 _filesystemRoots[captureRoot] = captureRoot;
-                _filesystemBaselines[captureRoot] = ReadManifest(captureRoot);
+                _filesystemBaselines[captureRoot] = ReadManifest(captureRoot, token);
             }
         }
 
-        private void AppendFilesystemChanges(GitDiffRequest request, GitDiffResponse response)
+        private void AppendFilesystemChanges(GitDiffRequest request, GitDiffResponse response, CancellationToken token)
         {
             var coverage = new List<TurnRootCoverage>();
             foreach (var baseline in request.baselines ?? new())
@@ -154,35 +172,71 @@ namespace OmniKey.Windows.Diffs
                 string root = Path.GetFullPath(baseline.root);
                 if (!_filesystemBaselines.TryGetValue(root, out var before) || !Directory.Exists(root))
                 {
-                    coverage.Add(new() { root = root, status = "unavailable", reason = "Starting contents were not captured." });
+                    coverage.Add(Coverage(root, "unavailable", "Starting contents were not captured."));
                     continue;
                 }
-                var after = ReadManifest(root);
-                string patch = FilesystemPatch(root, before, after);
+                Manifest after = ReadManifest(root, token);
+                if (!before.Complete || !after.Complete)
+                {
+                    coverage.Add(Coverage(root, "partial", before.Reason ?? after.Reason ?? "A capture limit was reached."));
+                    continue;
+                }
+                // Git already covers tracked and untracked paths. The manifest is
+                // retained as a cleanup-safe fallback, not appended a second time.
                 GitDiffRepositoryPatch? existing = response.repositories.FirstOrDefault(x => PathEquals(x.root, root));
-                if (existing is not null && patch.Length > 0) existing.patch += patch;
-                else if (patch.Length > 0) response.repositories.Add(new() { root = root, patch = patch, scope = "turn", baseline_head = baseline.head,
-                    head = baseline.head, baseline_captured_at = baseline.captured_at, baseline_source = baseline.source });
-                coverage.Add(new() { root = root, status = "complete" });
+                if (existing is null)
+                {
+                    string patch = FilesystemPatch(root, before.Files, after.Files);
+                    if (patch.Length > 0) response.repositories.Add(new() { root = root, patch = patch, scope = "turn", baseline_head = baseline.head,
+                        head = baseline.head, baseline_captured_at = baseline.captured_at, baseline_source = baseline.source });
+                }
+                coverage.Add(Coverage(root, "complete", "Captured from the turn baseline."));
             }
             response.coverage = coverage;
         }
 
-        private static Dictionary<string, byte[]> ReadManifest(string root)
+        private static TurnRootCoverage Coverage(string root, string status, string reason) => new()
+        {
+            root = root, status = status, reason = reason, suggested_fix = status == "complete" ? "No action needed." : "Select a smaller project folder and retry."
+        };
+
+        private static Manifest ReadManifest(string root, CancellationToken token)
         {
             var result = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
             int files = 0, bytes = 0;
-            foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+            var pending = new Stack<string>();
+            pending.Push(root);
+            try
             {
-                string relative = Path.GetRelativePath(root, file).Replace('\\', '/');
-                if (relative.Split('/').Any(x => x is ".git" or "node_modules" or "bin" or "obj" or ".next")) continue;
-                var info = new FileInfo(file);
-                if (++files > 300 || info.Length > 512 * 1024 || bytes + info.Length > MaxPatchBytes) break;
-                byte[] data = File.ReadAllBytes(file);
-                if (data.Contains((byte)0)) continue;
-                result[relative] = data; bytes += data.Length;
+                while (pending.Count > 0)
+                {
+                    token.ThrowIfCancellationRequested();
+                    string directory = pending.Pop();
+                    foreach (string child in Directory.EnumerateDirectories(directory))
+                    {
+                        string name = Path.GetFileName(child);
+                        if (name is not (".git" or "node_modules" or "bin" or "obj" or ".next")) pending.Push(child);
+                    }
+                    foreach (string file in Directory.EnumerateFiles(directory))
+                    {
+                        token.ThrowIfCancellationRequested();
+                        var info = new FileInfo(file);
+                        if (++files > 300) return new(result, false, "The file count limit was reached.");
+                        if (info.Length > 512 * 1024 || bytes + info.Length > MaxPatchBytes)
+                            return new(result, false, "The snapshot byte limit was reached.");
+                        byte[] data = File.ReadAllBytes(file);
+                        if (data.Length != info.Length) return new(result, false, "A file changed while it was captured.");
+                        if (data.Contains((byte)0)) continue;
+                        result[Path.GetRelativePath(root, file).Replace('\\', '/')] = data;
+                        bytes += data.Length;
+                    }
+                }
+                return new(result, true);
             }
-            return result;
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return new(result, false, "A file could not be read.");
+            }
         }
 
         private static string FilesystemPatch(string root, Dictionary<string, byte[]> before, Dictionary<string, byte[]> after)
@@ -209,12 +263,38 @@ namespace OmniKey.Windows.Diffs
             var start = new ProcessStartInfo("git") { WorkingDirectory = cwd, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
             foreach (string arg in args) start.ArgumentList.Add(arg);
             using var process = Process.Start(start) ?? throw new InvalidOperationException("Git is unavailable.");
-            Task<string> stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
-            Task<string> stderr = process.StandardError.ReadToEndAsync(timeout.Token);
-            await process.WaitForExitAsync(timeout.Token);
-            string output = await stdout; string error = await stderr;
-            if (process.ExitCode != 0 && !allowFailure) throw new InvalidOperationException(error);
-            return process.ExitCode == 0 ? output : "";
+            Task<string> stdout = ReadBoundedAsync(process.StandardOutput, MaxPatchBytes + 1, timeout.Token);
+            Task<string> stderr = ReadBoundedAsync(process.StandardError, 64 * 1024, timeout.Token);
+            try
+            {
+                await process.WaitForExitAsync(timeout.Token);
+                string output = await stdout;
+                string error = await stderr;
+                if (Encoding.UTF8.GetByteCount(output) > MaxPatchBytes) throw new InvalidOperationException("Git output exceeds the snapshot limit.");
+                if (process.ExitCode != 0 && !allowFailure) throw new InvalidOperationException(error);
+                return process.ExitCode == 0 ? output : "";
+            }
+            catch
+            {
+                try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
+                try { await process.WaitForExitAsync(CancellationToken.None); } catch { }
+                throw;
+            }
+        }
+
+        private static async Task<string> ReadBoundedAsync(StreamReader reader, int maximumCharacters, CancellationToken token)
+        {
+            var result = new StringBuilder(Math.Min(maximumCharacters, 16 * 1024));
+            char[] buffer = new char[8192];
+            while (true)
+            {
+                int read = await reader.ReadAsync(buffer.AsMemory(), token);
+                if (read == 0) return result.ToString();
+                int remaining = maximumCharacters - result.Length;
+                if (remaining <= 0) throw new InvalidOperationException("Process output exceeds the snapshot limit.");
+                result.Append(buffer, 0, Math.Min(read, remaining));
+                if (read > remaining) throw new InvalidOperationException("Process output exceeds the snapshot limit.");
+            }
         }
 
         private static bool PathEquals(string left, string right) => StringComparer.OrdinalIgnoreCase.Equals(Path.GetFullPath(left), Path.GetFullPath(right));

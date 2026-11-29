@@ -635,6 +635,15 @@ namespace OmniKey.Windows
             return dto;
         }
 
+        public async Task<List<SessionHistoryEntryDto>> FetchCompleteSessionMessagesAsync(string sessionId)
+        {
+            using var request = BuildRequest(HttpMethod.Get, $"/api/agent/sessions/{sessionId}/messages");
+            using var response = await Http.SendAsync(request);
+            await EnsureSuccessAsync(response);
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return ParseSessionHistoryEntries(document.RootElement);
+        }
+
         public async Task<SessionHistoryPageDto> FetchSessionMessagesAsync(string sessionId, string? before = null)
         {
             string query = before == null ? "?limit=30" : $"?limit=30&before={Uri.EscapeDataString(before)}";
@@ -642,17 +651,7 @@ namespace OmniKey.Windows
             using var resp = await Http.SendAsync(req);
             await EnsureSuccessAsync(resp);
             using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
-            var page = new SessionHistoryPageDto();
-            if (doc.RootElement.TryGetProperty("messages", out var arr) && arr.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var el in arr.EnumerateArray())
-                    page.Messages.Add(new SessionHistoryEntryDto {
-                        Id = el.TryGetProperty("id", out var id) ? id.GetString() ?? "" : "",
-                        Role = el.TryGetProperty("role", out var role) ? role.GetString() ?? "" : "",
-                        Text = el.TryGetProperty("text", out var text) ? text.GetString() ?? "" : "",
-                        Blocks = ParseSessionHistoryBlocks(el),
-                    });
-            }
+            var page = new SessionHistoryPageDto { Messages = ParseSessionHistoryEntries(doc.RootElement) };
             if (doc.RootElement.TryGetProperty("pageInfo", out var info))
             {
                 page.HasMoreBefore = info.TryGetProperty("hasMoreBefore", out var more) && more.GetBoolean();
@@ -816,6 +815,20 @@ namespace OmniKey.Windows
             Instructions = el.TryGetProperty("instructions", out var ins) ? ins.GetString() ?? "" : "",
             IsDefault    = el.TryGetProperty("isDefault", out var def) && def.GetBoolean()
         };
+
+        private static List<SessionHistoryEntryDto> ParseSessionHistoryEntries(JsonElement root)
+        {
+            var messages = new List<SessionHistoryEntryDto>();
+            if (!root.TryGetProperty("messages", out var arr) || arr.ValueKind != JsonValueKind.Array) return messages;
+            foreach (var el in arr.EnumerateArray())
+                messages.Add(new SessionHistoryEntryDto {
+                    Id = el.TryGetProperty("id", out var id) ? id.GetString() ?? "" : "",
+                    Role = el.TryGetProperty("role", out var role) ? role.GetString() ?? "" : "",
+                    Text = el.TryGetProperty("text", out var text) ? text.GetString() ?? "" : "",
+                    Blocks = ParseSessionHistoryBlocks(el),
+                });
+            return messages;
+        }
 
         private static List<SessionHistoryBlockDto>? ParseSessionHistoryBlocks(JsonElement el)
         {

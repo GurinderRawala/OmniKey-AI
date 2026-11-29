@@ -1,0 +1,27 @@
+using System.Text.Json;
+using OmniKey.Windows.Diffs;
+using Xunit;
+
+namespace OmniKey.Windows.Tests;
+
+public sealed class WindowsParityRegressionTests
+{
+    [Fact]
+    public void SavedDiffDecodesServerCamelCaseFields()
+    {
+        var diff = JsonSerializer.Deserialize<SavedSessionDiff>("""{"id":"sdiff_test","fileCount":2,"repositoryCount":1,"createdAt":"now","scope":"turn"}""");
+        Assert.NotNull(diff);
+        Assert.Equal(2, diff!.file_count);
+        Assert.Equal(1, diff.repository_count);
+        Assert.True(diff.IsViewable);
+    }
+
+    [Fact]
+    public void SavedDiffEncodesLiveSnakeCaseContainerWithCamelCaseSummary()
+    {
+        var diff = new SavedSessionDiff { id = "sdiff_test", file_count = 1, repository_count = 1, created_at = "now" };
+        string json = JsonSerializer.Serialize(diff);
+        Assert.Contains("\"fileCount\":1", json);
+        Assert.DoesNotContain("file_count", json);
+    }
+}

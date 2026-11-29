@@ -47,7 +47,27 @@ public sealed class GitDiffCollectorTests : IDisposable
         string patch = Assert.Single(final.repositories).patch;
         Directory.Delete(scratch, true);
         Assert.Contains("+after", patch);
+        Assert.Equal(1, patch.Split("diff --git a/scratch/note.txt", StringSplitOptions.None).Length - 1);
         Assert.Contains(final.coverage!, x => x.status == "complete");
+    }
+
+    [Fact]
+    public async Task NonGitFilesystemRootIsReturnedAndCompared()
+    {
+        string plain = Path.Combine(Path.GetTempPath(), "omnikey-plain-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(plain);
+        try
+        {
+            File.WriteAllText(Path.Combine(plain, "note.txt"), "before\n");
+            var collector = new GitDiffCollector();
+            var baseline = await collector.CollectAsync(new() { request_id = "plain1", phase = "baseline", filesystem = true, candidate_paths = { plain } }, CancellationToken.None);
+            Assert.Contains(baseline.baselines!, x => string.Equals(x.root, plain, StringComparison.OrdinalIgnoreCase));
+            File.WriteAllText(Path.Combine(plain, "note.txt"), "after\n");
+            var final = await collector.CollectAsync(new() { request_id = "plain2", phase = "final", filesystem = true, candidate_paths = { plain }, baselines = baseline.baselines }, CancellationToken.None);
+            Assert.Contains("+after", Assert.Single(final.repositories).patch);
+            Assert.Contains(final.coverage!, x => x.root == plain && x.status == "complete");
+        }
+        finally { Directory.Delete(plain, true); }
     }
 
     [Fact]

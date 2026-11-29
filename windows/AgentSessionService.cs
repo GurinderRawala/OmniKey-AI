@@ -151,7 +151,10 @@ namespace OmniKey.Windows
             if (token is null) return null;
             using var request = new HttpRequestMessage(HttpMethod.Patch, ApiClient.BaseUrl + $"/api/agent/sessions/{Uri.EscapeDataString(sessionId)}");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            request.Content = JsonContent.Create(new { title, isPinned }, options: JsonOptions);
+            var payload = new Dictionary<string, object>();
+            if (title is not null) payload["title"] = title;
+            if (isPinned.HasValue) payload["isPinned"] = isPinned.Value;
+            request.Content = JsonContent.Create(payload, options: JsonOptions);
             using var response = await Http.SendAsync(request);
             if (!response.IsSuccessStatusCode) return null;
             return JsonSerializer.Deserialize<AgentSessionInfo>(await response.Content.ReadAsStringAsync(), JsonOptions);

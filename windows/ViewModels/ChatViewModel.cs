@@ -31,6 +31,8 @@ namespace OmniKey.Windows.ViewModels
         private bool _suppressAgentModelFeedback;
         private bool _isCheckingCliUpdate;
         private DateTimeOffset? _lastCliUpdateCheckAt;
+        private CancellationTokenSource? _gitHubDiscoveryCancellation;
+        private string? _gitHubDiscoveryKey;
 
         public ObservableCollection<AgentSessionInfo> Sessions { get; } = new();
         public ObservableCollection<ChatMessageRow> Messages { get; } = new();
@@ -386,6 +388,7 @@ namespace OmniKey.Windows.ViewModels
 
         public void Dispose()
         {
+            _gitHubDiscoveryCancellation?.Cancel();
             _model.StateChanged -= OnModelStateChanged;
             _model.InputTextChanged -= OnModelInputTextChanged;
         }
@@ -555,6 +558,28 @@ namespace OmniKey.Windows.ViewModels
         [RelayCommand]
         private async Task LoadOlderMessages() => await _model.LoadOlderMessagesAsync();
 
+        private void ScheduleGitHubDiscovery()
+        {
+            string key = $"{_model.ActiveSessionId}:{SessionGitHubDiscovery.EvidenceKey(_model.Messages)}";
+            if (_gitHubDiscoveryKey == key) return;
+            _gitHubDiscoveryKey = key;
+            _gitHubDiscoveryCancellation?.Cancel();
+            var cancellation = _gitHubDiscoveryCancellation = new CancellationTokenSource();
+            var snapshot = _model.Messages.ToList();
+            _ = Task.Run(() => SessionGitHubDiscovery.DiscoverAsync(snapshot, cancellation.Token), cancellation.Token)
+                .ContinueWith(task =>
+                {
+                    if (task.IsCanceled || task.IsFaulted || cancellation.IsCancellationRequested) return;
+                    _ui.Post(_ =>
+                    {
+                        if (cancellation.IsCancellationRequested || _gitHubDiscoveryKey != key) return;
+                        GitHubInfo = task.Result;
+                        OnPropertyChanged(nameof(HasGitHubInfo));
+                        OnPropertyChanged(nameof(GitHubRepositoryUrl));
+                    }, null);
+                }, CancellationToken.None);
+        }
+
         [RelayCommand]
         private void OpenGitHub(string? url)
         {
@@ -674,9 +699,7 @@ namespace OmniKey.Windows.ViewModels
             // streamed block, which was the root cause of scroll lag in
             // long conversations.
             ProjectMessages();
-            GitHubInfo = SessionGitHubDiscovery.Discover(_model.Messages);
-            OnPropertyChanged(nameof(HasGitHubInfo));
-            OnPropertyChanged(nameof(GitHubRepositoryUrl));
+            ScheduleGitHubDiscovery();
 
             // Templates list — keep existing item references when only the
             // Default flag changed. Replacing the items wholesale forces the

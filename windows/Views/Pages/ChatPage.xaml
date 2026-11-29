@@ -1,5 +1,6 @@
 <Page
     x:Class="OmniKey.Windows.Views.Pages.ChatPage"
+    x:Name="ChatPageRoot"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -804,15 +805,16 @@
                 Padding="0"
                 Background="Transparent"
                 CornerRadius="6"
-                Cursor="Hand">
+                Cursor="Hand"
+                Tag="{Binding Source={x:Reference ChatPageRoot}, Path=DataContext}">
                 <Border.ContextMenu>
-                    <ContextMenu>
-                        <MenuItem Header="Rename chat" Command="{Binding DataContext.RenameSessionCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}"/>
-                        <MenuItem Command="{Binding DataContext.TogglePinSessionCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}">
+                    <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                        <MenuItem Header="Rename chat" Command="{Binding PlacementTarget.Tag.RenameSessionCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                        <MenuItem Command="{Binding PlacementTarget.Tag.TogglePinSessionCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}">
                             <MenuItem.Style><Style TargetType="MenuItem"><Setter Property="Header" Value="Pin chat"/><Style.Triggers><DataTrigger Binding="{Binding IsPinned}" Value="True"><Setter Property="Header" Value="Unpin chat"/></DataTrigger></Style.Triggers></Style></MenuItem.Style>
                         </MenuItem>
                         <Separator/>
-                        <MenuItem Header="Delete chat" Command="{Binding DataContext.DeleteSessionCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}"/>
+                        <MenuItem Header="Delete chat" Command="{Binding PlacementTarget.Tag.DeleteSessionCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                     </ContextMenu>
                 </Border.ContextMenu>
                 <Border.InputBindings>

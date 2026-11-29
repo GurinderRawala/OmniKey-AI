@@ -63,6 +63,7 @@ namespace OmniKey.Windows
     internal sealed class ChatMessage : ISteeringBubble
     {
         public Guid Id { get; } = Guid.NewGuid();
+        public string? PersistedId { get; private set; }
         public ChatMessageRole Role { get; }
         public string Text { get; set; }
         public List<ChatBlock> Blocks { get; set; }
@@ -96,6 +97,7 @@ namespace OmniKey.Windows
             new(ChatMessageRole.User, text, isSteering: isSteering);
         public static ChatMessage Assistant() => new(ChatMessageRole.Assistant, "");
         public static ChatMessage System(string text) => new(ChatMessageRole.System, text);
+        public ChatMessage WithPersistedId(string? id) { PersistedId = string.IsNullOrWhiteSpace(id) ? null : id; return this; }
     }
 
     internal sealed class ChatSessionState
@@ -1340,16 +1342,18 @@ namespace OmniKey.Windows
                 var older = HydrateTranscript(page.Messages);
                 RunOnUi(() =>
                 {
-                    if (ActiveSessionId != sessionId) return;
-                    var known = new HashSet<string>(state.Messages.Select(MessageIdentity));
-                    older = older.Where(m => known.Add(MessageIdentity(m))).ToList();
+                    state.IsLoadingOlder = false;
+                    var known = new HashSet<string>(state.Messages.Select(m => m.PersistedId).OfType<string>(), StringComparer.Ordinal);
+                    older = older.Where(m => m.PersistedId is null || known.Add(m.PersistedId)).ToList();
                     state.Messages.InsertRange(0, older);
                     state.HasMoreBefore = page.HasMoreBefore;
                     state.OldestCursor = page.StartCursor;
-                    state.IsLoadingOlder = false;
+                    state.OlderHistoryError = null;
+                    if (ActiveSessionId != sessionId) return;
                     Messages = new List<ChatMessage>(state.Messages);
                     HasMoreHistory = state.HasMoreBefore;
                     IsLoadingOlderHistory = false;
+                    OlderHistoryError = null;
                     NotifyStateChanged();
                 });
             }
@@ -1357,18 +1361,15 @@ namespace OmniKey.Windows
             {
                 RunOnUi(() =>
                 {
-                    if (ActiveSessionId != sessionId) return;
                     state.IsLoadingOlder = false;
                     state.OlderHistoryError = "Older messages could not be loaded.";
+                    if (ActiveSessionId != sessionId) return;
                     IsLoadingOlderHistory = false;
                     OlderHistoryError = state.OlderHistoryError;
                     NotifyStateChanged();
                 });
             }
         }
-
-        private static string MessageIdentity(ChatMessage message) =>
-            $"{message.Role}:{message.Text}:{string.Join("|", message.Blocks.Select(b => $"{b.Kind}:{b.Text}:{b.SessionDiff?.id}"))}";
 
         private static List<ChatMessage> HydrateTranscript(List<SessionHistoryEntryDto> entries)
         {
@@ -1378,7 +1379,7 @@ namespace OmniKey.Windows
                     .Select(entry =>
                     {
                         if (entry.Role.Equals("user", StringComparison.OrdinalIgnoreCase))
-                            return ChatMessage.User(entry.Text);
+                            return ChatMessage.User(entry.Text).WithPersistedId(entry.Id);
 
                         if (!entry.Role.Equals("assistant", StringComparison.OrdinalIgnoreCase))
                             return null;
@@ -1404,7 +1405,7 @@ namespace OmniKey.Windows
                             message.Blocks.Add(new ChatBlock(kind, text));
                         }
 
-                        return message.Blocks.Count == 0 ? null : message;
+                        return message.Blocks.Count == 0 ? null : message.WithPersistedId(entry.Id);
                     })
                     .Where(m => m != null)
                     .Cast<ChatMessage>()
@@ -1436,7 +1437,7 @@ namespace OmniKey.Windows
                 if (entry.Role.Equals("user", StringComparison.OrdinalIgnoreCase))
                 {
                     FlushAssistant();
-                    result.Add(ChatMessage.User(entry.Text));
+                    result.Add(ChatMessage.User(entry.Text).WithPersistedId(entry.Id));
                 }
                 else if (entry.Role.Equals("assistant", StringComparison.OrdinalIgnoreCase))
                 {

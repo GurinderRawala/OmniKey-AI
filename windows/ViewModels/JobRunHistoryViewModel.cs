@@ -252,8 +252,8 @@ namespace OmniKey.Windows.ViewModels
             try
             {
                 var page = await FetchWithReauthAsync(
-                    () => _api.FetchSessionMessagesAsync(row.SessionId));
-                RenderMessages(page.Messages);
+                    () => _api.FetchCompleteSessionMessagesAsync(row.SessionId));
+                RenderMessages(page);
             }
             catch (Exception ex)
             {
