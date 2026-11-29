@@ -193,6 +193,15 @@ namespace OmniKey.Windows.ViewModels
             var lines = trimmed.Split('\n').ToList();
             string first = lines.FirstOrDefault()?.Trim() ?? "";
 
+            if (first.Equals("Tool: shell_script", StringComparison.OrdinalIgnoreCase))
+            {
+                lines.RemoveAt(0);
+                while (lines.Count > 0 && string.IsNullOrWhiteSpace(lines[0])) lines.RemoveAt(0);
+                first = lines.FirstOrDefault()?.Trim() ?? "";
+            }
+            if (first.StartsWith("COMMAND ERROR:", StringComparison.OrdinalIgnoreCase))
+                return ("error", true, string.Join("\n", lines));
+
             if (first.StartsWith("[terminal ", StringComparison.OrdinalIgnoreCase))
             {
                 lines.RemoveAt(0);

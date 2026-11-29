@@ -166,7 +166,7 @@ public sealed class MarkdownEditorBindingTests
         Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Text") == "{Binding ToolStatusLabel}");
         Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Text") == "{Binding ChangesTitle}");
         string vm = System.IO.File.ReadAllText(Path.Combine(Root(), "windows", "ViewModels", "ChatViewModel.cs"));
-        Assert.Contains("if (_model.IsRunning && !force) return", vm);
+        Assert.Contains("if (_model.IsRunning) return", vm);
         Assert.Contains("turnCompleted", vm);
     }
     [Fact]

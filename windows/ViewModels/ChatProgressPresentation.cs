@@ -11,7 +11,7 @@ internal static partial class ProgressMilestoneText
     private static partial Regex Tagged();
     [GeneratedRegex(@"```[\s\S]*?```|<[^>]+>")]
     private static partial Regex Markup();
-    [GeneratedRegex(@"\b(api[_-]?key|access[_-]?token|auth[_-]?token|password|secret)\s*[:=]\s*([^\s,;]+)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex("[\"']?\\b(api[_-]?key|access[_-]?token|auth[_-]?token|password|secret)[\"']?\\s*[:=]\\s*(?:\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|[^\\s,;]+)", RegexOptions.IgnoreCase)]
     private static partial Regex Secret();
 
     public static bool TrySanitize(string raw, out string text)

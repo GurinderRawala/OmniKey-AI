@@ -80,9 +80,11 @@ namespace OmniKey.Windows.Views.Pages
                 }
                 else if (_loadingOlder && !_vm.IsLoadingOlderHistory)
                 {
-                    _loadingOlder = false;
-                    Dispatcher.BeginInvoke(new System.Action(() =>
-                        TranscriptScroll?.ScrollToVerticalOffset(TranscriptScroll.VerticalOffset + Math.Max(0, TranscriptScroll.ExtentHeight - _olderExtent))));
+                    Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new System.Action(() =>
+                    {
+                        try { TranscriptScroll?.ScrollToVerticalOffset(TranscriptScroll.VerticalOffset + Math.Max(0, TranscriptScroll.ExtentHeight - _olderExtent)); }
+                        finally { _loadingOlder = false; }
+                    }));
                 }
                 return;
             }
@@ -186,6 +188,14 @@ namespace OmniKey.Windows.Views.Pages
         private void OnInnerScrollableMouseWheel(object sender, MouseWheelEventArgs e)
         {
             if (sender is not UIElement source) return;
+            if (sender is ScrollViewer inner &&
+                ((e.Delta > 0 && inner.VerticalOffset > 0) ||
+                 (e.Delta < 0 && inner.VerticalOffset < inner.ScrollableHeight)))
+            {
+                e.Handled = true;
+                if (e.Delta > 0) inner.LineUp(); else inner.LineDown();
+                return;
+            }
             e.Handled = true;
             var bubbling = new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
             {

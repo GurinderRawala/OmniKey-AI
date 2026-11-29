@@ -50,8 +50,8 @@ internal readonly record struct DiffLineCounts(int Files, int Additions, int Del
             {
                 if (line.StartsWith("diff --git ", StringComparison.Ordinal)) { files++; inHunk = false; }
                 else if (line.StartsWith("@@ ", StringComparison.Ordinal)) inHunk = true;
-                else if (inHunk && line.StartsWith('+') && !line.StartsWith("+++", StringComparison.Ordinal)) additions++;
-                else if (inHunk && line.StartsWith('-') && !line.StartsWith("---", StringComparison.Ordinal)) deletions++;
+                else if (inHunk && line.StartsWith('+')) additions++;
+                else if (inHunk && line.StartsWith('-')) deletions++;
             }
         }
         return new(files, additions, deletions);

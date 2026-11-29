@@ -158,6 +158,29 @@ public sealed class GitDiffCollectorTests : IDisposable
         Assert.Equal(3, snapshots.Count);
     }
 
+    [Fact]
+    public async Task StagedOnlyChangesOverrideEligibleCommitFallback()
+    {
+        File.WriteAllText(Path.Combine(_root, "staged.txt"), "before\n"); Git("add", "."); Git("commit", "-m", "base");
+        File.WriteAllText(Path.Combine(_root, "staged.txt"), "after\n"); Git("add", ".");
+        var response = await new GitDiffCollector().CollectAsync(new() { request_id = "staged", candidate_paths = { _root } }, CancellationToken.None);
+        Assert.Contains("+after", Assert.Single(response.repositories).patch);
+        Assert.Equal("working_tree", response.repositories[0].scope);
+    }
+
+    [Fact]
+    public async Task OnlyEligibleHeadCanProduceCommitPatch()
+    {
+        File.WriteAllText(Path.Combine(_root, "committed.txt"), "one\n"); Git("add", "."); Git("commit", "-m", "one");
+        var start = new ProcessStartInfo("git") { WorkingDirectory = _root, RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true };
+        start.ArgumentList.Add("rev-parse"); start.ArgumentList.Add("HEAD");
+        using var process = Process.Start(start)!;
+        string oldHead = process.StandardOutput.ReadToEnd().Trim(); process.WaitForExit();
+        File.WriteAllText(Path.Combine(_root, "committed.txt"), "two\n"); Git("add", "."); Git("commit", "-m", "two");
+        var response = await new GitDiffCollector().CollectAsync(new() { request_id = "old", candidate_paths = { _root }, eligible_commits = new() { new() { root = _root, commit = oldHead } } }, CancellationToken.None);
+        Assert.Empty(response.repositories);
+    }
+
     private void Git(params string[] args)
     {
         var start = new ProcessStartInfo("git") { WorkingDirectory = _root, RedirectStandardError = true, UseShellExecute = false };

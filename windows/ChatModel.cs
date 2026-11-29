@@ -603,17 +603,24 @@ namespace OmniKey.Windows
         public void SetSessionPinned(AgentSessionInfo session, bool isPinned) =>
             _ = UpdateSessionMetadataAsync(session, null, isPinned);
 
+        private readonly HashSet<(string Session, string Field)> _pendingMetadata = new();
+
         private async Task UpdateSessionMetadataAsync(AgentSessionInfo session, string? title, bool? isPinned)
         {
+            var key = (session.Id, title is not null ? "title" : "pin");
+            if (!_pendingMetadata.Add(key)) return;
             string oldTitle = session.Title; bool oldPinned = session.IsPinned;
             if (title != null) session.Title = title;
             if (isPinned.HasValue) session.IsPinned = isPinned.Value;
             Sessions = Sessions.OrderByDescending(x => x.IsPinned).ThenByDescending(x => x.LastActiveAt).ToList();
             if (ActiveSessionId == session.Id && title != null) ActiveSessionTitle = title;
             NotifyStateChanged();
-            AgentSessionInfo? updated = await AgentSessionService.UpdateSessionAsync(session.Id, title, isPinned);
+            AgentSessionInfo? updated;
+            try { updated = await AgentSessionService.UpdateSessionAsync(session.Id, title, isPinned); }
+            catch { updated = null; }
             RunOnUi(() =>
             {
+                _pendingMetadata.Remove(key);
                 if (updated is null)
                 {
                     if (title is not null)

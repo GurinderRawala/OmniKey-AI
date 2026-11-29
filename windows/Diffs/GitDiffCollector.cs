@@ -113,8 +113,9 @@ namespace OmniKey.Windows.Diffs
             foreach (string root in roots.Keys.Take(MaxRepositories))
             {
                 GitTurnBaseline? baseline = request.baselines?.FirstOrDefault(x => PathEquals(x.root, root));
+                string currentHead = (await GitAsync(root, new[] { "rev-parse", "--verify", "HEAD" }, token, true)).Trim();
                 string[] args = baseline is null
-                    ? new[] { "diff", "--binary", "--no-ext-diff", "--", "." }
+                    ? new[] { "diff", "--binary", "--no-ext-diff", currentHead.Length > 0 ? currentHead : EmptyTree, "--", "." }
                     : new[] { "diff", "--binary", "--no-ext-diff", baseline.head ?? EmptyTree, "--", "." };
                 string patch = await GitAsync(root, args, token);
                 string untracked = await UntrackedPatchAsync(root, token, MaxPatchBytes - bytes - Encoding.UTF8.GetByteCount(patch));
@@ -123,7 +124,7 @@ namespace OmniKey.Windows.Diffs
                 if (bytes > MaxPatchBytes) throw new InvalidOperationException("Changes exceed snapshot size limit.");
                 if (baseline is null && patch.Length == 0)
                 {
-                    foreach (var eligible in (request.eligible_commits ?? new()).Where(item => PathEquals(item.root, root)).Take(32))
+                    foreach (var eligible in (request.eligible_commits ?? new()).Where(item => PathEquals(item.root, root) && item.commit == currentHead).Take(1))
                     {
                         if (!System.Text.RegularExpressions.Regex.IsMatch(eligible.commit, "^[0-9a-fA-F]{40}$")) continue;
                         string commitPatch = await GitAsync(root, new[] { "show", "--format=", "--binary", "--no-ext-diff", eligible.commit, "--", "." }, token);
@@ -162,7 +163,7 @@ namespace OmniKey.Windows.Diffs
                 if ((info.Attributes & FileAttributes.ReparsePoint) != 0) continue;
                 if (info.Length > 512 * 1024) throw new InvalidOperationException("An untracked file exceeds the snapshot limit.");
                 byte[] data = new byte[info.Length];
-                await using (var stream = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 8192, true))
+                await using (var stream = WorkspaceFileReader.Open(root, full, FileShare.ReadWrite))
                 {
                     int offset = 0;
                     while (offset < data.Length)
@@ -303,14 +304,17 @@ namespace OmniKey.Windows.Diffs
             pending.Push(root);
             try
             {
+                if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0) return new(result, false, "Linked capture roots are not supported.");
                 while (pending.Count > 0)
                 {
                     token.ThrowIfCancellationRequested();
                     string directory = pending.Pop();
+                    if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0) continue;
                     foreach (string child in Directory.EnumerateDirectories(directory))
                     {
                         string name = Path.GetFileName(child);
-                        if (name is not (".git" or "node_modules" or "bin" or "obj" or ".next")) pending.Push(child);
+                        if (name is not (".git" or "node_modules" or "bin" or "obj" or ".next") &&
+                            (File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0) pending.Push(child);
                     }
                     foreach (string file in Directory.EnumerateFiles(directory))
                     {
@@ -320,7 +324,7 @@ namespace OmniKey.Windows.Diffs
                         if (++files > 300) return new(result, false, "The file count limit was reached.");
                         if (info.Length > 512 * 1024 || bytes + info.Length > MaxPatchBytes)
                             return new(result, false, "The snapshot byte limit was reached.");
-                        using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+                        using var stream = WorkspaceFileReader.Open(root, file);
                         if (stream.Length > 512 * 1024 || bytes + stream.Length > MaxPatchBytes)
                             return new(result, false, "The snapshot byte limit was reached.");
                         byte[] data = new byte[stream.Length];

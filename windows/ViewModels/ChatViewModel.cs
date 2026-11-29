@@ -570,7 +570,7 @@ namespace OmniKey.Windows.ViewModels
         {
             // Repository/PR association is intentionally stable while a turn runs.
             // Refresh only after final/error (or session activation), never per tool frame.
-            if (_model.IsRunning && !force) return;
+            if (_model.IsRunning) return;
             string key = $"{_model.ActiveSessionId}:{SessionGitHubDiscovery.EvidenceKey(_model.Messages)}";
             if (!force && _gitHubDiscoverySessionId == _model.ActiveSessionId && _gitHubDiscoveryKey == key) return;
             _gitHubDiscoverySessionId = _model.ActiveSessionId;
@@ -717,9 +717,11 @@ namespace OmniKey.Windows.ViewModels
             // long conversations.
             ProjectMessages();
             bool sessionChanged = _model.ActiveSessionId != _gitHubDiscoverySessionId;
-            bool turnCompleted = _gitHubWasRunning && !IsRunning;
-            if (sessionChanged || turnCompleted) ScheduleGitHubDiscovery(force: turnCompleted);
-            _gitHubWasRunning = IsRunning;
+            bool runningNow = _model.IsRunning;
+            bool turnCompleted = _gitHubWasRunning && !runningNow;
+            if (sessionChanged || turnCompleted || (!runningNow && !_model.IsLoadingSessionHistory))
+                ScheduleGitHubDiscovery(force: turnCompleted);
+            _gitHubWasRunning = runningNow;
 
             // Templates list — keep existing item references when only the
             // Default flag changed. Replacing the items wholesale forces the
@@ -898,6 +900,7 @@ namespace OmniKey.Windows.ViewModels
                         bool streaming = StreamingFor(src[i]);
                         if (!ChatRowRefresh.NeedsRebuild(Messages[i].Snapshot, ChatMessageRow.SnapshotOf(src[i], streaming)))
                             continue;
+                        if (Messages[i].TryUpdateChanges(src[i], streaming)) continue;
                         DetachRow(Messages[i]);
                         var row = ChatMessageRow.Create(src[i], streaming);
                         AttachExpansionTracking(row);
@@ -1180,7 +1183,7 @@ namespace OmniKey.Windows.ViewModels
 
         /// <summary>What this row was built from; <see cref="ChatViewModel"/>
         /// rebuilds the row when the model's current values differ.</summary>
-        public ChatRowSnapshot Snapshot { get; }
+        public ChatRowSnapshot Snapshot { get; private set; }
 
         public static ChatRowSnapshot SnapshotOf(ChatMessage m, bool isStreaming) => new(
             m.Id, isStreaming, m.Blocks.Count, ChatRowRefresh.ContentRevision(m.Blocks), m.SteeringState, m.SteeringFailureReason, m.SteeringUnconfirmed);
@@ -1226,7 +1229,8 @@ namespace OmniKey.Windows.ViewModels
         public bool HasSkillNotices => SkillNotices.Count > 0;
         public IReadOnlyList<ChatBlockRow> TimelineBlocks { get; }
         public IReadOnlyList<ChatBlockRow> ThinkingBlocks { get; }
-        public IReadOnlyList<ChatBlockRow> ChangeBlocks { get; }
+        public IReadOnlyList<ChatBlockRow> ChangeBlocks { get; private set; }
+        private Guid[] _contentBlockIds = Array.Empty<Guid>();
         public ChatBlockRow? FinalAnswer { get; }
 
         public bool HasThinking => ThinkingBlocks.Count > 0;
@@ -1290,6 +1294,7 @@ namespace OmniKey.Windows.ViewModels
             Source = source;
             IsStreaming = isStreaming;
             Snapshot = SnapshotOf(source, isStreaming);
+            _contentBlockIds = source.Blocks.Where(b => b.Kind is not (ChatBlockKind.LiveDiff or ChatBlockKind.SessionDiff)).Select(b => b.Id).ToArray();
             var skills = new List<ChatBlockRow>();
             var milestones = new List<ChatBlockRow>();
             var tools = new List<ChatBlockRow>();
@@ -1303,7 +1308,7 @@ namespace OmniKey.Windows.ViewModels
                 var b = source.Blocks[i];
                 var row = new ChatBlockRow(b, i == activeTool);
                 if (!row.IsSkillNotice && ChatThinkingPresentation.IsTimelineActivity(b.Kind)
-                    && !string.IsNullOrWhiteSpace(row.IsReasoning ? row.ReasoningText : row.Text))
+                    && (row.IsToolActivity || !string.IsNullOrWhiteSpace(row.ReasoningText)))
                     timeline.Add(row);
                 if (row.IsSkillNotice)
                     skills.Add(row);
@@ -1325,6 +1330,21 @@ namespace OmniKey.Windows.ViewModels
             ThinkingBlocks = thinking;
             ChangeBlocks = changes;
             FinalAnswer = final;
+        }
+
+        // Diff-only updates must not recreate selected tool text or steal focus.
+        internal bool TryUpdateChanges(ChatMessage source, bool streaming)
+        {
+            if (streaming != IsStreaming || source.Id != Source.Id) return false;
+            var ids = source.Blocks.Where(b => b.Kind is not (ChatBlockKind.LiveDiff or ChatBlockKind.SessionDiff)).Select(b => b.Id);
+            if (!_contentBlockIds.SequenceEqual(ids)) return false;
+            var next = SnapshotOf(source, streaming);
+            if (Snapshot.SteeringState != next.SteeringState || Snapshot.SteeringFailureReason != next.SteeringFailureReason || Snapshot.SteeringUnconfirmed != next.SteeringUnconfirmed) return false;
+            ChangeBlocks = source.Blocks.Where(b => b.Kind is ChatBlockKind.LiveDiff or ChatBlockKind.SessionDiff).Select(b => new ChatBlockRow(b)).ToArray();
+            Snapshot = next;
+            OnPropertyChanged(nameof(ChangeBlocks));
+            OnPropertyChanged(nameof(HasChanges));
+            return true;
         }
 
         public static ChatMessageRow Create(ChatMessage m, bool isStreaming = false) => new(m, isStreaming);
