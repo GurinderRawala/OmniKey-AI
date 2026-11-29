@@ -13,7 +13,13 @@ public sealed class GitDiffCollectorTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "omnikey-win-diff-" + Guid.NewGuid().ToString("N"));
     public GitDiffCollectorTests() { Directory.CreateDirectory(_root); Git("init"); Git("config", "user.email", "test@example.com"); Git("config", "user.name", "Test"); }
-    public void Dispose() { Directory.Delete(_root, true); }
+    public void Dispose()
+    {
+        if (!Directory.Exists(_root)) return;
+        foreach (string file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
+            File.SetAttributes(file, FileAttributes.Normal);
+        Directory.Delete(_root, true);
+    }
 
     [Fact]
     public async Task BaselineThenFinalCapturesTrackedAndUntrackedChanges()
