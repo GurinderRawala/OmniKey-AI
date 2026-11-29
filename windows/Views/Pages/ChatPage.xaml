@@ -102,6 +102,16 @@
             </Setter>
         </Style>
 
+        <Style x:Key="Chat.ToolDisclosureStyle" TargetType="Button" BasedOn="{StaticResource OK.DisclosureButtonStyle}">
+            <Setter Property="Background" Value="#244C566A" />
+            <Setter Property="Padding" Value="8,7" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                    <Setter Property="Background" Value="#405E81AC" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <!-- Per-block timeline row template. Click to expand/collapse.
              The dot lives in the SAME grid row as the header button (both
              VerticalAlignment="Center") so they share an exact vertical
@@ -171,13 +181,11 @@
                     Grid.Row="0"
                     Grid.Column="1"
                     Margin="6,0,0,0"
-                    Padding="2,4"
                     HorizontalContentAlignment="Stretch"
                     VerticalAlignment="Center"
-                    Background="Transparent"
                     BorderThickness="0"
                     Command="{Binding ToggleCommand}"
-                    Style="{StaticResource OK.DisclosureButtonStyle}"
+                    Style="{StaticResource Chat.ToolDisclosureStyle}"
                     AutomationProperties.Name="{Binding ToolStatusLabel}"
                     Cursor="Hand">
                     <Grid>
@@ -187,13 +195,13 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                        <ui:SymbolIcon
-                            Grid.Column="0"
-                            Margin="0,0,6,0"
-                            VerticalAlignment="Center"
-                            FontSize="11"
-                            Foreground="{Binding AccentBrush}"
-                            Symbol="{Binding IconGlyph}" />
+                        <Grid Grid.Column="0" Margin="0,0,7,0" VerticalAlignment="Center">
+                            <ui:SymbolIcon FontSize="12" Foreground="{Binding AccentBrush}" Symbol="{Binding IconGlyph}"
+                                           Visibility="{Binding IsActive, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                            <ui:ProgressRing Width="13" Height="13" IsIndeterminate="{Binding IsActive}"
+                                             Visibility="{Binding IsActive, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                             AutomationProperties.Name="Tool is running" />
+                        </Grid>
                         <TextBlock
                             Grid.Column="1"
                             Margin="0,0,8,0"
@@ -201,7 +209,7 @@
                             FontFamily="{StaticResource OK.FontFamily}"
                             FontSize="11"
                             FontWeight="SemiBold"
-                            Foreground="{StaticResource Nord.PrimaryTextBrush}"
+                            Foreground="{StaticResource OK.DisclosureForegroundBrush}"
                             Text="{Binding ToolStatusLabel}" TextWrapping="Wrap" />
                         <TextBlock
                             Grid.Row="1" Grid.Column="1" Margin="0,3,8,0"
@@ -209,7 +217,6 @@
                             FontFamily="{StaticResource OK.FontFamily}"
                             FontSize="11"
                             Foreground="{StaticResource Nord.SecondaryTextBrush}"
-                            Opacity="0.6"
                             Text="{Binding Summary}"
                             TextWrapping="Wrap"
                             Visibility="{Binding IsExpanded, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
@@ -640,7 +647,12 @@
                         Foreground="{StaticResource Nord.SecondaryTextBrush}"
                         Text="{Binding GroupName}"
                         TextTrimming="CharacterEllipsis" />
-                    <Border Grid.Column="2" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="8,0,0,0">
+                        <Ellipse Width="6" Height="6" Margin="0,0,6,0" Fill="{StaticResource Nord.AccentBrush}" ToolTip="Current group"
+                                 Visibility="{Binding IsActive, Converter={StaticResource BooleanToVisibilityConverter}}" AutomationProperties.Name="Current group" />
+                        <ui:ProgressRing Width="12" Height="12" IsIndeterminate="{Binding IsRunning}" ToolTip="Group has a running session"
+                                         Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibilityConverter}}" AutomationProperties.Name="Group has a running session" />
+                    </StackPanel>
                     <TextBlock
                         Grid.Column="3"
                         Margin="6,0,6,0"
@@ -728,16 +740,20 @@
                             <Style TargetType="Border">
                                 <Setter Property="Visibility" Value="Collapsed" />
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
                                         <Setter Property="Visibility" Value="Visible" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Border.Style>
                     </Border>
-                    <ui:SymbolIcon Grid.Column="1" Margin="8,0,0,0" Width="14" HorizontalAlignment="Left" VerticalAlignment="Center"
-                                   FontSize="10" Foreground="{StaticResource Nord.AccentBrush}" Symbol="Pin24"
-                                   Visibility="{Binding IsPinned, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <ui:ProgressRing Width="12" Height="12" Margin="8,0,0,0" IsIndeterminate="{Binding IsRunning}"
+                                         Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                         ToolTip="Session is running" AutomationProperties.Name="Session is running" />
+                        <ui:SymbolIcon Margin="8,0,0,0" Width="14" FontSize="10" Foreground="{StaticResource Nord.AccentBrush}" Symbol="Pin24"
+                                       Visibility="{Binding IsPinned, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    </StackPanel>
                     <TextBlock
                         Grid.Column="2"
                         Margin="9,9,0,9"

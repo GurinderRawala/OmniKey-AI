@@ -41,3 +41,8 @@ our API (including replayed history), with the same redaction and length cap. A 
 the latest message stays at the bottom when streaming replaces the assistant row; layout growth
 and nested tool-view scroll events do not change that intent. Scrolling up or loading older history
 pauses following until the reader returns to the bottom or chooses Jump to latest.
+
+The sidebar marks the selected session separately from running sessions. Session and group headers
+show a running ring using per-session state, so background runs remain discoverable even in a
+collapsed group. Tool disclosures use a lighter surface and a running spinner that stops when the
+tool completes or the turn stops.

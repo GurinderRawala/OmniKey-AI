@@ -1054,6 +1054,11 @@ namespace OmniKey.Windows.ViewModels
         private void RebuildSessionRows(IList<AgentSessionInfo> visible)
         {
             SessionRows.Clear();
+            foreach (var session in visible)
+            {
+                session.IsRunning = _model.IsSessionRunning(session.Id);
+                session.IsActive = session.Id == _model.ActiveSessionId;
+            }
 
             // Group sessions by GroupName preserving the source order (which
             // is already sorted by lastActiveAt on the server).
@@ -1096,6 +1101,8 @@ namespace OmniKey.Windows.ViewModels
                         GroupName = string.IsNullOrEmpty(key) ? "Ungrouped" : key,
                         IsCollapsed = collapsed,
                         SessionCount = sessions.Count,
+                        IsRunning = sessions.Any(session => session.IsRunning),
+                        IsActive = sessions.Any(session => session.IsActive),
                     };
                     // Persist toggles back into the dictionary so the next
                     // rebuild starts from the same state.
@@ -1122,6 +1129,8 @@ namespace OmniKey.Windows.ViewModels
     internal sealed partial class SessionGroupHeaderRow : ObservableObject
     {
         public string GroupName { get; set; } = "";
+        public bool IsRunning { get; set; }
+        public bool IsActive { get; set; }
 
         /// <summary>UI binding for the chevron glyph + the row visibility
         /// of the sessions below this header.</summary>
