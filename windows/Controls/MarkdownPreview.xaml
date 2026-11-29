@@ -50,20 +50,25 @@
             </Setter>
         </Style>
     </UserControl.Resources>
-    <StackPanel Margin="12,8,12,4">
+    <Grid>
         <ToggleButton x:Name="PreviewButton" HorizontalAlignment="Right" Style="{StaticResource PreviewButtonStyle}"
-                      IsChecked="False" Checked="OnPreviewOpened" Unchecked="OnPreviewClosed"
+                      IsChecked="False" Checked="OnPreviewOpened" Unchecked="OnPreviewClosed" PreviewKeyDown="OnPopupKeyDown"
                       AutomationProperties.Name="Markdown preview" AutomationProperties.HelpText="Show or hide a formatted preview of the current input."
                       ToolTip="Preview Markdown">
             <ui:SymbolIcon Symbol="Document24" FontSize="16" VerticalAlignment="Center" HorizontalAlignment="Center"
                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
         </ToggleButton>
-        <Border x:Name="PreviewPanel" Visibility="Collapsed" Margin="0,8,0,0" Padding="12"
-                CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Nord.BorderBrush}"
-                Background="{DynamicResource Nord.FinalAnswerSurfaceBrush}">
-            <FlowDocumentScrollViewer x:Name="PreviewViewer" MaxHeight="240" Background="Transparent" BorderThickness="0"
-                                      IsToolBarVisible="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                      AutomationProperties.Name="Formatted Markdown preview" />
-        </Border>
-    </StackPanel>
+        <Popup x:Name="PreviewPopup" PlacementTarget="{Binding ElementName=PreviewButton}" Placement="Bottom"
+               IsOpen="{Binding IsChecked, ElementName=PreviewButton, Mode=TwoWay}"
+               StaysOpen="False" AllowsTransparency="True" Closed="OnPopupClosed"
+               PreviewKeyDown="OnPopupKeyDown">
+            <Border x:Name="PreviewPanel" Width="360" Margin="0,6,0,0" Padding="12"
+                    CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Nord.BorderBrush}"
+                    Background="{DynamicResource Nord.FinalAnswerSurfaceBrush}">
+                <FlowDocumentScrollViewer x:Name="PreviewViewer" MaxHeight="240" Background="Transparent" BorderThickness="0"
+                                          IsToolBarVisible="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                          AutomationProperties.Name="Formatted Markdown preview" />
+            </Border>
+        </Popup>
+    </Grid>
 </UserControl>

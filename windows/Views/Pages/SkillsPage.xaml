@@ -581,9 +581,9 @@
                             <Border
                                 BorderBrush="{StaticResource Nord.BorderBrush}"
                                 BorderThickness="1"
-                                CornerRadius="8">                                <DockPanel LastChildFill="True">
-                                    <controls:MarkdownPreview DockPanel.Dock="Top" Source="{Binding EditInstructions}" AutomationProperties.Name="Skill instructions Markdown preview"  />
+                                CornerRadius="8">                                <Grid>
                                     <ui:TextBox
+                                        Padding="8,8,52,8"
                                         x:Name="InstructionsBox"
                                         MinHeight="220"
                                         MaxHeight="520"
@@ -599,7 +599,9 @@
                                         Text="{Binding EditInstructions, UpdateSourceTrigger=PropertyChanged}"
                                         TextWrapping="Wrap"
                                         VerticalScrollBarVisibility="Auto" />
-                                </DockPanel>
+
+                                    <controls:MarkdownPreview Panel.ZIndex="1" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,22,0" Source="{Binding EditInstructions}" AutomationProperties.Name="Skill instructions Markdown preview"  />
+                                </Grid>
                             </Border>
                             <TextBlock Style="{StaticResource SkillsHint}" Text="{Binding InstructionsCounter}" />
                             <TextBlock Style="{StaticResource SkillsError}" Text="{Binding InstructionsError}" />

@@ -23,11 +23,18 @@ public sealed class MarkdownEditorBindingTests
         var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", page));
         var preview = doc.Descendants().Single(e => e.Name.LocalName == "MarkdownPreview" && (string?)e.Attribute("Source") == "{Binding " + property + "}");
         Assert.Equal("{Binding " + property + "}", (string?)preview.Attribute("Source"));
-        Assert.Equal("Top", (string?)preview.Attribute("DockPanel.Dock"));
+        Assert.Null(preview.Attribute("DockPanel.Dock"));
+        Assert.Equal("Right", (string?)preview.Attribute("HorizontalAlignment"));
+        Assert.Equal("Top", (string?)preview.Attribute("VerticalAlignment"));
+        Assert.Equal("1", (string?)preview.Attribute("Panel.ZIndex"));
         var editor = doc.Descendants().Single(e => e.Name.LocalName == "TextBox" && (string?)e.Attribute("Text") == "{Binding " + property + ", UpdateSourceTrigger=PropertyChanged}");
         Assert.Equal("True", (string?)editor.Attribute("AcceptsReturn"));
         Assert.Null(editor.Attribute("IsReadOnly"));
         Assert.Equal(preview.Parent, editor.Parent);
+        Assert.Equal("Grid", editor.Parent!.Name.LocalName);
+        Assert.Equal("8,8,52,8", (string?)editor.Attribute("Padding"));
+        Assert.Null(preview.Attribute("Grid.Row"));
+        Assert.Null(editor.Attribute("Grid.Row"));
     }
 
     [Fact]
@@ -102,7 +109,10 @@ public sealed class MarkdownEditorBindingTests
         Assert.Equal("False", (string?)button.Attribute("IsChecked"));
         Assert.Equal("Markdown preview", (string?)button.Attribute("AutomationProperties.Name"));
         var panel = doc.Descendants().Single(e => (string?)e.Attribute(X + "Name") == "PreviewPanel");
-        Assert.Equal("Collapsed", (string?)panel.Attribute("Visibility"));
+        var popup = doc.Descendants().Single(e => (string?)e.Attribute(X + "Name") == "PreviewPopup");
+        Assert.Equal(panel.Parent, popup);
+        Assert.Equal("False", (string?)popup.Attribute("StaysOpen"));
+        Assert.Equal("{Binding IsChecked, ElementName=PreviewButton, Mode=TwoWay}", (string?)popup.Attribute("IsOpen"));
         Assert.Equal("8", (string?)panel.Attribute("CornerRadius"));
         Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Property") == "Foreground" && (string?)e.Attribute("Value") == "White");
         foreach (string state in new[] { "IsChecked", "IsMouseOver", "IsPressed", "IsKeyboardFocused", "IsEnabled" })
@@ -123,7 +133,7 @@ public sealed class MarkdownEditorBindingTests
             var doc = XDocument.Load(path);
             foreach (var editor in doc.Descendants().Where(e => e.Name.LocalName == "TextBox" && (string?)e.Attribute("AcceptsReturn") == "True"))
             {
-                Assert.Equal("DockPanel", editor.Parent!.Name.LocalName);
+                Assert.Equal("Grid", editor.Parent!.Name.LocalName);
                 Assert.Single(editor.Parent.Elements(), e => e.Name.LocalName == "MarkdownPreview");
             }
             Assert.DoesNotContain(doc.Descendants(), e => (string?)e.Attribute("ClearButtonEnabled") == "True");

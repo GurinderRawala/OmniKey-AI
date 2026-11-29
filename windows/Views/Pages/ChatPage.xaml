@@ -1427,9 +1427,9 @@
                         <RowDefinition Height="*" MinHeight="84" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <DockPanel Grid.Row="0" LastChildFill="True">
-                        <controls:MarkdownPreview DockPanel.Dock="Top" Source="{Binding InputText}" AutomationProperties.Name="Chat Markdown preview"  />
+                    <Grid Grid.Row="0">
                         <ui:TextBox
+                            Padding="8,8,52,8"
                             x:Name="ComposerInput"
                             Margin="16,14,16,4"
                             AcceptsReturn="True"
@@ -1458,7 +1458,9 @@
                                 <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
                             </ui:TextBox.Resources>
                         </ui:TextBox>
-                    </DockPanel>
+
+                        <controls:MarkdownPreview Panel.ZIndex="1" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,22,0" Source="{Binding InputText}" AutomationProperties.Name="Chat Markdown preview"  />
+                    </Grid>
 
                     <!-- Bottom toolbar: task chip + context indicator + send/stop -->
                     <Grid Grid.Row="1" Margin="12,4,12,12">

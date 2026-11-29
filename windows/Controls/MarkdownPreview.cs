@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 
 namespace OmniKey.Windows.Controls;
@@ -55,13 +56,27 @@ public sealed partial class MarkdownPreview : UserControl
     private void OnPreviewOpened(object sender, RoutedEventArgs e)
     {
         Render();
-        PreviewPanel.Visibility = Visibility.Visible;
+        // Keep the floating preview within the editor width and right-align it
+        // with the icon. The popup never participates in the input layout.
+        double availableWidth = (Parent as FrameworkElement)?.ActualWidth ?? 360;
+        PreviewPanel.Width = Math.Max(30, Math.Min(420, availableWidth - 12));
+        PreviewPopup.HorizontalOffset = PreviewButton.ActualWidth - PreviewPanel.Width;
     }
 
     private void OnPreviewClosed(object sender, RoutedEventArgs e)
     {
         _refresh.Stop();
-        PreviewPanel.Visibility = Visibility.Collapsed;
+        PreviewPopup.IsOpen = false;
+    }
+
+    private void OnPopupClosed(object sender, EventArgs e) => PreviewButton.IsChecked = false;
+
+    private void OnPopupKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) return;
+        PreviewButton.IsChecked = false;
+        PreviewButton.Focus();
+        e.Handled = true;
     }
 
     private void Render()
