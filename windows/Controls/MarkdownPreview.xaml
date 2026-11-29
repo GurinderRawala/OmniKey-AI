@@ -4,13 +4,15 @@
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Focusable="False" HorizontalContentAlignment="Stretch">
     <UserControl.Resources>
-        <!-- A fixed border slot prevents focus/hover from moving the label. -->
+        <!-- A fixed icon target keeps hover, selection and keyboard focus aligned. -->
         <Style x:Key="PreviewButtonStyle" TargetType="ToggleButton">
             <Setter Property="Foreground" Value="White" />
             <Setter Property="Background" Value="#FF303038" />
             <Setter Property="BorderBrush" Value="#FF626270" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="Padding" Value="4" />
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
             <Setter Property="MinHeight" Value="30" />
             <Setter Property="FontFamily" Value="{DynamicResource OK.FontFamily}" />
             <Setter Property="FontSize" Value="12" />
@@ -49,16 +51,12 @@
         </Style>
     </UserControl.Resources>
     <StackPanel Margin="12,8,12,4">
-        <ToggleButton x:Name="PreviewButton" HorizontalAlignment="Left" Style="{StaticResource PreviewButtonStyle}"
+        <ToggleButton x:Name="PreviewButton" HorizontalAlignment="Right" Style="{StaticResource PreviewButtonStyle}"
                       IsChecked="False" Checked="OnPreviewOpened" Unchecked="OnPreviewClosed"
                       AutomationProperties.Name="Markdown preview" AutomationProperties.HelpText="Show or hide a formatted preview of the current input."
                       ToolTip="Preview Markdown">
-            <StackPanel Orientation="Horizontal">
-                <ui:SymbolIcon Symbol="Document24" FontSize="14" Margin="0,0,6,0" VerticalAlignment="Center"
-                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
-                <TextBlock Text="Markdown preview" VerticalAlignment="Center"
+            <ui:SymbolIcon Symbol="Document24" FontSize="16" VerticalAlignment="Center" HorizontalAlignment="Center"
                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
-            </StackPanel>
         </ToggleButton>
         <Border x:Name="PreviewPanel" Visibility="Collapsed" Margin="0,8,0,0" Padding="12"
                 CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Nord.BorderBrush}"

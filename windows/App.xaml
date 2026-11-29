@@ -12,6 +12,11 @@
                 <ResourceDictionary Source="pack://application:,,,/Themes/NordTheme.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
+            <!-- Preserve WPF-UI text editing chrome without redundant clear affordances. -->
+            <Style TargetType="{x:Type ui:TextBox}" BasedOn="{StaticResource DefaultUiTextBoxStyle}">
+                <Setter Property="ClearButtonEnabled" Value="False" />
+            </Style>
+
             <!--
                 ════════════════════════════════════════════════════════
                 Accent-colour overrides

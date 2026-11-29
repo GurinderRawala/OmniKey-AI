@@ -1,4 +1,5 @@
 <Page
+    xmlns:controls="clr-namespace:OmniKey.Windows.Controls"
     x:Class="OmniKey.Windows.Views.Pages.ScheduledJobsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -363,18 +364,21 @@
                                 BorderBrush="{StaticResource Nord.BorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="8">
-                                <ui:TextBox
-                                    AcceptsReturn="True"
-                                    AcceptsTab="True"
-                                    Background="{StaticResource Nord.EditorBackgroundBrush}"
-                                    BorderThickness="0"
-                                    FontFamily="{StaticResource OK.MonoFontFamily}"
-                                    FontSize="13"
-                                    Foreground="{StaticResource Nord.PrimaryTextBrush}"
-                                    PlaceholderText="What should the assistant do when this job runs?"
-                                    Text="{Binding EditorPrompt, UpdateSourceTrigger=PropertyChanged}"
-                                    TextWrapping="Wrap"
-                                    VerticalScrollBarVisibility="Auto" />
+                                <DockPanel LastChildFill="True">
+                                    <controls:MarkdownPreview DockPanel.Dock="Top" Source="{Binding EditorPrompt}" AutomationProperties.Name="Scheduled task Markdown preview" />
+                                    <ui:TextBox
+                                        AcceptsReturn="True"
+                                        AcceptsTab="True"
+                                        Background="{StaticResource Nord.EditorBackgroundBrush}"
+                                        BorderThickness="0"
+                                        FontFamily="{StaticResource OK.MonoFontFamily}"
+                                        FontSize="13"
+                                        Foreground="{StaticResource Nord.PrimaryTextBrush}"
+                                        PlaceholderText="What should the assistant do when this job runs?"
+                                        Text="{Binding EditorPrompt, UpdateSourceTrigger=PropertyChanged}"
+                                        TextWrapping="Wrap"
+                                        VerticalScrollBarVisibility="Auto" />
+                                </DockPanel>
                             </Border>
                         </Grid>
 

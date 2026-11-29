@@ -288,13 +288,11 @@
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
-                    <TextBlock
-                        FontFamily="{StaticResource OK.FontFamily}"
-                        FontSize="{StaticResource OK.Font.Body}"
-                        Foreground="{StaticResource Nord.PrimaryTextBrush}"
-                        LineHeight="22"
-                        Text="{Binding Text}"
-                        TextWrapping="Wrap" />
+                    <FlowDocumentScrollViewer
+                        Background="Transparent" BorderThickness="0" IsToolBarVisible="False"
+                        HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
+                        PreviewMouseWheel="OnInnerScrollableMouseWheel"
+                        AutomationProperties.Name="Your message" md:Markdown.Source="{Binding Text}" />
                 </Border>
                 <StackPanel
                     Margin="0,6,2,0"

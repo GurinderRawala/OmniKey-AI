@@ -1,4 +1,5 @@
 <Page
+    xmlns:controls="clr-namespace:OmniKey.Windows.Controls"
     x:Class="OmniKey.Windows.Views.Pages.MCPServersPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -344,18 +345,21 @@
                                     BorderBrush="{StaticResource Nord.BorderBrush}"
                                     BorderThickness="1"
                                     CornerRadius="8">
-                                    <ui:TextBox
-                                        MinHeight="90"
-                                        AcceptsReturn="True"
-                                        AcceptsTab="True"
-                                        Background="{StaticResource Nord.EditorBackgroundBrush}"
-                                        BorderThickness="0"
-                                        FontFamily="{StaticResource OK.MonoFontFamily}"
-                                        FontSize="{StaticResource OK.Font.Body}"
-                                        PlaceholderText="--port&#x0a;8080"
-                                        Text="{Binding EditArgs, UpdateSourceTrigger=PropertyChanged}"
-                                        TextWrapping="NoWrap"
-                                        VerticalScrollBarVisibility="Auto" />
+                                    <DockPanel LastChildFill="True">
+                                        <controls:MarkdownPreview DockPanel.Dock="Top" Source="{Binding EditArgs}" AutomationProperties.Name="MCP arguments Markdown preview" />
+                                        <ui:TextBox
+                                            MinHeight="90"
+                                            AcceptsReturn="True"
+                                            AcceptsTab="True"
+                                            Background="{StaticResource Nord.EditorBackgroundBrush}"
+                                            BorderThickness="0"
+                                            FontFamily="{StaticResource OK.MonoFontFamily}"
+                                            FontSize="{StaticResource OK.Font.Body}"
+                                            PlaceholderText="--port&#x0a;8080"
+                                            Text="{Binding EditArgs, UpdateSourceTrigger=PropertyChanged}"
+                                            TextWrapping="NoWrap"
+                                            VerticalScrollBarVisibility="Auto" />
+                                    </DockPanel>
                                 </Border>
                             </StackPanel>
 
@@ -388,18 +392,21 @@
                                     BorderBrush="{StaticResource Nord.BorderBrush}"
                                     BorderThickness="1"
                                     CornerRadius="8">
-                                    <ui:TextBox
-                                        MinHeight="90"
-                                        AcceptsReturn="True"
-                                        AcceptsTab="True"
-                                        Background="{StaticResource Nord.EditorBackgroundBrush}"
-                                        BorderThickness="0"
-                                        FontFamily="{StaticResource OK.MonoFontFamily}"
-                                        FontSize="{StaticResource OK.Font.Body}"
-                                        PlaceholderText="Authorization: Bearer abc123&#x0a;X-Workspace: omnikey"
-                                        Text="{Binding EditHeaders, UpdateSourceTrigger=PropertyChanged}"
-                                        TextWrapping="NoWrap"
-                                        VerticalScrollBarVisibility="Auto" />
+                                    <DockPanel LastChildFill="True">
+                                        <controls:MarkdownPreview DockPanel.Dock="Top" Source="{Binding EditHeaders}" AutomationProperties.Name="MCP headers Markdown preview" />
+                                        <ui:TextBox
+                                            MinHeight="90"
+                                            AcceptsReturn="True"
+                                            AcceptsTab="True"
+                                            Background="{StaticResource Nord.EditorBackgroundBrush}"
+                                            BorderThickness="0"
+                                            FontFamily="{StaticResource OK.MonoFontFamily}"
+                                            FontSize="{StaticResource OK.Font.Body}"
+                                            PlaceholderText="Authorization: Bearer abc123&#x0a;X-Workspace: omnikey"
+                                            Text="{Binding EditHeaders, UpdateSourceTrigger=PropertyChanged}"
+                                            TextWrapping="NoWrap"
+                                            VerticalScrollBarVisibility="Auto" />
+                                    </DockPanel>
                                 </Border>
                             </StackPanel>
                         </Grid>
