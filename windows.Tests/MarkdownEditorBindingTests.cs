@@ -91,15 +91,20 @@ public sealed class MarkdownEditorBindingTests
         Assert.Contains("turnCompleted", vm);
     }
     [Fact]
-    public void MarkdownPreviewIsAWhiteOnDemandButtonCollapsedByDefault()
+    public void PreviewUsesAStableAccessibleButtonAndFramedPanel()
     {
-        string source = System.IO.File.ReadAllText(Path.Combine(Root(), "windows", "Controls", "MarkdownPreview.cs"));
-        Assert.Contains("Content = \"Preview Markdown\"", source);
-        Assert.Contains("Foreground = Brushes.White", source);
-        Assert.Contains("OK.DisclosureForegroundBrush", source);
-        Assert.Contains("Visibility = Visibility.Collapsed", source);
-        Assert.Contains("MarkdownRender.Markdown.SetSource(_viewer, Source)", source);
-        Assert.DoesNotContain("Expander", source);
-        Assert.DoesNotContain("DispatcherTimer", source);
+        var doc = XDocument.Load(Path.Combine(Root(), "windows", "Controls", "MarkdownPreview.xaml"));
+        var button = doc.Descendants().Single(e => (string?)e.Attribute(X + "Name") == "PreviewButton");
+        Assert.Equal("ToggleButton", button.Name.LocalName);
+        Assert.Equal("False", (string?)button.Attribute("IsChecked"));
+        Assert.Equal("Markdown preview", (string?)button.Attribute("AutomationProperties.Name"));
+        var panel = doc.Descendants().Single(e => (string?)e.Attribute(X + "Name") == "PreviewPanel");
+        Assert.Equal("Collapsed", (string?)panel.Attribute("Visibility"));
+        Assert.Equal("8", (string?)panel.Attribute("CornerRadius"));
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Property") == "Foreground" && (string?)e.Attribute("Value") == "White");
+        foreach (string state in new[] { "IsChecked", "IsMouseOver", "IsPressed", "IsKeyboardFocused", "IsEnabled" })
+            Assert.Contains(doc.Descendants(), e => e.Name.LocalName == "Trigger" && (string?)e.Attribute("Property") == state);
+        Assert.DoesNotContain(doc.Descendants(), e => e.Name.LocalName == "Expander");
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Text") == "Markdown preview" && ((string?)e.Attribute("Foreground"))?.Contains("AncestorType=ToggleButton") == true);
     }
 }

@@ -14,7 +14,7 @@ The Windows client follows the same server contracts as the macOS client. Diff p
 
 ## Markdown editors
 
-Chat, Skills instructions, and Task Instructions use the established source editor plus an explicit top-aligned Preview Markdown button backed by MdXaml/Nord. The preview is collapsed by default, snapshots the latest source only when clicked, and never refreshes while the user continues typing. This restores the renderer used for assistant answers and for the previous Windows editor experience. The source TextBox remains authoritative, preserving caret, selection, undo, keyboard shortcuts and literal Markdown; the preview covers headings, paragraphs, lists, links, inline/fenced code, tables and blockquotes in the current light/dark theme resources.
+Chat, Skills instructions, and Task Instructions use the established source editor plus an explicit top-aligned Preview Markdown button backed by MdXaml/Nord. The preview is collapsed by default. A compact, fixed-label toggle sits above the editor; the bordered Nord preview panel shares its alignment and updates after a short debounce only while open. The action remains visible but disabled for empty input, avoiding layout jumps. This restores the renderer used for assistant answers and for the previous Windows editor experience. The source TextBox remains authoritative, preserving caret, selection, undo, keyboard shortcuts and literal Markdown; the preview covers headings, paragraphs, lists, links, inline/fenced code, tables and blockquotes in the current light/dark theme resources.
 
 ## Discoverable session metadata
 

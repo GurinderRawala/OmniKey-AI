@@ -1,48 +1,29 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Automation;
-using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace OmniKey.Windows.Controls;
 
-/// <summary>Button-triggered Markdown preview that snapshots the latest source on demand.</summary>
-public sealed class MarkdownPreview : Grid
+/// <summary>Optional formatted view of the current draft; the source editor remains authoritative.</summary>
+public sealed partial class MarkdownPreview : UserControl
 {
     public static readonly DependencyProperty SourceProperty = DependencyProperty.Register(
         nameof(Source), typeof(string), typeof(MarkdownPreview), new PropertyMetadata(string.Empty, OnSourceChanged));
 
-    private readonly Button _button = new()
-    {
-        Content = "Preview Markdown",
-        HorizontalAlignment = HorizontalAlignment.Left,
-        Margin = new Thickness(8, 6, 8, 4),
-        Padding = new Thickness(10, 5, 10, 5),
-        Foreground = Brushes.White,
-    };
-    private readonly FlowDocumentScrollViewer _viewer = new()
-    {
-        MaxHeight = 180,
-        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-        IsToolBarVisible = false,
-        Margin = new Thickness(8, 2, 8, 8),
-        Visibility = Visibility.Collapsed,
-    };
-    private bool _isPreviewVisible;
+    private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMilliseconds(180) };
 
     public MarkdownPreview()
     {
-        RowDefinitions.Add(new() { Height = GridLength.Auto });
-        RowDefinitions.Add(new() { Height = GridLength.Auto });
-        Children.Add(_button);
-        SetRow(_viewer, 1);
-        Children.Add(_viewer);
-        _button.Click += (_, _) => TogglePreview();
-        _button.SetResourceReference(Control.StyleProperty, "OK.DisclosureButtonStyle");
-        _button.SetResourceReference(Control.ForegroundProperty, "OK.DisclosureForegroundBrush");
-        _button.SetValue(AutomationProperties.NameProperty, "Preview Markdown");
-        UpdateAvailability();
+        InitializeComponent();
+        _refresh.Tick += (_, _) => Render();
+        Loaded += (_, _) => Render();
+        Unloaded += (_, _) =>
+        {
+            _refresh.Stop();
+            PreviewButton.IsChecked = false;
+        };
+        UpdateSource();
     }
 
     public string Source
@@ -52,38 +33,41 @@ public sealed class MarkdownPreview : Grid
     }
 
     private static void OnSourceChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e) =>
-        ((MarkdownPreview)sender).UpdateAvailability();
+        ((MarkdownPreview)sender).UpdateSource();
 
-    private void UpdateAvailability()
+    private void UpdateSource()
     {
+        _refresh.Stop();
         bool hasSource = !string.IsNullOrWhiteSpace(Source);
-        Visibility = hasSource ? Visibility.Visible : Visibility.Collapsed;
+        PreviewButton.IsEnabled = hasSource;
+        PreviewButton.ToolTip = hasSource ? "Show or hide Markdown preview" : "Type a message to preview Markdown";
         if (!hasSource)
         {
-            _isPreviewVisible = false;
-            _viewer.Visibility = Visibility.Collapsed;
-            _button.Content = "Preview Markdown";
+            PreviewButton.IsChecked = false;
+            MarkdownRender.Markdown.SetSource(PreviewViewer, string.Empty);
+        }
+        else if (PreviewButton.IsChecked == true && IsLoaded)
+        {
+            _refresh.Start();
         }
     }
 
-    private void TogglePreview()
+    private void OnPreviewOpened(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(Source)) return;
-        _isPreviewVisible = !_isPreviewVisible;
-        if (_isPreviewVisible)
-        {
-            // Snapshot only on click. Typing after opening does not replace the
-            // preview until the user explicitly requests the latest input again.
-            MarkdownRender.Markdown.SetSource(_viewer, Source);
-            _viewer.Visibility = Visibility.Visible;
-            _button.Content = "Hide Markdown preview";
-            _button.SetValue(AutomationProperties.NameProperty, "Hide Markdown preview");
-        }
-        else
-        {
-            _viewer.Visibility = Visibility.Collapsed;
-            _button.Content = "Preview Markdown";
-            _button.SetValue(AutomationProperties.NameProperty, "Preview Markdown");
-        }
+        Render();
+        PreviewPanel.Visibility = Visibility.Visible;
+    }
+
+    private void OnPreviewClosed(object sender, RoutedEventArgs e)
+    {
+        _refresh.Stop();
+        PreviewPanel.Visibility = Visibility.Collapsed;
+    }
+
+    private void Render()
+    {
+        _refresh.Stop();
+        if (PreviewButton.IsChecked == true)
+            MarkdownRender.Markdown.SetSource(PreviewViewer, Source ?? string.Empty);
     }
 }
