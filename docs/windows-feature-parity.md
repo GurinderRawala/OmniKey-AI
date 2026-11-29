@@ -29,3 +29,22 @@ Each sidebar row has a persistent three-dot actions button exposing the same Ren
 Windows now mirrors the macOS data flow: filesystem turn baselines start a bounded live tracker, captures reconcile every two seconds and at shell-tool boundaries, and a revisioned in-turn card updates without navigation. The server-provided saved session diff replaces the live card at final completion and remains available in history. Partial, empty, loading, error and completed states are explicit.
 
 Progress prose is sanitized/redacted and rendered as persistent milestone paragraphs. Shell, web, MCP and image activity is grouped behind one keyboard-accessible disclosure whose label follows the latest tool and state. Repository/PR discovery is stable during a running turn and refreshes once after completion; its anchored button lives at the right end of the top bar.
+
+## Agent chat presentation
+
+Windows shows a separate thinking indicator from send until the first tool call (or final answer).
+Reasoning and progress milestones remain visible in a chronological timeline alongside compact tool
+rows. Expand a tool row to select/copy its details; expansion survives streaming refreshes. Skills,
+changes, and final answers retain their dedicated views. Composer setup pickers wrap on their own
+row above context/send controls so they do not compete for width on smaller windows.
+
+Progress presentation accepts both tagged summaries and the plain-text prose actually emitted by
+our API (including replayed history), with the same redaction and length cap. A reader following
+the latest message stays at the bottom when streaming replaces the assistant row; layout growth
+and nested tool-view scroll events do not change that intent. Scrolling up or loading older history
+pauses following until the reader returns to the bottom or chooses Jump to latest.
+
+The sidebar marks the selected session separately from running sessions. Session and group headers
+show a running ring using per-session state, so background runs remain discoverable even in a
+collapsed group. Tool disclosures use a lighter surface and a running spinner that stops when the
+tool completes or the turn stops.

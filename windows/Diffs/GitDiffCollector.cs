@@ -213,15 +213,16 @@ namespace OmniKey.Windows.Diffs
 
         private void CaptureFilesystemBaselines(IEnumerable<string> candidates, CancellationToken token)
         {
-            foreach (string candidate in candidates.Where(Path.IsPathFullyQualified).Take(MaxRepositories))
+            foreach (string candidate in candidates.Where(WorkspaceEvidence.IsSafeDirectory).Take(MaxRepositories))
             {
                 string root = File.Exists(candidate) ? Path.GetDirectoryName(candidate)! : candidate;
                 if (!Directory.Exists(root)) continue;
                 root = Path.GetFullPath(root);
+                if (_filesystemRoots.Count >= MaxRepositories && !_filesystemRoots.ContainsKey(root)) continue;
                 string captureRoot = root;
                 try
                 {
-                    string gitRoot = GitAsync(root, new[] { "rev-parse", "--show-toplevel" }, CancellationToken.None, true).GetAwaiter().GetResult().Trim();
+                    string gitRoot = GitAsync(root, new[] { "rev-parse", "--show-toplevel" }, token, true).GetAwaiter().GetResult().Trim();
                     if (Directory.Exists(gitRoot))
                     {
                         captureRoot = Path.GetFullPath(gitRoot);
@@ -233,9 +234,11 @@ namespace OmniKey.Windows.Diffs
                         }
                     }
                 }
-                catch { }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex) when (ex is IOException or Win32Exception or InvalidOperationException or UnauthorizedAccessException) { }
                 _filesystemRoots[captureRoot] = captureRoot;
-                if (!_filesystemBaselines.ContainsKey(captureRoot)) _filesystemBaselines[captureRoot] = ReadManifest(captureRoot, token);
+                if (!_liveGitBaselines.ContainsKey(captureRoot) && !_filesystemBaselines.ContainsKey(captureRoot))
+                    _filesystemBaselines[captureRoot] = ReadManifest(captureRoot, token);
             }
         }
 

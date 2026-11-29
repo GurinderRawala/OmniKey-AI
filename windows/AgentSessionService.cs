@@ -16,8 +16,15 @@ namespace OmniKey.Windows
     /// <see cref="GroupDescription"/> were added in v1.1.0 to support
     /// grouping sessions by project name in the picker / sidebar.
     /// </summary>
-    internal sealed class AgentSessionInfo
+    internal sealed class AgentSessionInfo : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
     {
+        private bool _isRunning;
+        private bool _isActive;
+        [JsonIgnore]
+        public bool IsRunning { get => _isRunning; set => SetProperty(ref _isRunning, value); }
+        [JsonIgnore]
+        public bool IsActive { get => _isActive; set => SetProperty(ref _isActive, value); }
+
         public string Id { get; set; } = "";
         public string Title { get; set; } = "";
         public string Platform { get; set; } = "";

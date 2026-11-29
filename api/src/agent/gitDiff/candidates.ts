@@ -25,7 +25,12 @@ import {
 } from './contracts';
 
 export type CandidateSource =
-  'working_directory' | 'command' | 'pwd' | 'user_input' | 'project' | 'previous_run';
+  | 'working_directory'
+  | 'command'
+  | 'pwd'
+  | 'user_input'
+  | 'project'
+  | 'previous_run';
 
 const SOURCE_PRIORITY: Record<CandidateSource, number> = {
   working_directory: 0,
@@ -38,6 +43,10 @@ const SOURCE_PRIORITY: Record<CandidateSource, number> = {
 
 /** A bare home directory or volume root is never a project candidate. */
 function isBareContainer(path: string): boolean {
+  if (/^[A-Za-z]:\//.test(path)) {
+    const parts = path.slice(3).split('/').filter(Boolean);
+    return parts.length === 0 || (parts[0].toLowerCase() === 'users' && parts.length <= 2);
+  }
   const parts = path.split('/').filter(Boolean);
   if (parts.length === 0) return true;
   const first = parts[0].toLowerCase();
@@ -52,7 +61,8 @@ function isBareContainer(path: string): boolean {
 export function acceptDirectoryCandidate(value: unknown): string | null {
   if (!isSafeAbsolutePath(value)) return null;
   const path = normalizeAbsolutePath(value);
-  if (!isLocalLookingPath(path) || isBareContainer(path)) return null;
+  if ((!/^[A-Za-z]:\//.test(path) && !isLocalLookingPath(path)) || isBareContainer(path))
+    return null;
   return path;
 }
 
@@ -73,6 +83,19 @@ function unquote(token: string): string | null {
 const PATH_TOKEN = String.raw`("[^"\n]*"|'[^'\n]*'|[^\s;&|()<>]+)`;
 const LEADING_CD = new RegExp(String.raw`^\s*cd\s+${PATH_TOKEN}\s*(?:&&|;|\n|$)`);
 const GIT_DASH_C = new RegExp(String.raw`(?:^|[;&|(\n]|&&)\s*git\s+-C\s+${PATH_TOKEN}`, 'gm');
+const LEADING_POWERSHELL_CD = new RegExp(
+  String.raw`^\s*(?:Set-Location|cd|chdir|sl)\s+(?:(?:-LiteralPath|-Path)\s+)?${PATH_TOKEN}\s*(?:;|\r?\n|$)`,
+  'i',
+);
+
+function literalWindowsPath(token: string): string | null {
+  const quoted = token[0] === '"' || token[0] === "'";
+  if (quoted && token.at(-1) !== token[0]) return null;
+  const path = quoted ? token.slice(1, -1) : token;
+  if (!/^[A-Za-z]:[\\/]/.test(path) || /[$\x60*?{}[\]]/.test(path)) return null;
+  return acceptDirectoryCandidate(path);
+}
+
 const PWD_COMMAND = /(?:^|[;&|\n]|&&)\s*pwd(?:\s+-[LP])?\s*(?:$|[;&|\n])/m;
 
 /** Literal `cd`/`git -C` targets of a script. Never executes or evaluates it. */
@@ -87,6 +110,11 @@ export function literalScriptDirectories(script: string): string[] {
       /^\s*set\s+(?:-[eufx]+(?:\s+-o\s+pipefail)?|-[eufx]*o\s+pipefail)\s*$/.test(prefix[0]))
   )
     prefix.shift();
+  const powershell = LEADING_POWERSHELL_CD.exec(prefix.join('\n'));
+  if (powershell) {
+    const accepted = literalWindowsPath(powershell[1]);
+    if (accepted) found.push(accepted);
+  }
   const cd = LEADING_CD.exec(prefix.join('\n'));
   if (cd) {
     const value = unquote(cd[1]);
@@ -94,7 +122,7 @@ export function literalScriptDirectories(script: string): string[] {
     if (accepted) found.push(accepted);
   }
   for (const match of script.matchAll(GIT_DASH_C)) {
-    const value = unquote(match[1]);
+    const value = literalWindowsPath(match[1]) ?? unquote(match[1]);
     const accepted = value ? acceptDirectoryCandidate(value) : null;
     if (accepted) found.push(accepted);
     if (found.length >= GIT_DIFF_MAX_CANDIDATES) break;
@@ -120,6 +148,14 @@ export function pwdOutputDirectories(script: string, output: string): string[] {
 export function userInputDirectories(text: string): string[] {
   const found: string[] = [];
   const stripped = stripUrls(text.slice(0, 64 * 1024));
+  const windowsPaths =
+    /(?:^|[\s(=])(?:"([A-Za-z]:[\\/][^"\r\n]+)"|'([A-Za-z]:[\\/][^'\r\n]+)'|([A-Za-z]:[\\/][^\s"'<>]+))/g;
+  for (const match of stripped.matchAll(windowsPaths)) {
+    const path = match[1] ?? match[2] ?? match[3].replace(/[.,;!)\]]+$/, '');
+    const accepted = acceptDirectoryCandidate(path);
+    if (accepted) found.push(accepted);
+    if (found.length >= GIT_DIFF_MAX_CANDIDATES) return found;
+  }
   for (const match of stripped.matchAll(buildAbsolutePathRegex())) {
     const raw = match[1].replace(/[.,;:!?)\]]+$/, '');
     // Only paths that start a token: "/Users/x" not "foo/Users/x".
@@ -137,7 +173,7 @@ export function userInputDirectories(text: string): string[] {
 export function projectContextDirectory(text: string): string | null {
   const block = /<project_context\b[^>]*>([\s\S]*?)<\/project_context>/i.exec(text);
   if (!block) return null;
-  const line = /^Working directory:\s*(\/\S+)\s*$/m.exec(block[1]);
+  const line = /^Working directory:[ \t]*((?:\/|[A-Za-z]:[\\/])[^\r\n]+?)[ \t]*$/m.exec(block[1]);
   return line ? acceptDirectoryCandidate(line[1]) : null;
 }
 

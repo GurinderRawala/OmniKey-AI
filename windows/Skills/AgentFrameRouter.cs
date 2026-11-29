@@ -113,7 +113,7 @@ namespace OmniKey.Windows.Skills
             string? script = AgentRunner.ExtractShellScript(content);
             if (script is not null) return new(AgentFrameKind.ShellScript, msg, script);
 
-            string displayText = ProgressMilestoneText.TrySanitize(content, out string progress)
+            string displayText = ProgressMilestoneText.TrySanitizeReasoning(content, out string progress)
                 ? $"<progress_summary>{progress}</progress_summary>"
                 : AgentRunner.CleanDisplayText(content);
             string? display = !string.IsNullOrWhiteSpace(displayText) &&

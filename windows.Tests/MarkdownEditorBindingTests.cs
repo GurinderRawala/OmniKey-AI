@@ -12,6 +12,79 @@ public sealed class MarkdownEditorBindingTests
     private static string Root([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..");
 
     [Theory]
+    [InlineData("SessionRowTemplate")]
+    [InlineData("SessionGroupHeaderTemplate")]
+    public void SidebarShowsRunningStateIndependentlyOfSelection(string key)
+    {
+        var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", "ChatPage.xaml"));
+        var template = doc.Descendants().Single(e => (string?)e.Attribute(X + "Key") == key);
+        var ring = Assert.Single(template.Descendants(), e => e.Name.LocalName == "ProgressRing");
+        Assert.Equal("{Binding IsRunning}", (string?)ring.Attribute("IsIndeterminate"));
+        Assert.Equal("{Binding IsRunning, Converter={StaticResource BooleanToVisibilityConverter}}", (string?)ring.Attribute("Visibility"));
+        Assert.NotNull(ring.Attribute("AutomationProperties.Name"));
+        Assert.Contains(template.Descendants().Attributes(), a => a.Value.Contains("Binding IsActive"));
+    }
+
+    [Fact]
+    public void SidebarUsesPerSessionRunStateIncludingCollapsedGroups()
+    {
+        string vm = File.ReadAllText(Path.Combine(Root(), "windows", "ViewModels", "ChatViewModel.cs"));
+        Assert.Contains("session.IsRunning = _model.IsSessionRunning(session.Id)", vm);
+        Assert.Contains("session.IsActive = session.Id == _model.ActiveSessionId", vm);
+        Assert.Contains("IsRunning = sessions.Any(session => session.IsRunning)", vm);
+        Assert.Contains("IsActive = sessions.Any(session => session.IsActive)", vm);
+        string model = File.ReadAllText(Path.Combine(Root(), "windows", "ChatModel.cs"));
+        Assert.Contains("_states.TryGetValue(sessionId, out var state) && state.IsRunning", model);
+    }
+
+    [Fact]
+    public void RunningToolUsesLighterSurfaceAndStateBoundAnimation()
+    {
+        var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", "ChatPage.xaml"));
+        var style = doc.Descendants().Single(e => (string?)e.Attribute(X + "Key") == "Chat.ToolDisclosureStyle");
+        Assert.Equal("{StaticResource OK.DisclosureButtonStyle}", (string?)style.Attribute("BasedOn"));
+        Assert.Contains(style.Descendants(), e => (string?)e.Attribute("Property") == "Background" && (string?)e.Attribute("Value") == "#405E81AC");
+        var template = doc.Descendants().Single(e => (string?)e.Attribute(X + "Key") == "TimelineRowTemplate");
+        Assert.Contains(template.Descendants(), e => (string?)e.Attribute("Style") == "{StaticResource Chat.ToolDisclosureStyle}" && e.Attribute("Background") == null);
+        var ring = Assert.Single(template.Descendants(), e => e.Name.LocalName == "ProgressRing");
+        Assert.Equal("{Binding IsActive}", (string?)ring.Attribute("IsIndeterminate"));
+        Assert.Equal("{Binding IsActive, Converter={StaticResource BooleanToVisibilityConverter}}", (string?)ring.Attribute("Visibility"));
+    }
+
+    [Fact]
+    public void ProgressRowsStayVisibleAndStreamingReplacementsFollowReadingIntent()
+    {
+        var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", "ChatPage.xaml"));
+        var timeline = doc.Descendants().Single(e => (string?)e.Attribute("ItemsSource") == "{Binding TimelineBlocks}");
+        Assert.Null(timeline.Attribute("Visibility"));
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Text") == "{Binding ReasoningText}");
+        string page = File.ReadAllText(Path.Combine(Root(), "windows", "Views", "Pages", "ChatPage.xaml.cs"));
+        Assert.Contains("NotifyCollectionChangedAction.Replace", page);
+        Assert.Contains("ReferenceEquals(e.OriginalSource, TranscriptScroll)", page);
+        Assert.Contains("_scrollFollow.FollowsLatest", page);
+        string vm = File.ReadAllText(Path.Combine(Root(), "windows", "ViewModels", "ChatViewModel.cs"));
+        Assert.Contains("ReasoningText => ProgressMilestoneText.TrySanitizeReasoning", vm);
+    }
+
+    [Fact]
+    public void ChatTimelineAndSetupUseBoundedSeparateLayoutRegions()
+    {
+        var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", "ChatPage.xaml"));
+        var transcript = doc.Descendants().Single(e => (string?)e.Attribute(X + "Name") == "TranscriptScroll");
+        Assert.Equal("Stretch", (string?)transcript.Attribute("HorizontalContentAlignment"));
+        var timeline = doc.Descendants().Single(e => (string?)e.Attribute("ItemsSource") == "{Binding TimelineBlocks}");
+        Assert.Null(timeline.Attribute("Visibility"));
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("IsIndeterminate") == "{Binding IsAwaitingTool}");
+        Assert.DoesNotContain(doc.Descendants(), e => (string?)e.Attribute("Text") == "{Binding ThinkingHeaderText}");
+        var tools = doc.Descendants().Single(e => (string?)e.Attribute(X + "Key") == "TimelineRowTemplate");
+        Assert.Contains(tools.Descendants(), e => (string?)e.Attribute("Text") == "{Binding Text, Mode=OneWay}" && (string?)e.Attribute("IsReadOnly") == "True");
+        Assert.DoesNotContain(tools.Descendants(), e => e.Name.LocalName == "Button.Template");
+        var setup = doc.Descendants().Single(e => e.Name.LocalName == "WrapPanel" && (string?)e.Attribute("Grid.ColumnSpan") == "4");
+        Assert.Equal("0", (string?)setup.Attribute("Grid.Row"));
+        Assert.Contains(setup.Parent!.Elements(), e => e.Name.LocalName == "Grid" && (string?)e.Attribute("Grid.Column") == "3" && (string?)e.Attribute("Grid.Row") == "1");
+    }
+
+    [Theory]
     [InlineData("ChatPage.xaml", "InputText")]
     [InlineData("SkillsPage.xaml", "EditInstructions")]
     [InlineData("TaskInstructionsPage.xaml", "Instructions")]
@@ -83,9 +156,9 @@ public sealed class MarkdownEditorBindingTests
         var button = doc.Descendants().Single(e => (string?)e.Attribute(X + "Name") == "SessionPullRequestsButton");
         Assert.Equal("StackPanel", button.Parent!.Name.LocalName);
         Assert.Equal("1", (string?)button.Parent.Attribute("Grid.Column"));
-        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("ItemsSource") == "{Binding ProgressMilestones}");
-        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Command") == "{Binding ToggleToolsExpandedCommand}");
-        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("ItemsSource") == "{Binding ToolActivities}");
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("ItemsSource") == "{Binding TimelineBlocks}");
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Text") == "{Binding ReasoningText}");
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Text") == "{Binding ToolStatusLabel}");
         Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Text") == "{Binding ChangesTitle}");
         string vm = System.IO.File.ReadAllText(Path.Combine(Root(), "windows", "ViewModels", "ChatViewModel.cs"));
         Assert.Contains("if (_model.IsRunning && !force) return", vm);

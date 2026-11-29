@@ -8,6 +8,76 @@ namespace OmniKey.Windows.Tests;
 
 public sealed class ChatProgressAndDiffTests
 {
+    [Theory]
+    [InlineData("Found the cause. The timer was cancelled.")]
+    [InlineData("<progress_summary>Found the cause. The timer was cancelled.</progress_summary>")]
+    public void LiveAndReplayedReasoningUseSameProgressPresentation(string raw)
+    {
+        Assert.True(ProgressMilestoneText.TrySanitizeReasoning(raw, out string text));
+        Assert.Equal("Found the cause. The timer was cancelled.", text);
+    }
+
+    [Theory]
+    [InlineData("TERMINAL OUTPUT: command log")]
+    [InlineData("COMMAND ERROR: command log")]
+    [InlineData("[terminal success] command log")]
+    [InlineData("")]
+    public void RawCommandContentIsNotProgress(string raw) =>
+        Assert.False(ProgressMilestoneText.TrySanitizeReasoning(raw, out _));
+
+    [Theory]
+    [InlineData("final_answer")]
+    [InlineData("shell_script")]
+    public void ControlContentIsNotProgress(string tag)
+    {
+        string content = "<" + tag + ">body</" + tag + ">";
+        Assert.False(ProgressMilestoneText.TrySanitizeReasoning(content, out _));
+    }
+
+    [Fact]
+    public void PlainProgressIsRedactedAndBoundedLikeTaggedProgress()
+    {
+        string raw = "Found api_key=private and sk-abcdefghijklmno " + string.Join(" ", Enumerable.Repeat("word", 170));
+        Assert.True(ProgressMilestoneText.TrySanitizeReasoning(raw, out var text));
+        Assert.DoesNotContain("private", text);
+        Assert.DoesNotContain("sk-abcdefghijklmno", text);
+        Assert.True(text.Split(' ').Length <= 150);
+    }
+
+    [Fact]
+    public void ThinkingPersistsThroughProseSkillsAndDiffsButNotToolActivity()
+    {
+        Assert.True(ChatThinkingPresentation.IsAwaitingTool(System.Array.Empty<ChatBlockKind>(), true));
+        var metadata = new[] { ChatBlockKind.AgentReasoning, ChatBlockKind.SessionDiff, ChatBlockKind.LiveDiff };
+        Assert.True(ChatThinkingPresentation.IsAwaitingTool(metadata, true));
+        Assert.False(ChatThinkingPresentation.IsAwaitingTool(metadata, false));
+        foreach (var kind in new[] { ChatBlockKind.ShellCommand, ChatBlockKind.TerminalOutput, ChatBlockKind.WebCall,
+            ChatBlockKind.McpCall, ChatBlockKind.ImageRendering, ChatBlockKind.FinalAnswer })
+        {
+            Assert.False(ChatThinkingPresentation.IsAwaitingTool(metadata.Append(kind), true));
+            Assert.False(ChatThinkingPresentation.IsAwaitingTool(metadata.Append(kind).Append(ChatBlockKind.AgentReasoning), true));
+        }
+    }
+
+    [Fact]
+    public void MetadataCannotTurnOffAnActiveToolOrRestartCompletedTool()
+    {
+        var command = new[] { ChatBlockKind.AgentReasoning, ChatBlockKind.ShellCommand, ChatBlockKind.LiveDiff };
+        Assert.Equal(1, ChatThinkingPresentation.ActiveToolIndex(command, true));
+        Assert.Equal(-1, ChatThinkingPresentation.ActiveToolIndex(command, false));
+        Assert.Equal(-1, ChatThinkingPresentation.ActiveToolIndex(command.Append(ChatBlockKind.TerminalOutput).ToArray(), true));
+        Assert.Equal(-1, ChatThinkingPresentation.ActiveToolIndex(command.Append(ChatBlockKind.FinalAnswer).ToArray(), true));
+    }
+
+    [Fact]
+    public void TimelineKeepsProseAndToolsInOrderWithoutDiffMetadata()
+    {
+        var input = new[] { ChatBlockKind.AgentReasoning, ChatBlockKind.ShellCommand, ChatBlockKind.LiveDiff,
+            ChatBlockKind.TerminalOutput, ChatBlockKind.AgentReasoning, ChatBlockKind.McpCall, ChatBlockKind.FinalAnswer };
+        Assert.Equal(new[] { ChatBlockKind.AgentReasoning, ChatBlockKind.ShellCommand, ChatBlockKind.TerminalOutput,
+            ChatBlockKind.AgentReasoning, ChatBlockKind.McpCall }, input.Where(ChatThinkingPresentation.IsTimelineActivity));
+    }
+
     [Fact]
     public void ProgressMilestoneIsSanitizedAndCapped()
     {
@@ -45,8 +115,8 @@ public sealed class ChatProgressAndDiffTests
         Assert.NotEqual(first, ChatRowRefresh.ContentRevision(new[] { block }));
     }
     [Fact]
-    public void WorkspaceEvidenceFindsWindowsAndUnixRoots()
+    public void WorkspaceEvidenceDoesNotRegisterNonexistentPaths()
     {
-        Assert.Equal(new[] { @"C:\work\repo", "/tmp/repo" }, WorkspaceEvidence.AbsolutePaths(@"roots C:\work\repo" + "`n/tmp/repo").Select(value => value.TrimEnd()));
+        Assert.Empty(WorkspaceEvidence.AbsolutePaths("C:/missing-project-" + System.Guid.NewGuid().ToString("N")));
     }
 }

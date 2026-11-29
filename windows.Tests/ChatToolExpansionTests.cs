@@ -26,9 +26,9 @@ public sealed class ChatToolExpansionTests
         int detach = source.IndexOf("private void DetachRow(");
         int attach = source.IndexOf("private void AttachExpansionTracking(");
         int block = source.IndexOf("private void AttachBlockTracking(");
-        Assert.Contains("row.ThinkingBlocks.Concat(row.ToolActivities)", source[detach..attach]);
+        Assert.Contains("row.TimelineBlocks", source[detach..attach]);
         Assert.Contains("block.PropertyChanged -= OnBlockPropertyChanged", source[detach..attach]);
-        Assert.Contains("row.ThinkingBlocks.Concat(row.ToolActivities)", source[attach..block]);
+        Assert.Contains("row.TimelineBlocks", source[attach..block]);
         Assert.Contains("AttachBlockTracking(block)", source[attach..block]);
     }
 }

@@ -102,6 +102,16 @@
             </Setter>
         </Style>
 
+        <Style x:Key="Chat.ToolDisclosureStyle" TargetType="Button" BasedOn="{StaticResource OK.DisclosureButtonStyle}">
+            <Setter Property="Background" Value="#244C566A" />
+            <Setter Property="Padding" Value="8,7" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                    <Setter Property="Background" Value="#405E81AC" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <!-- Per-block timeline row template. Click to expand/collapse.
              The dot lives in the SAME grid row as the header button (both
              VerticalAlignment="Center") so they share an exact vertical
@@ -171,32 +181,27 @@
                     Grid.Row="0"
                     Grid.Column="1"
                     Margin="6,0,0,0"
-                    Padding="2,4"
                     HorizontalContentAlignment="Stretch"
                     VerticalAlignment="Center"
-                    Background="Transparent"
                     BorderThickness="0"
                     Command="{Binding ToggleCommand}"
+                    Style="{StaticResource Chat.ToolDisclosureStyle}"
+                    AutomationProperties.Name="{Binding ToolStatusLabel}"
                     Cursor="Hand">
-                    <Button.Template>
-                        <ControlTemplate TargetType="Button">
-                            <ContentPresenter />
-                        </ControlTemplate>
-                    </Button.Template>
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <ui:SymbolIcon
-                            Grid.Column="0"
-                            Margin="0,0,6,0"
-                            VerticalAlignment="Center"
-                            FontSize="11"
-                            Foreground="{Binding AccentBrush}"
-                            Symbol="{Binding IconGlyph}" />
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <Grid Grid.Column="0" Margin="0,0,7,0" VerticalAlignment="Center">
+                            <ui:SymbolIcon FontSize="12" Foreground="{Binding AccentBrush}" Symbol="{Binding IconGlyph}"
+                                           Visibility="{Binding IsActive, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                            <ui:ProgressRing Width="13" Height="13" IsIndeterminate="{Binding IsActive}"
+                                             Visibility="{Binding IsActive, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                             AutomationProperties.Name="Tool is running" />
+                        </Grid>
                         <TextBlock
                             Grid.Column="1"
                             Margin="0,0,8,0"
@@ -204,20 +209,19 @@
                             FontFamily="{StaticResource OK.FontFamily}"
                             FontSize="11"
                             FontWeight="SemiBold"
-                            Foreground="{StaticResource Nord.PrimaryTextBrush}"
-                            Text="{Binding Label}" />
+                            Foreground="{StaticResource OK.DisclosureForegroundBrush}"
+                            Text="{Binding ToolStatusLabel}" TextWrapping="Wrap" />
                         <TextBlock
-                            Grid.Column="2"
+                            Grid.Row="1" Grid.Column="1" Margin="0,3,8,0"
                             VerticalAlignment="Center"
                             FontFamily="{StaticResource OK.FontFamily}"
                             FontSize="11"
                             Foreground="{StaticResource Nord.SecondaryTextBrush}"
-                            Opacity="0.6"
                             Text="{Binding Summary}"
-                            TextTrimming="CharacterEllipsis"
+                            TextWrapping="Wrap"
                             Visibility="{Binding IsExpanded, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
                         <ui:SymbolIcon
-                            Grid.Column="3"
+                            Grid.Column="2"
                             Margin="6,0,0,0"
                             VerticalAlignment="Center"
                             FontSize="10"
@@ -248,13 +252,24 @@
                     BorderThickness="1"
                     CornerRadius="6"
                     Visibility="{Binding IsExpanded, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <TextBlock
-                        FontFamily="{StaticResource OK.MonoFontFamily}"
-                        FontSize="11.5"
-                        Foreground="#FFDCDCE0"
-                        Text="{Binding ExpandedSummary}"
-                        TextWrapping="Wrap" />
+                    <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                  PreviewMouseWheel="OnInnerScrollableMouseWheel">
+                        <TextBox Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent"
+                                 FontFamily="{StaticResource OK.MonoFontFamily}" FontSize="12" Padding="0"
+                                 Foreground="{StaticResource Nord.PrimaryTextBrush}" TextWrapping="NoWrap"
+                                 AutomationProperties.Name="Tool call details" />
+                    </ScrollViewer>
                 </Border>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="ReasoningRowTemplate" DataType="{x:Type vm:ChatBlockRow}">
+            <Grid Margin="0,0,0,10" HorizontalAlignment="Stretch">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="22" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <Ellipse Width="7" Height="7" VerticalAlignment="Top" Margin="0,7,0,0" Fill="{StaticResource Nord.AccentBlueBrush}" />
+                <TextBlock Grid.Column="1" Margin="8,0,8,0" Text="{Binding ReasoningText}" TextWrapping="Wrap" LineHeight="22"
+                           FontFamily="{StaticResource OK.FontFamily}" Foreground="{StaticResource Nord.PrimaryTextBrush}"
+                           AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding ReasoningText}" />
             </Grid>
         </DataTemplate>
 
@@ -383,7 +398,7 @@
             </Grid>
         </DataTemplate>
 
-        <!-- Assistant-message turn: thinking header + timeline + answer.
+        <!-- Assistant-message turn: initial thinking indicator + ordered timeline + answer.
              Stretch the outer StackPanel so the Final Answer card and
              timeline span the full column width (instead of shrinking
              to their content) — without this, on narrow screens the
@@ -391,206 +406,15 @@
              ContentControl wraps it tight. -->
         <DataTemplate x:Key="AssistantMessageTemplate" DataType="{x:Type vm:ChatMessageRow}">
             <StackPanel HorizontalAlignment="Stretch" Margin="0,8,0,18">
-                <!-- Animated typing indicator — mirrors macOS
-                     TypingDotsView (sparkle pulse + three staggered
-                     dots). Storyboards live on EventTriggers attached
-                     to the panel itself so no code-behind is needed.
-                     The panel only mounts while IsAwaitingFirstBlock
-                     is true; when the first block arrives the parent
-                     collapses this region and the storyboards stop
-                     with it. -->
-                <StackPanel
-                    Margin="0,6,0,10"
-                    Orientation="Horizontal"
-                    Visibility="{Binding IsAwaitingFirstBlock, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <StackPanel.Resources>
-                        <Storyboard x:Key="TypingPulse" RepeatBehavior="Forever" AutoReverse="True">
-                            <!-- Sparkle icon: subtle 0.94 → 1.08 scale +
-                                 0.75 → 1.0 opacity, 0.9 s round-trip. -->
-                            <DoubleAnimation
-                                Storyboard.TargetName="TypingSparkleScale"
-                                Storyboard.TargetProperty="ScaleX"
-                                From="0.94" To="1.08" Duration="0:0:0.9" />
-                            <DoubleAnimation
-                                Storyboard.TargetName="TypingSparkleScale"
-                                Storyboard.TargetProperty="ScaleY"
-                                From="0.94" To="1.08" Duration="0:0:0.9" />
-                            <DoubleAnimation
-                                Storyboard.TargetName="TypingSparkle"
-                                Storyboard.TargetProperty="Opacity"
-                                From="0.75" To="1.0" Duration="0:0:0.9" />
-
-                            <!-- Three dots: 0.5 s scale+opacity pulse
-                                 with 0.18 s stagger between them. -->
-                            <DoubleAnimation
-                                Storyboard.TargetName="TypingDot1"
-                                Storyboard.TargetProperty="Opacity"
-                                From="0.30" To="1.0" Duration="0:0:0.5"
-                                BeginTime="0:0:0.00" />
-                            <DoubleAnimation
-                                Storyboard.TargetName="TypingDot1Scale"
-                                Storyboard.TargetProperty="ScaleX"
-                                From="0.55" To="1.0" Duration="0:0:0.5"
-                                BeginTime="0:0:0.00" />
-                            <DoubleAnimation
-                                Storyboard.TargetName="TypingDot1Scale"
-                                Storyboard.TargetProperty="ScaleY"
-                                From="0.55" To="1.0" Duration="0:0:0.5"
-                                BeginTime="0:0:0.00" />
-
-                            <DoubleAnimation
-                                Storyboard.TargetName="TypingDot2"
-                                Storyboard.TargetProperty="Opacity"
-                                From="0.30" To="1.0" Duration="0:0:0.5"
-                                BeginTime="0:0:0.18" />
-                            <DoubleAnimation
-                                Storyboard.TargetName="TypingDot2Scale"
-                                Storyboard.TargetProperty="ScaleX"
-                                From="0.55" To="1.0" Duration="0:0:0.5"
-                                BeginTime="0:0:0.18" />
-                            <DoubleAnimation
-                                Storyboard.TargetName="TypingDot2Scale"
-                                Storyboard.TargetProperty="ScaleY"
-                                From="0.55" To="1.0" Duration="0:0:0.5"
-                                BeginTime="0:0:0.18" />
-
-                            <DoubleAnimation
-                                Storyboard.TargetName="TypingDot3"
-                                Storyboard.TargetProperty="Opacity"
-                                From="0.30" To="1.0" Duration="0:0:0.5"
-                                BeginTime="0:0:0.36" />
-                            <DoubleAnimation
-                                Storyboard.TargetName="TypingDot3Scale"
-                                Storyboard.TargetProperty="ScaleX"
-                                From="0.55" To="1.0" Duration="0:0:0.5"
-                                BeginTime="0:0:0.36" />
-                            <DoubleAnimation
-                                Storyboard.TargetName="TypingDot3Scale"
-                                Storyboard.TargetProperty="ScaleY"
-                                From="0.55" To="1.0" Duration="0:0:0.5"
-                                BeginTime="0:0:0.36" />
-                        </Storyboard>
-                    </StackPanel.Resources>
-                    <StackPanel.Triggers>
-                        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                            <BeginStoryboard Storyboard="{StaticResource TypingPulse}" />
-                        </EventTrigger>
-                    </StackPanel.Triggers>
-
-                    <!-- Pulsing sparkle (matches the AccentPurple used
-                         by the thinking section header). -->
-                    <ui:SymbolIcon
-                        x:Name="TypingSparkle"
-                        Margin="0,0,8,0"
-                        VerticalAlignment="Center"
-                        FontSize="12"
-                        Foreground="{StaticResource Nord.AccentPurpleBrush}"
-                        RenderTransformOrigin="0.5,0.5"
-                        Symbol="Sparkle24">
-                        <ui:SymbolIcon.RenderTransform>
-                            <ScaleTransform x:Name="TypingSparkleScale" ScaleX="0.94" ScaleY="0.94" />
-                        </ui:SymbolIcon.RenderTransform>
-                    </ui:SymbolIcon>
-
-                    <Ellipse
-                        x:Name="TypingDot1"
-                        Width="5"
-                        Height="5"
-                        Margin="0,0,5,0"
-                        VerticalAlignment="Center"
-                        Fill="{StaticResource Nord.SecondaryTextBrush}"
-                        Opacity="0.55"
-                        RenderTransformOrigin="0.5,0.5">
-                        <Ellipse.RenderTransform>
-                            <ScaleTransform x:Name="TypingDot1Scale" ScaleX="0.55" ScaleY="0.55" />
-                        </Ellipse.RenderTransform>
-                    </Ellipse>
-                    <Ellipse
-                        x:Name="TypingDot2"
-                        Width="5"
-                        Height="5"
-                        Margin="0,0,5,0"
-                        VerticalAlignment="Center"
-                        Fill="{StaticResource Nord.SecondaryTextBrush}"
-                        Opacity="0.55"
-                        RenderTransformOrigin="0.5,0.5">
-                        <Ellipse.RenderTransform>
-                            <ScaleTransform x:Name="TypingDot2Scale" ScaleX="0.55" ScaleY="0.55" />
-                        </Ellipse.RenderTransform>
-                    </Ellipse>
-                    <Ellipse
-                        x:Name="TypingDot3"
-                        Width="5"
-                        Height="5"
-                        VerticalAlignment="Center"
-                        Fill="{StaticResource Nord.SecondaryTextBrush}"
-                        Opacity="0.55"
-                        RenderTransformOrigin="0.5,0.5">
-                        <Ellipse.RenderTransform>
-                            <ScaleTransform x:Name="TypingDot3Scale" ScaleX="0.55" ScaleY="0.55" />
-                        </Ellipse.RenderTransform>
-                    </Ellipse>
+                <!-- Separate initial thinking state; never shown once tool execution begins. -->
+                <StackPanel Margin="0,4,0,10" Orientation="Horizontal"
+                            AutomationProperties.Name="Agent is thinking" AutomationProperties.LiveSetting="Polite"
+                            Visibility="{Binding IsAwaitingTool, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <ui:ProgressRing Width="14" Height="14" Margin="0,0,8,0" IsIndeterminate="{Binding IsAwaitingTool}" />
+                    <TextBlock Text="Thinking…" VerticalAlignment="Center" Foreground="{StaticResource Nord.SecondaryTextBrush}" />
                 </StackPanel>
 
-                <!-- Collapsible "Thinking" pill -->
-                <Button
-                    Margin="0,0,0,0"
-                    Padding="0,4"
-                    HorizontalContentAlignment="Left"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    Command="{Binding ToggleThinkingExpandedCommand}"
-                    Style="{StaticResource OK.DisclosureButtonStyle}"
-                    Visibility="{Binding HasThinking, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <Button.Template>
-                        <ControlTemplate TargetType="Button">
-                            <ContentPresenter />
-                        </ControlTemplate>
-                    </Button.Template>
-                    <StackPanel Orientation="Horizontal">
-                        <ui:SymbolIcon
-                            Margin="0,0,6,0"
-                            VerticalAlignment="Center"
-                            FontSize="12"
-                            Foreground="{StaticResource Nord.AccentPurpleBrush}">
-                            <ui:SymbolIcon.Style>
-                                <Style TargetType="ui:SymbolIcon">
-                                    <Setter Property="Symbol" Value="BrainCircuit24" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsStreaming}" Value="True">
-                                            <Setter Property="Symbol" Value="Sparkle24" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ui:SymbolIcon.Style>
-                        </ui:SymbolIcon>
-                        <TextBlock
-                            VerticalAlignment="Center"
-                            FontFamily="{StaticResource OK.FontFamily}"
-                            FontSize="11.5"
-                            Foreground="{StaticResource OK.DisclosureForegroundBrush}"
-                            Text="{Binding ThinkingHeaderText}" />
-                        <ui:SymbolIcon
-                            Margin="6,0,0,0"
-                            VerticalAlignment="Center"
-                            FontSize="10"
-                            Foreground="{StaticResource Nord.SecondaryTextBrush}"
-                            Opacity="0.5">
-                            <ui:SymbolIcon.Style>
-                                <Style TargetType="ui:SymbolIcon">
-                                    <Setter Property="Symbol" Value="ChevronDown24" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsThinkingExpanded}" Value="True">
-                                            <Setter Property="Symbol" Value="ChevronUp24" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ui:SymbolIcon.Style>
-                        </ui:SymbolIcon>
-                    </StackPanel>
-                </Button>
-
-                <!-- Timeline body — only when expanded -->
+                <!-- Skill notices remain visible independently of the execution timeline. -->
                 <ItemsControl Margin="0,8,0,4" ItemsSource="{Binding SkillNotices}"
                               Visibility="{Binding HasSkillNotices, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <ItemsControl.ItemTemplate><DataTemplate>
@@ -602,40 +426,29 @@
                     </DataTemplate></ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <!-- Explicit user-visible progress milestones. These stay visible after completion. -->
-                <ItemsControl Margin="0,10,0,4" ItemsSource="{Binding ProgressMilestones}"
-                              Visibility="{Binding HasProgressMilestones, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <ItemsControl.ItemTemplate><DataTemplate>
-                        <Grid Margin="0,0,0,10" AutomationProperties.LiveSetting="Polite">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <Ellipse Width="8" Height="8" VerticalAlignment="Top" Margin="0,5,0,0" Fill="{StaticResource Nord.AccentGreenBrush}"/>
-                            <TextBlock Grid.Column="1" Text="{Binding ProgressText}" TextWrapping="Wrap" LineHeight="20"
-                                       Foreground="{StaticResource Nord.PrimaryTextBrush}" AutomationProperties.Name="{Binding ProgressText}" />
-                        </Grid>
-                    </DataTemplate>
+                <!-- Reasoning, progress and tool calls retain their arrival order. -->
+                <ItemsControl Margin="0,4,0,4" ItemsSource="{Binding TimelineBlocks}"
+                              HorizontalContentAlignment="Stretch">
+                    <ItemsControl.ItemContainerStyle>
+                        <Style TargetType="ContentPresenter"><Setter Property="HorizontalAlignment" Value="Stretch" /></Style>
+                    </ItemsControl.ItemContainerStyle>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:ChatBlockRow}">
+                            <ContentControl Content="{Binding}" HorizontalContentAlignment="Stretch">
+                                <ContentControl.Style>
+                                    <Style TargetType="ContentControl">
+                                        <Setter Property="ContentTemplate" Value="{StaticResource TimelineRowTemplate}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsReasoning}" Value="True">
+                                                <Setter Property="ContentTemplate" Value="{StaticResource ReasoningRowTemplate}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ContentControl.Style>
+                            </ContentControl>
+                        </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-
-                <!-- Tool activity is intentionally a single disclosure. The label follows the latest activity. -->
-                <Button Margin="0,6,0,4" Padding="8,6" HorizontalContentAlignment="Left"
-                        Style="{StaticResource OK.DisclosureButtonStyle}" Command="{Binding ToggleToolsExpandedCommand}"
-                        Visibility="{Binding HasToolActivities, Converter={StaticResource BooleanToVisibilityConverter}}"
-                        AutomationProperties.Name="{Binding ToolDisclosureLabel}">
-                    <DockPanel LastChildFill="True">
-                        <ui:SymbolIcon DockPanel.Dock="Left" Margin="0,0,7,0" Symbol="WindowDevTools20" Foreground="{StaticResource Nord.AccentBlueBrush}"/>
-                        <ui:SymbolIcon DockPanel.Dock="Right" Margin="8,0,0,0" Foreground="{StaticResource OK.DisclosureForegroundBrush}">
-                            <ui:SymbolIcon.Style><Style TargetType="ui:SymbolIcon"><Setter Property="Symbol" Value="ChevronDown24"/>
-                                <Style.Triggers><DataTrigger Binding="{Binding IsToolsExpanded}" Value="True"><Setter Property="Symbol" Value="ChevronUp24"/></DataTrigger></Style.Triggers>
-                            </Style></ui:SymbolIcon.Style>
-                        </ui:SymbolIcon>
-                        <TextBlock Text="{Binding ToolDisclosureLabel}" Foreground="{StaticResource OK.DisclosureForegroundBrush}" TextTrimming="CharacterEllipsis"/>
-                    </DockPanel>
-                </Button>
-                <ItemsControl Margin="8,2,0,6" ItemTemplate="{StaticResource TimelineRowTemplate}" ItemsSource="{Binding ToolActivities}"
-                              Visibility="{Binding IsToolsExpanded, Converter={StaticResource BooleanToVisibilityConverter}}" />
-
-                <ItemsControl Margin="2,4,0,0" ItemTemplate="{StaticResource TimelineRowTemplate}" ItemsSource="{Binding ThinkingBlocks}"
-                              Visibility="{Binding IsThinkingExpanded, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
                 <!-- Inline plain assistant text (when no blocks at all) -->
                 <TextBlock
@@ -797,7 +610,12 @@
                         Foreground="{StaticResource Nord.SecondaryTextBrush}"
                         Text="{Binding GroupName}"
                         TextTrimming="CharacterEllipsis" />
-                    <Border Grid.Column="2" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="8,0,0,0">
+                        <Ellipse Width="6" Height="6" Margin="0,0,6,0" Fill="{StaticResource Nord.AccentBrush}" ToolTip="Current group"
+                                 Visibility="{Binding IsActive, Converter={StaticResource BooleanToVisibilityConverter}}" AutomationProperties.Name="Current group" />
+                        <ui:ProgressRing Width="12" Height="12" IsIndeterminate="{Binding IsRunning}" ToolTip="Group has a running session"
+                                         Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibilityConverter}}" AutomationProperties.Name="Group has a running session" />
+                    </StackPanel>
                     <TextBlock
                         Grid.Column="3"
                         Margin="6,0,6,0"
@@ -885,16 +703,20 @@
                             <Style TargetType="Border">
                                 <Setter Property="Visibility" Value="Collapsed" />
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
                                         <Setter Property="Visibility" Value="Visible" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Border.Style>
                     </Border>
-                    <ui:SymbolIcon Grid.Column="1" Margin="8,0,0,0" Width="14" HorizontalAlignment="Left" VerticalAlignment="Center"
-                                   FontSize="10" Foreground="{StaticResource Nord.AccentBrush}" Symbol="Pin24"
-                                   Visibility="{Binding IsPinned, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <ui:ProgressRing Width="12" Height="12" Margin="8,0,0,0" IsIndeterminate="{Binding IsRunning}"
+                                         Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                         ToolTip="Session is running" AutomationProperties.Name="Session is running" />
+                        <ui:SymbolIcon Margin="8,0,0,0" Width="14" FontSize="10" Foreground="{StaticResource Nord.AccentBrush}" Symbol="Pin24"
+                                       Visibility="{Binding IsPinned, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    </StackPanel>
                     <TextBlock
                         Grid.Column="2"
                         Margin="9,9,0,9"
@@ -1165,7 +987,7 @@
                         Margin="0,0,10,0"
                         IsIndeterminate="True"
                         Visibility="{Binding IsLoadingHistory, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                <ToggleButton x:Name="SessionPullRequestsButton" Margin="8,0,0,0" VerticalAlignment="Center" Padding="10,5" Content="{Binding SessionPullRequestsLabel}"
+                <ToggleButton MaxWidth="180" x:Name="SessionPullRequestsButton" Margin="8,0,0,0" VerticalAlignment="Center" Padding="10,5" Content="{Binding SessionPullRequestsLabel}"
                               ToolTip="GitHub repository and session pull requests" AutomationProperties.Name="{Binding SessionPullRequestsLabel}"
                               Visibility="{Binding HasGitHubInfo, Converter={StaticResource BooleanToVisibilityConverter}}" />
                 </StackPanel>
@@ -1206,6 +1028,7 @@
             <!-- Transcript -->
             <ScrollViewer
                 x:Name="TranscriptScroll"
+                HorizontalContentAlignment="Stretch"
                 Grid.Row="2"
                 Padding="22,8,22,8"
                 HorizontalScrollBarVisibility="Disabled"
@@ -1405,6 +1228,7 @@
 
                     <!-- Bottom toolbar: task chip + context indicator + send/stop -->
                     <Grid Grid.Row="1" Margin="12,4,12,12">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
@@ -1413,7 +1237,7 @@
                         </Grid.ColumnDefinitions>
 
                         <!-- Composer pickers cluster (task instruction + project) -->
-                        <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+                        <WrapPanel Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="4" Margin="0,0,0,8" VerticalAlignment="Center">
 
                                                 <!-- Task-instruction pill.
                                                      Two mutually-exclusive faces:
@@ -1801,7 +1625,7 @@
                         <!-- Remaining context window — compact ring; tooltip
                              shows the exact tokens-left numbers. -->
                         <ctl:ContextRing
-                            Grid.Column="2"
+                            Grid.Row="1" Grid.Column="2"
                             Width="16"
                             Height="16"
                             Margin="0,0,12,0"
@@ -1814,7 +1638,7 @@
                             Visibility="{Binding HasContextSummary, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
                         <!-- Send / Steer / Stop -->
-                        <Grid Grid.Column="3">
+                        <Grid Grid.Row="1" Grid.Column="3">
                             <ui:Button
                                 Width="36"
                                 Height="36"

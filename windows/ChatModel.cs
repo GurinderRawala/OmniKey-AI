@@ -373,6 +373,8 @@ namespace OmniKey.Windows
         public bool IsLoadingOlderHistory { get; private set; }
         public string? OlderHistoryError { get; private set; }
         public bool IsRunning { get; private set; }
+        public bool IsSessionRunning(string sessionId) => _states.TryGetValue(sessionId, out var state) && state.IsRunning;
+
 
         /// <summary>
         /// True while the composer setup (task instruction + project) can

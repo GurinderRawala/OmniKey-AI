@@ -371,27 +371,40 @@ export function isValidRequestId(value: unknown): value is string {
   return typeof value === 'string' && REQUEST_ID_RE.test(value);
 }
 
-/**
- * Absolute POSIX path with no control characters, no relative segments and a
- * bounded length. Never resolves against the server filesystem.
+/** Absolute client path; validation never resolves against the server filesystem.
+ * Windows drive paths are supported. UNC/device paths and drive-relative paths
+ * are deliberately not accepted (capture must not traverse network shares).
  */
 export function isSafeAbsolutePath(value: unknown): value is string {
-  if (typeof value !== 'string') return false;
-  if (!value.startsWith('/') || value.length > GIT_MAX_PATH_LENGTH || value === '/') return false;
-  if (CONTROL_RE.test(value)) return false;
-  const segments = value.split('/');
-  return !segments.some((segment) => segment === '.' || segment === '..');
+  if (typeof value !== 'string' || value.length > GIT_MAX_PATH_LENGTH || CONTROL_RE.test(value))
+    return false;
+  const windows = /^[A-Za-z]:[\\/]/.test(value);
+  if (windows) {
+    const tail = value.slice(3);
+    if (!tail || /[:<>"|?*]/.test(tail)) return false;
+    const segments = tail.split(/[\\/]/);
+    return !segments.some(
+      (segment) => segment === '.' || segment === '..' || /[. ]$/.test(segment),
+    );
+  }
+  if (!value.startsWith('/') || value === '/' || value.startsWith('//') || value.includes('\\'))
+    return false;
+  return !value.split('/').some((segment) => segment === '.' || segment === '..');
 }
 
-/** Collapse duplicate and trailing slashes without touching the filesystem. */
+/** Normalize client separators without touching the host filesystem. */
 export function normalizeAbsolutePath(value: string): string {
-  const collapsed = value.replace(/\/+/g, '/');
+  const path = /^[A-Za-z]:[\\/]/.test(value) ? value.replace(/\\/g, '/') : value;
+  const collapsed = path.replace(/\/+/g, '/');
   return collapsed.length > 1 ? collapsed.replace(/\/$/, '') : collapsed;
 }
 
-/** macOS exposes /tmp, /var and /etc through /private; compare both forms. */
+/** Windows paths compare case-insensitively; retain POSIX case and /private aliases. */
 export function comparablePath(value: string): string {
-  return normalizeAbsolutePath(value).replace(/^\/private(?=\/(?:tmp|var|etc)(?:\/|$))/, '');
+  const normalized = normalizeAbsolutePath(value);
+  return /^[A-Za-z]:\//.test(normalized)
+    ? normalized.toLowerCase()
+    : normalized.replace(/^\/private(?=\/(?:tmp|var|etc)(?:\/|$))/, '');
 }
 
 export function pathIsWithin(child: string, parent: string): boolean {

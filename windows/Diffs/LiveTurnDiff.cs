@@ -5,7 +5,7 @@ using System.Text;
 
 namespace OmniKey.Windows.Diffs;
 
-internal enum LiveDiffState { Loading, Empty, Ready, Partial, Error, Completed }
+internal enum LiveDiffState { Loading, Unavailable, Empty, Ready, Partial, Error, Completed }
 internal sealed record LiveTurnDiff(string TurnId, int Revision, LiveDiffState State, IReadOnlyList<GitDiffRepositoryPatch> Repositories,
     IReadOnlyList<TurnRootCoverage> Coverage, string? Message = null)
 {
@@ -14,7 +14,7 @@ internal sealed record LiveTurnDiff(string TurnId, int Revision, LiveDiffState S
         var repositories = response.repositories.ToArray();
         var coverage = (response.coverage ?? new()).ToArray();
         bool partial = coverage.Any(item => !string.Equals(item.status, "complete", StringComparison.OrdinalIgnoreCase));
-        var state = response.status != "ok" ? LiveDiffState.Error : repositories.Length > 0 ? (completed ? LiveDiffState.Completed : partial ? LiveDiffState.Partial : LiveDiffState.Ready) : partial ? LiveDiffState.Partial : LiveDiffState.Empty;
+        var state = response.status == "ok" && repositories.Length == 0 && coverage.Length == 0 ? LiveDiffState.Unavailable : response.status != "ok" ? LiveDiffState.Error : repositories.Length > 0 ? (completed ? LiveDiffState.Completed : partial ? LiveDiffState.Partial : LiveDiffState.Ready) : partial ? LiveDiffState.Partial : LiveDiffState.Empty;
         return new(turnId, revision, state, repositories, coverage, response.reason);
     }
 
@@ -22,6 +22,7 @@ internal sealed record LiveTurnDiff(string TurnId, int Revision, LiveDiffState S
     public bool HasChanges => Counts.Files > 0;
     public string StatusText => State switch
     {
+        LiveDiffState.Unavailable => "No workspace captured",
         LiveDiffState.Loading => "Checking changes.", LiveDiffState.Empty => "No changes yet", LiveDiffState.Partial => "Changes (partial capture)",
         LiveDiffState.Error => Message ?? "Changes unavailable", LiveDiffState.Completed => "Completed changes", _ => "Live changes",
     };

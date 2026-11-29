@@ -4,6 +4,11 @@ using System.Text.Json.Serialization;
 
 namespace OmniKey.Windows.Diffs
 {
+    internal sealed class GitDiffContext
+    {
+        public List<string> candidate_paths { get; set; } = new();
+    }
+
     internal sealed class GitDiffRequest
     {
         public string request_id { get; set; } = "";
