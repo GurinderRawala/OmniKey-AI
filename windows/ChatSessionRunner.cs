@@ -415,6 +415,10 @@ namespace OmniKey.Windows
                         if (reasoning.Length > 0)
                             onBlock(new ChatBlock(ChatBlockKind.AgentReasoning, reasoning));
 
+                        // Register before execution; a post-tool snapshot is too late for a baseline.
+                        var roots = WorkspaceEvidence.BeforeShell(script, msg?.working_directory, msg?.git_diff_context?.candidate_paths);
+                        diffCollector.BeginLiveTracking(roots, cts.Token);
+                        string executionScript = WorkspaceEvidence.InWorkingDirectory(script, msg?.working_directory);
                         onBlock(new ChatBlock(ChatBlockKind.ShellCommand, script));
                         liveDiff.CaptureNow();
 
@@ -423,7 +427,7 @@ namespace OmniKey.Windows
                         using (handle.Receive.Block())
                         {
                             var (output, exitCode) = await AgentRunner.ExecuteShellAsync(
-                                script,
+                                executionScript,
                                 cts.Token,
                                 process => handle.AttachProcess(process));
 

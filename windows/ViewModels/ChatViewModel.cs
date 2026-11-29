@@ -1377,7 +1377,9 @@ namespace OmniKey.Windows.ViewModels
         public bool IsSessionDiff => Kind == ChatBlockKind.SessionDiff;
         public bool IsLiveDiff => Kind == ChatBlockKind.LiveDiff;
         public string LiveDiffStatus => Source.LiveDiff?.StatusText ?? "Checking changes.";
-        public string LiveDiffDetail => Source.LiveDiff is { } live ? $"{live.Counts.Files} files  +{live.Counts.Additions}  -{live.Counts.Deletions}" : "";
+        public string LiveDiffDetail => Source.LiveDiff is { } live
+            ? live.State == LiveDiffState.Unavailable ? "A project folder must be captured before editing."
+            : $"{live.Counts.Files} files  +{live.Counts.Additions}  -{live.Counts.Deletions}" : "";
         public string DiffDetail => Source.SessionDiff?.Detail ?? "Saved changes";
 
         [RelayCommand]

@@ -115,8 +115,8 @@ public sealed class ChatProgressAndDiffTests
         Assert.NotEqual(first, ChatRowRefresh.ContentRevision(new[] { block }));
     }
     [Fact]
-    public void WorkspaceEvidenceFindsWindowsAndUnixRoots()
+    public void WorkspaceEvidenceDoesNotRegisterNonexistentPaths()
     {
-        Assert.Equal(new[] { @"C:\work\repo", "/tmp/repo" }, WorkspaceEvidence.AbsolutePaths(@"roots C:\work\repo" + "`n/tmp/repo").Select(value => value.TrimEnd()));
+        Assert.Empty(WorkspaceEvidence.AbsolutePaths("C:/missing-project-" + System.Guid.NewGuid().ToString("N")));
     }
 }

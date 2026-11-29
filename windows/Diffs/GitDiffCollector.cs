@@ -16,10 +16,19 @@ namespace OmniKey.Windows.Diffs
         internal const int MaxPatchBytes = 2 * 1024 * 1024;
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(9);
         private sealed record Manifest(Dictionary<string, byte[]> Files, bool Complete, string? Reason = null);
+        private readonly SemaphoreSlim _captureGate = new(1, 1);
+        private readonly Dictionary<string, GitTurnBaseline> _liveGitBaselines = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, Manifest> _filesystemBaselines = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> _filesystemRoots = new(StringComparer.OrdinalIgnoreCase);
 
         public async Task<GitDiffResponse> CollectAsync(GitDiffRequest request, CancellationToken cancellationToken)
+        {
+            await _captureGate.WaitAsync(cancellationToken);
+            try { return await CollectCoreAsync(request, cancellationToken); }
+            finally { _captureGate.Release(); }
+        }
+
+        private async Task<GitDiffResponse> CollectCoreAsync(GitDiffRequest request, CancellationToken cancellationToken)
         {
             if (string.IsNullOrWhiteSpace(request.request_id) || request.candidate_paths.Count > MaxRepositories ||
                 request.phase is not (null or "baseline" or "final"))
@@ -59,7 +68,9 @@ namespace OmniKey.Windows.Diffs
                 string head = roots.ContainsKey(root)
                     ? (await GitAsync(root, new[] { "rev-parse", "--verify", "HEAD" }, token, allowFailure: true)).Trim()
                     : "";
-                baselines.Add(new() { root = root, head = head.Length == 40 ? head : null, captured_at = DateTimeOffset.UtcNow.ToString("O"), source = request.baseline_source ?? "turn_start" });
+                var baseline = new GitTurnBaseline { root = root, head = head.Length == 40 ? head : null, captured_at = DateTimeOffset.UtcNow.ToString("O"), source = request.baseline_source ?? "turn_start" };
+                baselines.Add(baseline);
+                if (roots.ContainsKey(root)) _liveGitBaselines[root] = baseline;
             }
             return new() { request_id = request.request_id, baselines = baselines, discovered_worktrees = discoveries.Count == 0 ? null : discoveries,
                 root_aliases = roots.Where(x => !StringComparer.OrdinalIgnoreCase.Equals(x.Key, Path.GetFullPath(x.Value))).Select(x => new GitRootAlias { root = x.Key, alias = Path.GetFullPath(x.Value) }).ToList() };
@@ -126,15 +137,16 @@ namespace OmniKey.Windows.Diffs
 
         private static async Task<string> UntrackedPatchAsync(string root, CancellationToken token, int budget)
         {
-            if (budget <= 0) return "";
+            if (budget <= 0) throw new InvalidOperationException("Changes exceed snapshot size limit.");
             string list = await GitAsync(root, new[] { "ls-files", "--others", "--exclude-standard", "-z" }, token);
             var output = new StringBuilder();
-            foreach (string relative in list.Split('\0', StringSplitOptions.RemoveEmptyEntries).Take(300))
+            foreach (string relative in list.Split('\0', StringSplitOptions.RemoveEmptyEntries))
             {
                 string full = Path.GetFullPath(Path.Combine(root, relative));
                 if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !File.Exists(full)) continue;
                 var info = new FileInfo(full);
-                if (info.Length > 512 * 1024) continue;
+                if ((info.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                if (info.Length > 512 * 1024) throw new InvalidOperationException("An untracked file exceeds the snapshot limit.");
                 byte[] data = new byte[info.Length];
                 await using (var stream = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 8192, true))
                 {
@@ -151,23 +163,36 @@ namespace OmniKey.Windows.Diffs
                 string text = Encoding.UTF8.GetString(data);
                 string section = $"diff --git a/{relative} b/{relative}\nnew file mode 100644\n--- /dev/null\n+++ b/{relative}\n" +
                     UnifiedHunk("", text);
-                if (Encoding.UTF8.GetByteCount(section) > budget - Encoding.UTF8.GetByteCount(output.ToString())) break;
+                if (Encoding.UTF8.GetByteCount(section) > budget - Encoding.UTF8.GetByteCount(output.ToString())) throw new InvalidOperationException("Changes exceed snapshot size limit.");
                 output.Append(section);
             }
             return output.ToString();
         }
 
-        internal IReadOnlyList<string> LiveRoots => _filesystemRoots.Keys.ToArray();
-
-        internal void BeginLiveTracking(IEnumerable<string> candidates, CancellationToken token) =>
-            CaptureFilesystemBaselines(candidates, token);
+        internal void BeginLiveTracking(IEnumerable<string> candidates, CancellationToken token)
+        {
+            _captureGate.Wait(token);
+            try { CaptureFilesystemBaselines(candidates, token); }
+            finally { _captureGate.Release(); }
+        }
 
         internal GitDiffResponse CaptureLive(string requestId, CancellationToken token)
         {
-            var response = new GitDiffResponse { request_id = requestId };
-            foreach (string root in _filesystemRoots.Keys.Take(MaxRepositories))
+            _captureGate.Wait(token);
+            try { return CaptureLiveCore(requestId, token); }
+            finally { _captureGate.Release(); }
+        }
+
+        private GitDiffResponse CaptureLiveCore(string requestId, CancellationToken token)
+        {
+            var request = new GitDiffRequest { request_id = requestId, phase = "final", baselines = _liveGitBaselines.Values.ToList() };
+            var roots = _liveGitBaselines.Keys.Where(Directory.Exists).ToDictionary(root => root, root => root, StringComparer.OrdinalIgnoreCase);
+            var response = CapturePatchesAsync(request, roots, new(), token).GetAwaiter().GetResult();
+            response.coverage = roots.Keys.Select(root => Coverage(root, "complete", "Git baseline comparison.")).ToList();
+            foreach (string root in _filesystemRoots.Keys.Concat(_liveGitBaselines.Keys).Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxRepositories))
             {
                 token.ThrowIfCancellationRequested();
+                if (roots.ContainsKey(root)) continue;
                 if (!_filesystemBaselines.TryGetValue(root, out var before) || !before.Complete || !Directory.Exists(root))
                 {
                     response.coverage ??= new();
@@ -188,20 +213,32 @@ namespace OmniKey.Windows.Diffs
 
         private void CaptureFilesystemBaselines(IEnumerable<string> candidates, CancellationToken token)
         {
-            foreach (string candidate in candidates.Where(Path.IsPathFullyQualified).Take(MaxRepositories))
+            foreach (string candidate in candidates.Where(WorkspaceEvidence.IsSafeDirectory).Take(MaxRepositories))
             {
                 string root = File.Exists(candidate) ? Path.GetDirectoryName(candidate)! : candidate;
                 if (!Directory.Exists(root)) continue;
                 root = Path.GetFullPath(root);
+                if (_filesystemRoots.Count >= MaxRepositories && !_filesystemRoots.ContainsKey(root)) continue;
                 string captureRoot = root;
                 try
                 {
-                    string gitRoot = GitAsync(root, new[] { "rev-parse", "--show-toplevel" }, CancellationToken.None, true).GetAwaiter().GetResult().Trim();
-                    if (Directory.Exists(gitRoot)) captureRoot = Path.GetFullPath(gitRoot);
+                    string gitRoot = GitAsync(root, new[] { "rev-parse", "--show-toplevel" }, token, true).GetAwaiter().GetResult().Trim();
+                    if (Directory.Exists(gitRoot))
+                    {
+                        captureRoot = Path.GetFullPath(gitRoot);
+                        if (!_liveGitBaselines.ContainsKey(captureRoot))
+                        {
+                            string head = GitAsync(captureRoot, new[] { "rev-parse", "--verify", "HEAD" }, token, true).GetAwaiter().GetResult().Trim();
+                            _liveGitBaselines[captureRoot] = new() { root = captureRoot, head = head.Length == 40 ? head : null,
+                                captured_at = DateTimeOffset.UtcNow.ToString("O") };
+                        }
+                    }
                 }
-                catch { }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex) when (ex is IOException or Win32Exception or InvalidOperationException or UnauthorizedAccessException) { }
                 _filesystemRoots[captureRoot] = captureRoot;
-                _filesystemBaselines[captureRoot] = ReadManifest(captureRoot, token);
+                if (!_liveGitBaselines.ContainsKey(captureRoot) && !_filesystemBaselines.ContainsKey(captureRoot))
+                    _filesystemBaselines[captureRoot] = ReadManifest(captureRoot, token);
             }
         }
 
@@ -211,6 +248,11 @@ namespace OmniKey.Windows.Diffs
             foreach (var baseline in request.baselines ?? new())
             {
                 string root = Path.GetFullPath(baseline.root);
+                if (_liveGitBaselines.ContainsKey(root) && Directory.Exists(root))
+                {
+                    coverage.Add(Coverage(root, "complete", "Captured tracked and eligible untracked changes with Git."));
+                    continue;
+                }
                 if (!_filesystemBaselines.TryGetValue(root, out var before) || !Directory.Exists(root))
                 {
                     coverage.Add(Coverage(root, "unavailable", "Starting contents were not captured."));

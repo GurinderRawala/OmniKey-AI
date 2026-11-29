@@ -4,6 +4,11 @@ using System.Text.Json.Serialization;
 
 namespace OmniKey.Windows.Diffs
 {
+    internal sealed class GitDiffContext
+    {
+        public List<string> candidate_paths { get; set; } = new();
+    }
+
     internal sealed class GitDiffRequest
     {
         public string request_id { get; set; } = "";
@@ -27,10 +32,10 @@ namespace OmniKey.Windows.Diffs
         [JsonPropertyName("scope")]
         public string scope { get; set; } = "working_tree";
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? commit { get; set; }
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? baseline_head { get; set; }
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? head { get; set; }
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? baseline_captured_at { get; set; }
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? baseline_source { get; set; }
+        [JsonPropertyName("baselineHead")] public string? baseline_head { get; set; }
+        public string? head { get; set; }
+        [JsonPropertyName("baselineCapturedAt")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? baseline_captured_at { get; set; }
+        [JsonPropertyName("baselineSource")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? baseline_source { get; set; }
     }
     internal sealed class GitRootAlias { public string root { get; set; } = ""; public string alias { get; set; } = ""; }
     internal sealed class GitDiscoveredWorktree { public string root { get; set; } = ""; public string repository { get; set; } = ""; public string? scope { get; set; } public string? physical_scope { get; set; } }
