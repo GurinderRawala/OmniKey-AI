@@ -1430,7 +1430,7 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0" LastChildFill="True">
-                        <controls:MarkdownPreview DockPanel.Dock="Bottom" Source="{Binding InputText}" AutomationProperties.Name="Chat Markdown preview" />
+                        <controls:MarkdownPreview DockPanel.Dock="Top" Source="{Binding InputText}" AutomationProperties.Name="Chat Markdown preview"  />
                         <ui:TextBox
                             x:Name="ComposerInput"
                             Margin="16,14,16,4"

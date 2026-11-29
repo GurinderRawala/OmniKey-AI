@@ -582,7 +582,7 @@
                                 BorderBrush="{StaticResource Nord.BorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="8">                                <DockPanel LastChildFill="True">
-                                    <controls:MarkdownPreview DockPanel.Dock="Bottom" Source="{Binding EditInstructions}" AutomationProperties.Name="Skill instructions Markdown preview" />
+                                    <controls:MarkdownPreview DockPanel.Dock="Top" Source="{Binding EditInstructions}" AutomationProperties.Name="Skill instructions Markdown preview"  />
                                     <ui:TextBox
                                         x:Name="InstructionsBox"
                                         MinHeight="220"

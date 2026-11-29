@@ -140,7 +140,7 @@
                     BorderBrush="{StaticResource Nord.BorderBrush}"
                     BorderThickness="1"
                     CornerRadius="8">                    <DockPanel LastChildFill="True">
-                        <controls:MarkdownPreview DockPanel.Dock="Bottom" Source="{Binding Instructions}" AutomationProperties.Name="Task instructions Markdown preview" />
+                        <controls:MarkdownPreview DockPanel.Dock="Top" Source="{Binding Instructions}" AutomationProperties.Name="Task instructions Markdown preview"  />
                         <ui:TextBox
                             AcceptsReturn="True"
                             AcceptsTab="True"

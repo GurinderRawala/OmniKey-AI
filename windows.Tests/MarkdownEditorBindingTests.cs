@@ -20,6 +20,7 @@ public sealed class MarkdownEditorBindingTests
         var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", page));
         var preview = doc.Descendants().Single(e => e.Name.LocalName == "MarkdownPreview");
         Assert.Equal("{Binding " + property + "}", (string?)preview.Attribute("Source"));
+        Assert.Equal("Top", (string?)preview.Attribute("DockPanel.Dock"));
         var editor = doc.Descendants().Single(e => e.Name.LocalName == "TextBox" && (string?)e.Attribute("Text") == "{Binding " + property + ", UpdateSourceTrigger=PropertyChanged}");
         Assert.Equal("True", (string?)editor.Attribute("AcceptsReturn"));
         Assert.Null(editor.Attribute("IsReadOnly"));
@@ -88,5 +89,17 @@ public sealed class MarkdownEditorBindingTests
         string vm = System.IO.File.ReadAllText(Path.Combine(Root(), "windows", "ViewModels", "ChatViewModel.cs"));
         Assert.Contains("if (_model.IsRunning && !force) return", vm);
         Assert.Contains("turnCompleted", vm);
+    }
+    [Fact]
+    public void MarkdownPreviewIsAWhiteOnDemandButtonCollapsedByDefault()
+    {
+        string source = System.IO.File.ReadAllText(Path.Combine(Root(), "windows", "Controls", "MarkdownPreview.cs"));
+        Assert.Contains("Content = \"Preview Markdown\"", source);
+        Assert.Contains("Foreground = Brushes.White", source);
+        Assert.Contains("OK.DisclosureForegroundBrush", source);
+        Assert.Contains("Visibility = Visibility.Collapsed", source);
+        Assert.Contains("MarkdownRender.Markdown.SetSource(_viewer, Source)", source);
+        Assert.DoesNotContain("Expander", source);
+        Assert.DoesNotContain("DispatcherTimer", source);
     }
 }
