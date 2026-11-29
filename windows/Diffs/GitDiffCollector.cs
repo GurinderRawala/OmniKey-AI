@@ -41,9 +41,9 @@ namespace OmniKey.Windows.Diffs
                     string? root = await ResolveRootAsync(candidate, cancellationToken);
                     if (root is not null) resolved[root] = candidate;
                 }
-                var discoveries = request.discover_worktrees == true
-                    ? await DiscoverWorktreesAsync(resolved.Keys, cancellationToken) : new();
-                foreach (var item in discoveries) resolved.TryAdd(item.root, item.root);
+                // Capture only roots evidenced by this turn. Linked build/install
+                // worktrees are not implicitly authorized capture targets.
+                var discoveries = new List<GitDiscoveredWorktree>();
                 if (resolved.Count == 0 && request.filesystem != true) return new() { request_id = request.request_id, status = "not_repository" };
                 if (request.filesystem == true && request.phase == "baseline")
                     CaptureFilesystemBaselines(request.candidate_paths, cancellationToken);
@@ -77,6 +77,36 @@ namespace OmniKey.Windows.Diffs
         }
 
         private static async Task<GitDiffResponse> CapturePatchesAsync(GitDiffRequest request, Dictionary<string, string> roots, List<GitDiscoveredWorktree> discoveries, CancellationToken token)
+        {
+            var response = new GitDiffResponse { request_id = request.request_id, coverage = new() };
+            long bytes = 0;
+            foreach (var root in roots.Take(MaxRepositories))
+            {
+                token.ThrowIfCancellationRequested();
+                try
+                {
+                    var captured = await CaptureRootPatchesAsync(request,
+                        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [root.Key] = root.Value }, new(), token);
+                    long size = captured.repositories.Sum(item => (long)Encoding.UTF8.GetByteCount(item.patch));
+                    if (bytes + size > MaxPatchBytes) throw new InvalidOperationException("Changes exceed snapshot size limit.");
+                    bytes += size;
+                    response.repositories.AddRange(captured.repositories);
+                    response.coverage.Add(Coverage(root.Key, "complete", "Git baseline comparison."));
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException or InvalidOperationException or Win32Exception)
+                {
+                    response.coverage.Add(Coverage(root.Key, "unavailable", ex is OperationCanceledException
+                        ? "Git capture timed out." : "Git capture failed or exceeded a size limit."));
+                }
+            }
+            // Legacy non-filesystem replies cannot express partial coverage safely.
+            if (request.phase != "final" && request.filesystem != true && response.coverage.Any(c => c.status != "complete"))
+                return Unavailable(request.request_id, "Git capture failed or exceeded a size limit.");
+            return response;
+        }
+
+        private static async Task<GitDiffResponse> CaptureRootPatchesAsync(GitDiffRequest request, Dictionary<string, string> roots, List<GitDiscoveredWorktree> discoveries, CancellationToken token)
         {
             var patches = new List<GitDiffRepositoryPatch>();
             int bytes = 0;
@@ -117,22 +147,6 @@ namespace OmniKey.Windows.Diffs
             string path = File.Exists(candidate) ? Path.GetDirectoryName(candidate)! : candidate;
             string root = (await GitAsync(path, new[] { "rev-parse", "--show-toplevel" }, token, true)).Trim();
             return Path.IsPathFullyQualified(root) && Directory.Exists(root) ? Path.GetFullPath(root) : null;
-        }
-
-        private static async Task<List<GitDiscoveredWorktree>> DiscoverWorktreesAsync(IEnumerable<string> roots, CancellationToken token)
-        {
-            var result = new List<GitDiscoveredWorktree>();
-            foreach (string repository in roots.Take(MaxRepositories))
-            {
-                string output = await GitAsync(repository, new[] { "worktree", "list", "--porcelain" }, token, true);
-                foreach (string line in output.Split('\n').Where(x => x.StartsWith("worktree ", StringComparison.Ordinal)))
-                {
-                    string root = line[9..].Trim();
-                    if (!PathEquals(root, repository) && Directory.Exists(root) && !result.Any(x => PathEquals(x.root, root)))
-                        result.Add(new() { root = Path.GetFullPath(root), repository = repository, scope = "linked_worktree", physical_scope = "linked_worktree" });
-                }
-            }
-            return result.Take(MaxRepositories).ToList();
         }
 
         private static async Task<string> UntrackedPatchAsync(string root, CancellationToken token, int budget)
@@ -188,7 +202,7 @@ namespace OmniKey.Windows.Diffs
             var request = new GitDiffRequest { request_id = requestId, phase = "final", baselines = _liveGitBaselines.Values.ToList() };
             var roots = _liveGitBaselines.Keys.Where(Directory.Exists).ToDictionary(root => root, root => root, StringComparer.OrdinalIgnoreCase);
             var response = CapturePatchesAsync(request, roots, new(), token).GetAwaiter().GetResult();
-            response.coverage = roots.Keys.Select(root => Coverage(root, "complete", "Git baseline comparison.")).ToList();
+            response.coverage ??= new();
             foreach (string root in _filesystemRoots.Keys.Concat(_liveGitBaselines.Keys).Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxRepositories))
             {
                 token.ThrowIfCancellationRequested();
@@ -244,15 +258,11 @@ namespace OmniKey.Windows.Diffs
 
         private void AppendFilesystemChanges(GitDiffRequest request, GitDiffResponse response, CancellationToken token)
         {
-            var coverage = new List<TurnRootCoverage>();
+            var coverage = response.coverage ?? new List<TurnRootCoverage>();
             foreach (var baseline in request.baselines ?? new())
             {
                 string root = Path.GetFullPath(baseline.root);
-                if (_liveGitBaselines.ContainsKey(root) && Directory.Exists(root))
-                {
-                    coverage.Add(Coverage(root, "complete", "Captured tracked and eligible untracked changes with Git."));
-                    continue;
-                }
+                if (coverage.Any(item => PathEquals(item.root, root))) continue;
                 if (!_filesystemBaselines.TryGetValue(root, out var before) || !Directory.Exists(root))
                 {
                     coverage.Add(Coverage(root, "unavailable", "Starting contents were not captured."));
@@ -385,8 +395,19 @@ namespace OmniKey.Windows.Diffs
             };
             foreach (string arg in args) start.ArgumentList.Add(arg);
             using var process = Process.Start(start) ?? throw new InvalidOperationException("Git is unavailable.");
-            Task<string> stdout = ReadBoundedAsync(process.StandardOutput, MaxPatchBytes + 1, timeout.Token);
-            Task<string> stderr = ReadBoundedAsync(process.StandardError, 64 * 1024, timeout.Token);
+            async Task<string> ReadOutputAsync(StreamReader reader, int limit)
+            {
+                try { return await ReadBoundedAsync(reader, limit, timeout.Token); }
+                catch
+                {
+                    // A faulted reader no longer drains the pipe. Kill only our
+                    // child immediately instead of waiting for a blocked Git exit.
+                    try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
+                    throw;
+                }
+            }
+            Task<string> stdout = ReadOutputAsync(process.StandardOutput, MaxPatchBytes + 1);
+            Task<string> stderr = ReadOutputAsync(process.StandardError, 64 * 1024);
             try
             {
                 await process.WaitForExitAsync(timeout.Token);
@@ -399,7 +420,9 @@ namespace OmniKey.Windows.Diffs
             catch
             {
                 try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
+                timeout.Cancel();
                 try { await process.WaitForExitAsync(CancellationToken.None); } catch { }
+                try { await Task.WhenAll(stdout, stderr); } catch { }
                 throw;
             }
         }

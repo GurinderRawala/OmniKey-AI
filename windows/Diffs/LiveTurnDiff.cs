@@ -14,12 +14,22 @@ internal sealed record LiveTurnDiff(string TurnId, int Revision, LiveDiffState S
         var repositories = response.repositories.ToArray();
         var coverage = (response.coverage ?? new()).ToArray();
         bool partial = coverage.Any(item => !string.Equals(item.status, "complete", StringComparison.OrdinalIgnoreCase));
-        var state = response.status == "ok" && repositories.Length == 0 && coverage.Length == 0 ? LiveDiffState.Unavailable : response.status != "ok" ? LiveDiffState.Error : repositories.Length > 0 ? (completed ? LiveDiffState.Completed : partial ? LiveDiffState.Partial : LiveDiffState.Ready) : partial ? LiveDiffState.Partial : LiveDiffState.Empty;
+        var state = response.status == "ok" && repositories.Length == 0 && coverage.Length == 0 ? LiveDiffState.Unavailable : response.status != "ok" ? LiveDiffState.Error : repositories.Length > 0 ? (partial ? LiveDiffState.Partial : completed ? LiveDiffState.Completed : LiveDiffState.Ready) : partial ? LiveDiffState.Partial : LiveDiffState.Empty;
         return new(turnId, revision, state, repositories, coverage, response.reason);
     }
 
     public DiffLineCounts Counts => DiffLineCounts.From(Repositories.Select(item => item.patch));
     public bool HasChanges => Counts.Files > 0;
+    public string Detail => State switch
+    {
+        LiveDiffState.Loading => "Waiting for capture…",
+        LiveDiffState.Unavailable => "A project folder must be captured before editing.",
+        LiveDiffState.Error => Message ?? "Changes could not be captured.",
+        LiveDiffState.Partial => HasChanges
+            ? $"{Counts.Files} captured files · +{Counts.Additions} −{Counts.Deletions} · some roots unavailable"
+            : "Capture incomplete — this does not mean no files changed.",
+        _ => $"{Counts.Files} files · +{Counts.Additions} −{Counts.Deletions}",
+    };
     public string StatusText => State switch
     {
         LiveDiffState.Unavailable => "No workspace captured",

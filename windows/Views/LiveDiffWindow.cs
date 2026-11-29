@@ -55,9 +55,8 @@ internal sealed class LiveDiffWindow : Window
     private void Apply(LiveTurnDiff snapshot)
     {
         _revision = snapshot.Revision;
-        var counts = snapshot.Counts;
         string caveats = string.Join("\n", snapshot.Coverage.Where(c => c.status != "complete").Select(c => $"{c.root}: {c.reason}"));
-        _status.Text = $"{snapshot.StatusText} · {counts.Files} files · +{counts.Additions} −{counts.Deletions}" +
+        _status.Text = $"{snapshot.StatusText} · {snapshot.Detail}" +
             (caveats.Length == 0 ? "" : "\n" + caveats);
         string text = string.Join("\n", snapshot.Repositories.Select(repo => $"Repository: {repo.root}\n{repo.patch}"));
         if (string.IsNullOrEmpty(text)) text = snapshot.State == LiveDiffState.Error ? snapshot.StatusText :
