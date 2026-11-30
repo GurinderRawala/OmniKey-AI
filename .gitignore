@@ -22,3 +22,7 @@ cli/telegram-client-dist/
 
 # Turborepo task logs and local cache
 .turbo/
+
+# Windows UI smoke test build outputs
+/windows.SmokeTests/bin/
+/windows.SmokeTests/obj/
