@@ -1261,6 +1261,15 @@ namespace OmniKey.Windows.ViewModels
         [RelayCommand(CanExecute = nameof(CanShowLessTools))]
         private void ShowLessTools() => VisibleToolCount = ToolActivityPagination.PageSize;
 
+        public string ToolDisclosureCommand
+        {
+            get
+            {
+                string command = ToolActivities.LastOrDefault(tool => tool.Kind == ChatBlockKind.ShellCommand)?.Text ?? "";
+                return command.Length <= 240 ? command : command[..240] + "…";
+            }
+        }
+        public bool HasToolDisclosureCommand => ToolDisclosureCommand.Length > 0;
         public string ToolDisclosureLabel => (ToolActivities.LastOrDefault(tool => tool.IsActive) ?? ToolActivities.LastOrDefault())?.ToolStatusLabel ?? "Tool activity";
         public IEnumerable<ChatBlockRow> ProgressRows => TimelineBlocks.Where(block => block.IsReasoning);
         public bool HasSkillNotices => SkillNotices.Count > 0;

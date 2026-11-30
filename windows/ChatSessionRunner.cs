@@ -438,10 +438,6 @@ namespace OmniKey.Windows
 
                             string statusLabel = exitCode == 0 ? "success" : $"error (exit code: {exitCode})";
                             onBlock(new ChatBlock(ChatBlockKind.TerminalOutput, $"[terminal {statusLabel}]\n{output}"));
-                            // Safe milestone from execution state, never provider scratch text or command output.
-                            onBlock(new ChatBlock(ChatBlockKind.AgentReasoning, exitCode == 0
-                                ? "<progress_summary>The latest command completed successfully. Continuing with the remaining work.</progress_summary>"
-                                : "<progress_summary>The latest command failed. Reviewing the result before continuing.</progress_summary>"));
                             liveDiff.CaptureNow();
 
                             var reply = new AgentRunner.AgentMessage

@@ -136,6 +136,7 @@
 
                 <!-- Instructions editor -->
                 <Border
+                    Padding="12"
                     Grid.Row="2"
                     BorderBrush="{StaticResource Nord.BorderBrush}"
                     BorderThickness="1"

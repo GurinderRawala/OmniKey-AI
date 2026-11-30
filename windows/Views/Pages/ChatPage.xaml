@@ -444,12 +444,14 @@
 
                 <!-- Match macOS: compact activity disclosure, then chronological progress prose. -->
                 <Expander x:Name="ToolsDisclosure" Style="{StaticResource OK.RoundedDisclosureStyle}" IsExpanded="{Binding IsToolsExpanded, Mode=TwoWay}"
-                          Margin="0,4,0,8" HorizontalContentAlignment="Stretch"
+                          Margin="0,4,0,8" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                           Foreground="{DynamicResource Nord.PrimaryTextBrush}" FontSize="11.5"
                           Visibility="{Binding HasToolActivities, Converter={StaticResource BooleanToVisibilityConverter}}"
                           AutomationProperties.Name="{Binding ToolDisclosureLabel}">
                     <Expander.Header>
-                        <StackPanel Orientation="Horizontal">
+                        <Grid HorizontalAlignment="Stretch">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                             <Ellipse x:Name="ToolRunningPulse" Width="7" Height="7" Margin="0,0,7,0" VerticalAlignment="Center"
                                      Fill="{DynamicResource Nord.AccentBlueBrush}" AutomationProperties.Name="Tool running"
                                      Visibility="{Binding IsToolRunning, Converter={StaticResource BooleanToVisibilityConverter}}">
@@ -469,9 +471,13 @@
                                     </Style.Triggers>
                                 </Style></Ellipse.Style>
                             </Ellipse>
-                            <TextBlock Text="{Binding ToolDisclosureLabel}" FontSize="11.5" VerticalAlignment="Center"
+                            <TextBlock Grid.Column="1" Text="{Binding ToolDisclosureLabel}" FontSize="11.5" VerticalAlignment="Center"
                                        Foreground="{DynamicResource Nord.PrimaryTextBrush}" TextTrimming="CharacterEllipsis"/>
-                        </StackPanel>
+                            <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,4,0,0" Text="{Binding ToolDisclosureCommand}"
+                                       FontFamily="{StaticResource OK.MonoFontFamily}" FontSize="11" MaxHeight="32"
+                                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nord.SecondaryTextBrush}"
+                                       Visibility="{Binding HasToolDisclosureCommand, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                        </Grid>
                     </Expander.Header>
                     <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel>

@@ -15,11 +15,12 @@ public sealed class GroupProgressRegressionTests
         Assert.DoesNotContain("_visibleSessionCount",vm);
     }
     [Fact]
-    public void CommandCompletionProducesSafeProgressWithoutLeakingOutput()
+    public void ProgressComesFromBackendInsteadOfLocalStatusSentences()
     {
         string runner=File.ReadAllText(Path.Combine(Root(),"windows","ChatSessionRunner.cs"));
-        Assert.Contains("<progress_summary>The latest command completed successfully.",runner);
-        Assert.Contains("<progress_summary>The latest command failed.",runner);
+        Assert.DoesNotContain("The latest command completed successfully.",runner);
+        Assert.DoesNotContain("The latest command failed.",runner);
+        Assert.Contains("if (action.Display is { } displayText)", runner);
         string vm=File.ReadAllText(Path.Combine(Root(),"windows","ViewModels","ChatViewModel.cs"));
         Assert.Contains("_contentBlocks.SequenceEqual(ids)",vm);
         Assert.Contains("Select(b => (b.Id, b.Text))",vm);
