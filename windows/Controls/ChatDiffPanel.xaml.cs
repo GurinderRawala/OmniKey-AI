@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using OmniKey.Windows.Diffs;
 
@@ -20,13 +21,15 @@ public partial class ChatDiffPanel : UserControl, IDisposable
     private int _revision;
     private string? _displayedSession;
     private string? _turnKey;
+    private readonly DispatcherTimer _filterDebounce = new() { Interval = TimeSpan.FromMilliseconds(120) };
     public event EventHandler? CloseRequested;
 
     public ChatDiffPanel()
     {
         InitializeComponent();
+        _filterDebounce.Tick += async (_, _) => { _filterDebounce.Stop(); await ApplyFilterAsync(); };
         Loaded += async (_, _) => { if (_selection is not null) await RenderAsync(); };
-        Unloaded += (_, _) => { _request?.Cancel(); ++_revision; };
+        Unloaded += (_, _) => { _request?.Cancel(); _filterDebounce.Stop(); ++_revision; };
     }
 
     internal void Show(DiffPanelSelection selection)
@@ -41,6 +44,8 @@ public partial class ChatDiffPanel : UserControl, IDisposable
     internal void Clear()
     {
         _request?.Cancel(); ++_revision; _selection = null; _displayedSession = null; _turnKey = null;
+        _filterDebounce.Stop();
+        FileSearch.Clear();
         Browser.Visibility = Visibility.Hidden;
         if (Browser.CoreWebView2 is not null) { _allowInlineNavigation = true; Browser.NavigateToString("<html></html>"); }
         Notice.Text = "Select a turn to view changes."; Notice.Visibility = Visibility.Visible;
@@ -57,6 +62,16 @@ public partial class ChatDiffPanel : UserControl, IDisposable
         if (_disposed) return;
         Browser.CoreWebView2.Settings.AreDevToolsEnabled = false;
         Browser.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
+        Browser.CoreWebView2.NavigationCompleted += async (_, e) =>
+        {
+            if (_disposed || !e.IsSuccess) return;
+            try
+            {
+                await Browser.ExecuteScriptAsync(DiffViewerScript.EnhanceScrolling);
+                await ApplyFilterAsync();
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException or ObjectDisposedException) { }
+        };
         Browser.CoreWebView2.NewWindowRequested += (_, e) => e.Handled = true;
         Browser.CoreWebView2.NavigationStarting += (_, e) =>
         {
@@ -129,8 +144,22 @@ public partial class ChatDiffPanel : UserControl, IDisposable
         finally { if (ReferenceEquals(_request, request)) _request = null; }
     }
 
+    private void FilterChanged(object sender, TextChangedEventArgs e)
+    {
+        // XAML may raise TextChanged before all named controls are initialized.
+        if (_filterDebounce is null || _disposed) return;
+        _filterDebounce.Stop(); _filterDebounce.Start();
+    }
+
+    private async Task ApplyFilterAsync()
+    {
+        if (_disposed || Browser.CoreWebView2 is null) return;
+        try { await Browser.ExecuteScriptAsync(DiffViewerScript.Filter(FileSearch.Text ?? "")); }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException or ObjectDisposedException) { }
+    }
+
     private async void RetryClicked(object sender, RoutedEventArgs e) => await RenderAsync();
     private async void LayoutChanged(object sender, SelectionChangedEventArgs e) { if (IsLoaded) await RenderAsync(); }
     private void CloseClicked(object sender, RoutedEventArgs e) { Clear(); CloseRequested?.Invoke(this, EventArgs.Empty); }
-    public void Dispose() { _disposed = true; _request?.Cancel(); ++_revision; Browser.Dispose(); }
+    public void Dispose() { _filterDebounce.Stop(); _disposed = true; _request?.Cancel(); ++_revision; Browser.Dispose(); }
 }
