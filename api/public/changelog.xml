@@ -34,6 +34,13 @@
       <description>Five example workflows using OmniAgent with terminal access, authenticated browser sessions, and MCP integrations, plus permission and safety guidance.</description>
     </item>
     <item>
+      <title>OmniKey v1.8.25</title>
+      <link>https://getomnikey.com/changelog#v1.8.25</link>
+      <guid isPermaLink="false">omnikey-v1.8.25</guid>
+      <pubDate>Mon, 30 Nov 2026 00:00:00 +0000</pubDate>
+      <description><![CDATA[<ul><li>Document 1.22.0 and rebuild bundle</li><li>Reproduce send projections with rich messages</li><li>Exclude Windows smoke build outputs</li><li>Include app theme in standalone smoke executable</li><li>Load production resources in UI smoke host</li><li>Exercise real chat rendering on send</li><li>Prevent multiline session labels from expanding chat layout</li><li>Open diffs explicitly and preserve chat on send</li><li>Checkpoint</li><li>Fixes</li><li>Expose persisted diff preference and enlarge profile input</li><li>Distinguish selected sidebar sessions from running activity</li><li>Align heartbeat right and remove completed-turn gap</li><li>Remove tools disclosure chevron chrome</li><li>Keep tools heartbeat visible throughout active turn</li><li>Enforce rendered visibility for diff file filtering</li><li>Align task disclosure and use backend progress only</li><li>Compact pagination actions and pulse running tools</li><li>Page sessions per group and retain completed diffs and progress</li><li>Refine diff actions session pages and prompt themes</li><li>Round shared cards paginate sessions and resize diff panes</li><li>Record Windows diff panel verification marker</li><li>Polish diff panel search scrolling and icon actions</li><li>Resolve release review edge cases and rebuild Windows bundle</li><li>Ship 1.22.0 right-hand diff inspector and final capture fix</li><li>Address outstanding capture and chat review findings</li><li>Isolate capture failures and ignore unrelated worktrees</li><li>Align tool labels and paginate activity history</li><li>Suppress consoles for background Git probes</li><li>Compact composer and restore grouped tool disclosure</li><li>Finish inline Markdown and preserve live chat presentation</li><li>Indicate running sessions and animate tool disclosures</li><li>Register Windows workspaces before tools and validate drive paths</li><li>Show plain-text progress and follow streaming updates</li><li>Align agent chat and match macOS thinking timeline</li><li>Overlay preview icons without reserving input rows</li><li>Unify icon previews and render user Markdown</li><li>Polish markdown preview alignment and interaction</li><li>Make markdown preview an explicit top action</li><li>Restore markdown and repair live turn feedback</li><li>Bring inline editing and session metadata UX closer to macOS</li><li>Close follow-up review gaps in snapshots and session state</li><li>Preserve Markdown editing and finish chat review fixes</li><li>Address feature parity review findings</li><li>Clear Git attributes before cleanup</li><li>Add agent chat feature parity</li><li>Ship responsive chat composer in 1.9.25</li><li>Defer package and app releases for domain migration</li><li>Require verified new-domain HTTPS before publishing migration</li><li>Migrate website and distribution links to getomnikey.com</li><li>Fix unrelated session PR associations and release macOS 1.9.24 (#90)</li></ul>]]></description>
+    </item>
+    <item>
       <title>OmniKey v1.8.24</title>
       <link>https://getomnikey.com/changelog#v1.8.24</link>
       <guid isPermaLink="false">omnikey-v1.8.24</guid>
@@ -165,13 +172,6 @@
       <guid isPermaLink="false">omnikey-v1.8.5</guid>
       <pubDate>Tue, 22 Sep 2026 00:00:00 +0000</pubDate>
       <description><![CDATA[<ul><li>Ship CLI 1.8.5 with continuous context checkpoints</li></ul>]]></description>
-    </item>
-    <item>
-      <title>OmniKey v1.8.4</title>
-      <link>https://getomnikey.com/changelog#v1.8.4</link>
-      <guid isPermaLink="false">omnikey-v1.8.4</guid>
-      <pubDate>Tue, 22 Sep 2026 00:00:00 +0000</pubDate>
-      <description><![CDATA[<ul><li>Ship CLI 1.8.4 with agent token budgets</li></ul>]]></description>
     </item>
   </channel>
 </rss>
