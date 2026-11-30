@@ -162,6 +162,8 @@ namespace OmniKey.Windows.ViewModels
         [ObservableProperty] private string pendingTerminalAccess = "limited";
         [ObservableProperty] private bool pendingWebSearchEnabled;
         [ObservableProperty] private bool pendingBrowserAccessEnabled;
+        [ObservableProperty] private bool pendingDiffViewEnabled = true;
+        private bool loadedDiffViewEnabled = true;
         [ObservableProperty] private bool pendingUsageRecordingEnabled;
         [ObservableProperty] private string pendingGrammarEnhancementModel = string.Empty;
         [ObservableProperty] private string selectedBrowserAccessMethod = "Debug profile";
@@ -220,6 +222,7 @@ namespace OmniKey.Windows.ViewModels
         public bool AgentAccessDirty =>
             PendingTerminalAccess != TerminalAccess
             || PendingWebSearchEnabled != WebSearchEnabled
+            || PendingDiffViewEnabled != loadedDiffViewEnabled
             || PendingBrowserAccessEnabled != BrowserAccessEnabled
             || (PendingBrowserAccessEnabled
                 && (!string.Equals(SelectedBrowserName, loadedBrowserName, StringComparison.OrdinalIgnoreCase)
@@ -308,6 +311,7 @@ namespace OmniKey.Windows.ViewModels
         partial void OnGrammarEnhancementModelChanged(string value) => RefreshAgentAccessDirty();
         partial void OnPendingTerminalAccessChanged(string value) => RefreshAgentAccessDirty();
         partial void OnPendingWebSearchEnabledChanged(bool value) => RefreshAgentAccessDirty();
+        partial void OnPendingDiffViewEnabledChanged(bool value) => RefreshAgentAccessDirty();
         partial void OnPendingBrowserAccessEnabledChanged(bool value) => RefreshAgentAccessDirty();
         partial void OnPendingUsageRecordingEnabledChanged(bool value) => RefreshAgentAccessDirty();
         partial void OnPendingGrammarEnhancementModelChanged(string value) => RefreshAgentAccessDirty();
@@ -361,6 +365,8 @@ namespace OmniKey.Windows.ViewModels
                 SelectedProvider ??= Providers.FirstOrDefault(p => p.Provider == ActiveProvider) ?? Providers.FirstOrDefault();
 
                 var settings = await _api.FetchAppSettingsAsync();
+                loadedDiffViewEnabled = PendingDiffViewEnabled = settings.DiffViewEnabled;
+                OmniKey.Windows.Diffs.DiffViewPreference.Apply(settings.DiffViewEnabled);
                 TerminalAccess = settings.TerminalAccess;
                 WebSearchEnabled = settings.WebSearchEnabled;
                 BrowserAccessEnabled = settings.BrowserAccessEnabled;
@@ -473,7 +479,7 @@ namespace OmniKey.Windows.ViewModels
                     GrammarEnhancementModel,
                     StringComparison.Ordinal);
 
-                if (termArg is not null || webArg is not null || usageArg is not null || writingModelChanged)
+                if (termArg is not null || webArg is not null || usageArg is not null || writingModelChanged || PendingDiffViewEnabled != loadedDiffViewEnabled)
                 {
                     // A single PATCH covers these DB-backed settings. They live in the
                     // agent_settings row, and the agent re-reads them per turn,
@@ -483,7 +489,9 @@ namespace OmniKey.Windows.ViewModels
                         webArg,
                         usageArg,
                         writingModelChanged,
-                        PendingGrammarEnhancementModel);
+                        PendingGrammarEnhancementModel,
+                        PendingDiffViewEnabled != loadedDiffViewEnabled ? PendingDiffViewEnabled : null);
+                    OmniKey.Windows.Diffs.DiffViewPreference.Apply(PendingDiffViewEnabled);
                     SetStatus(result.Message ?? "Agent access updated.", StatusKind.Positive);
                 }
 

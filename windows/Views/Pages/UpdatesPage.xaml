@@ -18,7 +18,7 @@
             VerticalAlignment="Center"
             Padding="0"
             Background="{StaticResource Nord.PanelBackgroundBrush}"
-            CornerRadius="14">
+            CornerRadius="{DynamicResource Nord.CardRadius}">
             <Border.Effect>
                 <DropShadowEffect
                     BlurRadius="22"

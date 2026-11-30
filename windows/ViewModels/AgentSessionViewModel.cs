@@ -271,7 +271,7 @@ namespace OmniKey.Windows.ViewModels
             {
                 try
                 {
-                    var prior = await _api.FetchSessionMessagesAsync(sessionId);
+                    var prior = await _api.FetchCompleteSessionMessagesAsync(sessionId);
                     HydrateHistory(prior);
                 }
                 catch
@@ -469,7 +469,7 @@ namespace OmniKey.Windows.ViewModels
             List<SessionHistoryEntryDto> entries;
             try
             {
-                entries = await _api.FetchSessionMessagesAsync(sessionId);
+                entries = await _api.FetchCompleteSessionMessagesAsync(sessionId);
             }
             catch (Exception ex)
             {

@@ -19,7 +19,7 @@
         <SolidColorBrush x:Key="Sess.HoverBrush" Color="#1AFFFFFF" />
 
         <!-- Ghost button (used for copy + small toggles) -->
-        <Style x:Key="Sess.GhostButtonStyle" TargetType="Button">
+        <Style x:Key="Sess.GhostButtonStyle" TargetType="Button" BasedOn="{StaticResource OK.DisclosureButtonStyle}">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="6,3" />
@@ -38,6 +38,10 @@
                                 VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Nord.AccentBlueBrush}"/>
+                                <Setter TargetName="Bg" Property="BorderThickness" Value="1"/>
+                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bg" Property="Background" Value="{StaticResource Sess.HoverBrush}" />
                             </Trigger>
@@ -125,7 +129,7 @@
                             FontFamily="{StaticResource OK.FontFamily}"
                             FontSize="11.5"
                             FontWeight="SemiBold"
-                            Foreground="{StaticResource Nord.PrimaryTextBrush}"
+                            Foreground="{StaticResource OK.DisclosureForegroundBrush}"
                             Text="{Binding Label}" />
                         <TextBlock
                             Grid.Column="2"
@@ -433,7 +437,7 @@
                         Background="{StaticResource Nord.PanelBackgroundBrush}"
                         BorderBrush="{StaticResource Nord.BorderBrush}"
                         BorderThickness="1"
-                        CornerRadius="10"
+                        CornerRadius="{DynamicResource Nord.CardRadius}"
                         Visibility="{Binding PendingRequestText, Converter={StaticResource StringToVisibilityConverter}}">
                         <Grid>
                             <Grid.RowDefinitions>
@@ -530,7 +534,7 @@
                         Background="{StaticResource Nord.BlueSectionFillBrush}"
                         BorderBrush="{StaticResource Nord.BlueSectionBorderBrush}"
                         BorderThickness="1"
-                        CornerRadius="10"
+                        CornerRadius="{DynamicResource Nord.CardRadius}"
                         Visibility="{Binding HasRequest, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <StackPanel>
                             <StackPanel Margin="0,0,0,6" Orientation="Horizontal">
@@ -599,7 +603,7 @@
                         Background="{StaticResource Nord.GreenSectionFillBrush}"
                         BorderBrush="{StaticResource Nord.GreenSectionBorderBrush}"
                         BorderThickness="1"
-                        CornerRadius="10"
+                        CornerRadius="{DynamicResource Nord.CardRadius}"
                         Visibility="{Binding HasFinalAnswer, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <Grid>
                             <Grid.RowDefinitions>

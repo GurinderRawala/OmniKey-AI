@@ -1,4 +1,5 @@
 <Page
+    xmlns:controls="clr-namespace:OmniKey.Windows.Controls"
     x:Class="OmniKey.Windows.Views.Pages.TaskInstructionsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -56,7 +57,7 @@
             Grid.Row="2"
             Padding="16"
             Background="{StaticResource Nord.PanelBackgroundBrush}"
-            CornerRadius="14">
+            CornerRadius="{DynamicResource Nord.CardRadius}">
             <Border.Effect>
                 <DropShadowEffect
                     BlurRadius="22"
@@ -135,22 +136,14 @@
 
                 <!-- Instructions editor -->
                 <Border
+                    Padding="12"
                     Grid.Row="2"
                     BorderBrush="{StaticResource Nord.BorderBrush}"
                     BorderThickness="1"
-                    CornerRadius="8">
-                    <ui:TextBox
-                        AcceptsReturn="True"
-                        AcceptsTab="True"
-                        Background="{StaticResource Nord.EditorBackgroundBrush}"
-                        BorderThickness="0"
-                        FontFamily="{StaticResource OK.MonoFontFamily}"
-                        FontSize="13"
-                        Foreground="{StaticResource Nord.PrimaryTextBrush}"
-                        PlaceholderText="Describe the role, context, and task this template should apply when you press Ctrl+T…"
-                        Text="{Binding Instructions, UpdateSourceTrigger=PropertyChanged}"
-                        TextWrapping="Wrap"
-                        VerticalScrollBarVisibility="Auto" />
+                    CornerRadius="{DynamicResource Nord.CardRadius}">
+                    <controls:MarkdownInput Style="{StaticResource OK.TaskInstructionsEditorStyle}"
+                            PlaceholderText="Describe the role, context, and task this template should apply when you press Ctrl+T…"
+                            Source="{Binding Instructions, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                 </Border>
             </Grid>
         </Border>

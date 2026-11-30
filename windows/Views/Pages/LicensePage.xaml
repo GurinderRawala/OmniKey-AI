@@ -98,7 +98,7 @@
                                 Background="{StaticResource Nord.EditorBackgroundBrush}"
                                 BorderBrush="{StaticResource Nord.BorderBrush}"
                                 BorderThickness="1"
-                                CornerRadius="12">
+                                CornerRadius="{DynamicResource Nord.CardRadius}">
                                 <UniformGrid IsItemsHost="True" Rows="1" />
                             </Border>
                             <ContentPresenter
@@ -149,7 +149,7 @@
             HorizontalAlignment="Stretch"
             VerticalAlignment="Center"
             Background="{StaticResource Nord.PanelBackgroundBrush}"
-            CornerRadius="14"
+            CornerRadius="{DynamicResource Nord.CardRadius}"
             Visibility="{Binding ShowOnboarding, Converter={StaticResource BooleanToVisibilityConverter}}">
             <Border.Effect>
                 <DropShadowEffect
@@ -231,7 +231,7 @@
                                             Width="24"
                                             Height="24"
                                             Background="{StaticResource Nord.AccentBrush}"
-                                            CornerRadius="12">
+                                            CornerRadius="{DynamicResource Nord.CardRadius}">
                                             <TextBlock
                                                 HorizontalAlignment="Center"
                                                 VerticalAlignment="Center"
@@ -274,7 +274,7 @@
                                             Width="24"
                                             Height="24"
                                             Background="{StaticResource Nord.AccentBrush}"
-                                            CornerRadius="12">
+                                            CornerRadius="{DynamicResource Nord.CardRadius}">
                                             <Border.Style>
                                                 <Style TargetType="Border">
                                                     <Setter Property="Opacity" Value="0.55" />
@@ -320,7 +320,7 @@
                                             Background="{StaticResource Nord.EditorBackgroundBrush}"
                                             BorderBrush="{StaticResource Nord.BorderBrush}"
                                             BorderThickness="1"
-                                            CornerRadius="8">
+                                            CornerRadius="{DynamicResource Nord.CardRadius}">
                                             <StackPanel Orientation="Horizontal">
                                                 <ui:SymbolIcon
                                                     Margin="0,0,12,0"
@@ -373,7 +373,7 @@
                                             Background="{StaticResource Nord.EditorBackgroundBrush}"
                                             BorderBrush="{StaticResource Nord.BorderBrush}"
                                             BorderThickness="1"
-                                            CornerRadius="8">
+                                            CornerRadius="{DynamicResource Nord.CardRadius}">
                                             <StackPanel Orientation="Horizontal">
                                                 <ui:SymbolIcon
                                                     Margin="0,0,12,0"
@@ -478,7 +478,7 @@
                                             Background="{StaticResource Nord.EditorBackgroundBrush}"
                                             BorderBrush="{StaticResource Nord.BorderBrush}"
                                             BorderThickness="1"
-                                            CornerRadius="8"
+                                            CornerRadius="{DynamicResource Nord.CardRadius}"
                                             Visibility="{Binding ShowWindowsDaemonInstructions, Converter={StaticResource BooleanToVisibilityConverter}}">
                                             <StackPanel>
                                                 <TextBlock
@@ -572,7 +572,7 @@
                                     Background="{StaticResource Nord.EditorBackgroundBrush}"
                                     BorderBrush="{StaticResource Nord.BorderBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="8">
+                                    CornerRadius="{DynamicResource Nord.CardRadius}">
                                     <StackPanel Orientation="Horizontal">
                                         <ui:SymbolIcon
                                             Margin="0,0,12,0"
@@ -639,7 +639,7 @@
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
             Background="{StaticResource Nord.PanelBackgroundBrush}"
-            CornerRadius="14"
+            CornerRadius="{DynamicResource Nord.CardRadius}"
             Visibility="{Binding ShowSelfHostedNotice, Converter={StaticResource BooleanToVisibilityConverter}}">
             <Grid>
                 <Grid.RowDefinitions>
@@ -696,7 +696,7 @@
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
             Background="{StaticResource Nord.PanelBackgroundBrush}"
-            CornerRadius="14"
+            CornerRadius="{DynamicResource Nord.CardRadius}"
             Visibility="{Binding ShowSubscriptionForm, Converter={StaticResource BooleanToVisibilityConverter}}">
             <Border.Effect>
                 <DropShadowEffect

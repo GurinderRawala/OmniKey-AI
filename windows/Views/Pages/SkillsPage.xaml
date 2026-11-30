@@ -1,4 +1,5 @@
 <Page
+    xmlns:controls="clr-namespace:OmniKey.Windows.Controls"
     x:Class="OmniKey.Windows.Views.Pages.SkillsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -14,8 +15,7 @@
     ScrollViewer.CanContentScroll="False"
     mc:Ignorable="d">
 
-    <!--  All skill values (names, keywords, instructions) are shown with
-          TextBlock/TextBox only: literal text, never Markdown or HTML.  -->
+    <!-- Draft instructions use the shared inline Markdown editor. -->
     <Page.InputBindings>
         <KeyBinding Command="{Binding NewSkillCommand}" Gesture="Ctrl+N" />
         <KeyBinding Command="{Binding RefreshCommand}" Gesture="F5" />
@@ -138,7 +138,7 @@
             Background="{StaticResource Nord.AmberSectionFillBrush}"
             BorderBrush="{StaticResource Nord.AmberSectionBorderBrush}"
             BorderThickness="1"
-            CornerRadius="10"
+            CornerRadius="{DynamicResource Nord.CardRadius}"
             Visibility="{Binding IsUpgradeRequired, Converter={StaticResource BooleanToVisibilityConverter}}">
             <StackPanel>
                 <TextBlock
@@ -341,7 +341,7 @@
                             Background="{StaticResource Nord.DangerSoftBrush}"
                             BorderBrush="{StaticResource PaletteRedBrush}"
                             BorderThickness="1"
-                            CornerRadius="10"
+                            CornerRadius="{DynamicResource Nord.CardRadius}"
                             Visibility="{Binding HasPendingDelete, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <StackPanel>
                                 <TextBlock
@@ -402,7 +402,7 @@
                                 Grid.Row="1"
                                 BorderBrush="{StaticResource Nord.BorderBrush}"
                                 BorderThickness="1"
-                                CornerRadius="8">
+                                CornerRadius="{DynamicResource Nord.CardRadius}">
                                 <Grid>
                                     <TextBox
                                         AutomationProperties.Name="Skill instructions"
@@ -460,7 +460,7 @@
                                 Background="{StaticResource Nord.AmberSectionFillBrush}"
                                 BorderBrush="{StaticResource Nord.AmberSectionBorderBrush}"
                                 BorderThickness="1"
-                                CornerRadius="8"
+                                CornerRadius="{DynamicResource Nord.CardRadius}"
                                 Visibility="{Binding HasConflict, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <StackPanel>
                                     <TextBlock
@@ -578,26 +578,17 @@
                                     </ControlTemplate>
                                 </Label.Template>
                             </Label>
-                            <Border
+                            <Border Padding="12"
                                 BorderBrush="{StaticResource Nord.BorderBrush}"
                                 BorderThickness="1"
-                                CornerRadius="8">
-                                <ui:TextBox
-                                    x:Name="InstructionsBox"
-                                    MinHeight="220"
-                                    MaxHeight="520"
-                                    AcceptsReturn="True"
-                                    AcceptsTab="False"
-                                    AutomationProperties.Name="Instructions"
-                                    Background="{StaticResource Nord.EditorBackgroundBrush}"
-                                    BorderThickness="0"
-                                    FontFamily="{StaticResource OK.MonoFontFamily}"
-                                    FontSize="{StaticResource OK.Font.Body}"
-                                    PlaceholderText="Guidance the agent should follow when this keyword appears."
-                                    IsEnabled="{Binding IsDraftEditable}"
-                                    Text="{Binding EditInstructions, UpdateSourceTrigger=PropertyChanged}"
-                                    TextWrapping="Wrap"
-                                    VerticalScrollBarVisibility="Auto" />
+                                CornerRadius="{DynamicResource Nord.CardRadius}">
+                                <controls:MarkdownInput Style="{StaticResource OK.TaskInstructionsEditorStyle}"
+                                        x:Name="InstructionsBox"
+                                        Height="280"
+                                        AutomationProperties.Name="Instructions"
+                                        PlaceholderText="Guidance the agent should follow when this keyword appears."
+                                        IsEnabled="{Binding IsDraftEditable}"
+                                        Source="{Binding EditInstructions, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             </Border>
                             <TextBlock Style="{StaticResource SkillsHint}" Text="{Binding InstructionsCounter}" />
                             <TextBlock Style="{StaticResource SkillsError}" Text="{Binding InstructionsError}" />

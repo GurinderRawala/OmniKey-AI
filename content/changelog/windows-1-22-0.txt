@@ -1,0 +1,5 @@
+title: Windows 1.22.0 and CLI/API 1.8.25
+date: 2026-11-29
+url: /windows/download
+description: Resizable on-demand diffs with file filtering, more reliable completed-turn captures, consistent prompt editors, grouped session pagination, and stable chat layout. Windows updates and downloads use getomnikey.com.
+label: Windows 1.22.0 · CLI/API 1.8.25

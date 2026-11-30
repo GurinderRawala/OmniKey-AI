@@ -21,9 +21,25 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\windows\ViewModels\ChatLabelText.cs" Link="AppSources\ViewModels\ChatLabelText.cs" />
+    <Compile Include="..\windows\ViewModels\SidebarSessionPagination.cs" Link="AppSources\ViewModels\SidebarSessionPagination.cs" />
+    <Compile Include="..\windows\ViewModels\ToolActivityPagination.cs" Link="AppSources\ViewModels\ToolActivityPagination.cs" />
+    <Compile Include="..\windows\ViewModels\ChatScrollFollow.cs" Link="AppSources\ViewModels\ChatScrollFollow.cs" />
+    <Compile Include="..\windows\ModelDisplayName.cs" Link="AppSources\ModelDisplayName.cs" />
     <Compile Include="..\windows\AgentRunner.Wire.cs" Link="AppSources\AgentRunner.Wire.cs" />
+    <Compile Include="..\windows\Diffs\WorkspaceEvidence.cs" Link="AppSources\Diffs\WorkspaceEvidence.cs" />
+    <Compile Include="..\windows\Diffs\LiveDiffTracker.cs" Link="AppSources\Diffs\LiveDiffTracker.cs" />
+    <Compile Include="..\windows\Diffs\DiffViewerScript.cs" Link="AppSources\Diffs\DiffViewerScript.cs" />
+    <Compile Include="..\windows\Diffs\DiffPanelSelection.cs" Link="AppSources\Diffs\DiffPanelSelection.cs" />
+    <Compile Include="..\windows\Diffs\LiveTurnDiff.cs" Link="AppSources\Diffs\LiveTurnDiff.cs" />
+    <Compile Include="..\windows\Diffs\GitDiffModels.cs" Link="AppSources\Diffs\GitDiffModels.cs" />
+    <Compile Include="..\windows\Diffs\WorkspaceFileReader.cs" Link="AppSources\Diffs\WorkspaceFileReader.cs" />
+    <Compile Include="..\windows\Diffs\GitDiffCollector.cs" Link="AppSources\Diffs\GitDiffCollector.cs" />
+    <Compile Include="..\windows\GitHub\SessionGitHubDiscovery.cs" Link="AppSources\GitHub\SessionGitHubDiscovery.cs" />
     <Compile Include="..\windows\Skills\*.cs" Link="AppSources\Skills\%(Filename)%(Extension)" />
     <Compile Include="..\windows\ViewModels\SkillsViewModel.cs" Link="AppSources\ViewModels\SkillsViewModel.cs" />
+    <Compile Include="..\windows\ViewModels\AgentTimelineSummarizer.cs" Link="AppSources\ViewModels\AgentTimelineSummarizer.cs" />
+    <Compile Include="..\windows\ViewModels\ChatProgressPresentation.cs" Link="AppSources\ViewModels\ChatProgressPresentation.cs" />
     <Compile Include="..\windows\ViewModels\ChatRowRefresh.cs" Link="AppSources\ViewModels\ChatRowRefresh.cs" />
   </ItemGroup>
 

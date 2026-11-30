@@ -63,7 +63,7 @@
                     Margin="0,0,0,16"
                     Padding="20,18,20,12"
                     Background="{StaticResource Nord.PanelBackgroundBrush}"
-                    CornerRadius="14">
+                    CornerRadius="{DynamicResource Nord.CardRadius}">
                     <Border.Effect>
                         <DropShadowEffect
                             BlurRadius="22"
@@ -158,7 +158,7 @@
                                 Margin="0,0,0,14"
                                 Padding="20,16,20,18"
                                 Background="{StaticResource Nord.PanelBackgroundBrush}"
-                                CornerRadius="14">
+                                CornerRadius="{DynamicResource Nord.CardRadius}">
                                 <Border.Effect>
                                     <DropShadowEffect
                                         BlurRadius="22"
