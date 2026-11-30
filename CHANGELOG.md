@@ -1,5 +1,24 @@
 # Changelog
 
+## Windows 1.22.0 · CLI/API 1.8.25 - 2026-11-29
+
+### Added
+- Resizable right-hand diff inspector with shared backend rendering, unified/split layouts, file filtering, and expand/collapse-all actions.
+- Per-group session pagination with compact Show more/Show less controls, selected-session markers, and running-session heartbeats.
+- Agent Access diff-view preference, enabled by default; opening a session never opens its diff automatically. Select a Changes card to view it.
+
+### Fixed
+- Capture Windows paths and workspaces before editing; keep completed-turn diffs accessible and isolate failures across capture roots.
+- Avoid embedding large binary release payloads in diff snapshots; preserve the last successful local capture when final capture is incomplete.
+- Preserve chat and composer layout on send, constrain multiline session/model labels, and keep progress updates sourced from the backend.
+- Match Skills and Scheduled Jobs prompt editors to Task Instructions, add comfortable inner padding, and place user-message copy actions inside their cards.
+- Improve Markdown editing, tool disclosure layout, authenticated-browser field contrast and sizing, and diff filtering visibility.
+
+### Release
+- Windows 1.22.0 self-contained win-x64 ZIP rebuilt from the latest branch; CLI/API patch versions are both 1.8.25.
+- Windows update discovery uses https://getomnikey.com/windows/update and downloads use https://getomnikey.com/windows/download.
+- Public update availability requires deploying the matching API metadata and bundle together; Windows packaging remains unsigned under the existing release convention.
+
 ## macOS 1.9.25 (build 87) — 2026-11-27
 
 ### Fixed

@@ -9,6 +9,10 @@ using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OmniKey.Windows.Skills;
+using OmniKey.Windows.Diffs;
+using OmniKey.Windows.Views;
+using OmniKey.Windows.GitHub;
+using System.Diagnostics;
 
 namespace OmniKey.Windows.ViewModels
 {
@@ -27,9 +31,13 @@ namespace OmniKey.Windows.ViewModels
         private bool _suppressAgentModelFeedback;
         private bool _isCheckingCliUpdate;
         private DateTimeOffset? _lastCliUpdateCheckAt;
+        private CancellationTokenSource? _gitHubDiscoveryCancellation;
+        private string? _gitHubDiscoveryKey;
 
         public ObservableCollection<AgentSessionInfo> Sessions { get; } = new();
         public ObservableCollection<ChatMessageRow> Messages { get; } = new();
+        public bool IsDiffViewEnabled => DiffViewPreference.Enabled;
+        private void OnDiffPreferenceChanged(object? sender, EventArgs e) => _ui.Post(_ => OnPropertyChanged(nameof(IsDiffViewEnabled)), null);
 
         /// <summary>Flattened, section-aware session list. When the visible
         /// sessions span multiple groups (filter = "All") a
@@ -37,6 +45,15 @@ namespace OmniKey.Windows.ViewModels
         /// sessions; when a single group is in view, no headers are added.
         /// The sidebar ListBox binds to this so the UI stays declarative.</summary>
         public ObservableCollection<object> SessionRows { get; } = new();
+        private readonly Dictionary<string, int> _sessionsVisibleByGroup = new(StringComparer.Ordinal);
+        private (string Query, string? Group) _sessionPageFilter;
+
+        /// <summary>Header and footer rows cached per group key. Reusing them
+        /// keeps <see cref="SessionRows"/> reference-stable across rebuilds,
+        /// which is what lets an unchanged sidebar skip the collection reset
+        /// (see <see cref="ApplySessionRows"/>).</summary>
+        private readonly Dictionary<string, SessionGroupHeaderRow> _groupHeaderRows = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, SessionShowMoreRow> _showMoreRows = new(StringComparer.Ordinal);
 
         /// <summary>Project group picker shown in the composer toolbar.
         /// Seeded with a sentinel "No project" row so the ComboBox always
@@ -64,6 +81,12 @@ namespace OmniKey.Windows.ViewModels
         [ObservableProperty] private string? lastErrorMessage;
         [ObservableProperty] private string sessionSearchQuery = string.Empty;
         [ObservableProperty] private int trimmedOlderMessageCount;
+        [ObservableProperty] private bool hasMoreHistory;
+        [ObservableProperty] private bool isLoadingOlderHistory;
+        [ObservableProperty] private string? olderHistoryError;
+        [ObservableProperty] private SessionGitHubInfo? gitHubInfo;
+        private string? _gitHubDiscoverySessionId;
+        private bool _gitHubWasRunning;
         [ObservableProperty] private AgentSessionInfo? selectedSession;
         [ObservableProperty] private bool isSidebarCollapsed;
         [ObservableProperty] private bool isCustomAgentModelEditorOpen;
@@ -255,6 +278,14 @@ namespace OmniKey.Windows.ViewModels
         public bool IsSteeringState => IsRunning && !IsInputEmpty;
         public string ComposerPlaceholder => IsRunning ? "Steer the current task..." : "Ask OmniAgent anything...";
         public string SendButtonToolTip => IsSteeringState ? "Steer current task (Enter)" : "Send (Enter)";
+        public string SessionPullRequestsLabel => GitHubInfo?.PullRequests.Count switch
+        {
+            1 => $"#{GitHubInfo.PullRequests[0].Number} ▾",
+            > 1 => $"GitHub · {GitHubInfo.PullRequests.Count} PRs ▾",
+            _ => "GitHub ▾",
+        };
+        public bool HasGitHubInfo => GitHubInfo is not null;
+        public string? GitHubRepositoryUrl => GitHubInfo is null ? null : "https://github.com/" + GitHubInfo.Repository;
         public bool HasError => !string.IsNullOrWhiteSpace(LastErrorMessage);
         public bool HasNoMessages => Messages.Count == 0;
         public bool HasSearchQuery => !string.IsNullOrWhiteSpace(SessionSearchQuery);
@@ -370,13 +401,16 @@ namespace OmniKey.Windows.ViewModels
             _ui = SynchronizationContext.Current ?? new SynchronizationContext();
             _model.BindToCurrentThread();
             _model.StateChanged += OnModelStateChanged;
+            DiffViewPreference.Changed += OnDiffPreferenceChanged;
             _model.InputTextChanged += OnModelInputTextChanged;
             ProjectFromModel();
         }
 
         public void Dispose()
         {
+            _gitHubDiscoveryCancellation?.Cancel();
             _model.StateChanged -= OnModelStateChanged;
+            DiffViewPreference.Changed -= OnDiffPreferenceChanged;
             _model.InputTextChanged -= OnModelInputTextChanged;
         }
 
@@ -483,6 +517,21 @@ namespace OmniKey.Windows.ViewModels
         }
 
         [RelayCommand]
+        private void RenameSession(AgentSessionInfo? session)
+        {
+            if (session is null) return;
+            string? value = Microsoft.VisualBasic.Interaction.InputBox("Enter a new chat title", "Rename chat", session.Title);
+            if (!string.IsNullOrWhiteSpace(value) && value.Trim() != session.Title) _model.RenameSession(session, value);
+        }
+
+        [RelayCommand]
+        private void TogglePinSession(AgentSessionInfo? session)
+        {
+            if (session is null) return;
+            _model.SetSessionPinned(session, !session.IsPinned);
+        }
+
+        [RelayCommand]
         private void DeleteSession(AgentSessionInfo? session)
         {
             if (session is null) return;
@@ -525,6 +574,47 @@ namespace OmniKey.Windows.ViewModels
 
             IsCustomAgentModelEditorOpen = false;
             _model.SetAgentModel(modelId);
+        }
+
+        [RelayCommand]
+        private async Task LoadOlderMessages() => await _model.LoadOlderMessagesAsync();
+
+        private void ScheduleGitHubDiscovery(bool force = false)
+        {
+            // Repository/PR association is intentionally stable while a turn runs.
+            // Refresh only after final/error (or session activation), never per tool frame.
+            if (_model.IsRunning) return;
+            string key = $"{_model.ActiveSessionId}:{SessionGitHubDiscovery.EvidenceKey(_model.Messages)}";
+            if (!force && _gitHubDiscoverySessionId == _model.ActiveSessionId && _gitHubDiscoveryKey == key) return;
+            _gitHubDiscoverySessionId = _model.ActiveSessionId;
+            _gitHubDiscoveryKey = key;
+            _gitHubDiscoveryCancellation?.Cancel();
+            var cancellation = _gitHubDiscoveryCancellation = new CancellationTokenSource();
+            GitHubInfo = null;
+            OnPropertyChanged(nameof(HasGitHubInfo));
+            OnPropertyChanged(nameof(SessionPullRequestsLabel));
+            OnPropertyChanged(nameof(GitHubRepositoryUrl));
+            var snapshot = SessionGitHubDiscovery.SnapshotText(_model.Messages);
+            _ = Task.Run(() => SessionGitHubDiscovery.DiscoverAsync(snapshot, cancellation.Token), cancellation.Token)
+                .ContinueWith(task =>
+                {
+                    if (task.IsCanceled || task.IsFaulted || cancellation.IsCancellationRequested) return;
+                    _ui.Post(_ =>
+                    {
+                        if (cancellation.IsCancellationRequested || _gitHubDiscoveryKey != key) return;
+                        GitHubInfo = task.Result;
+                        OnPropertyChanged(nameof(SessionPullRequestsLabel));
+                        OnPropertyChanged(nameof(HasGitHubInfo));
+                        OnPropertyChanged(nameof(GitHubRepositoryUrl));
+                    }, null);
+                }, CancellationToken.None);
+        }
+
+        [RelayCommand]
+        private void OpenGitHub(string? url)
+        {
+            if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == "https" && uri.Host == "github.com")
+                Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
         }
 
         [RelayCommand]
@@ -639,6 +729,12 @@ namespace OmniKey.Windows.ViewModels
             // streamed block, which was the root cause of scroll lag in
             // long conversations.
             ProjectMessages();
+            bool sessionChanged = _model.ActiveSessionId != _gitHubDiscoverySessionId;
+            bool runningNow = _model.IsRunning;
+            bool turnCompleted = _gitHubWasRunning && !runningNow;
+            if (sessionChanged || turnCompleted || (!runningNow && !_model.IsLoadingSessionHistory))
+                ScheduleGitHubDiscovery(force: turnCompleted);
+            _gitHubWasRunning = runningNow;
 
             // Templates list — keep existing item references when only the
             // Default flag changed. Replacing the items wholesale forces the
@@ -690,6 +786,9 @@ namespace OmniKey.Windows.ViewModels
             IsLoadingHistory = _model.IsLoadingSessionHistory;
             LastErrorMessage = _model.LastErrorMessage;
             TrimmedOlderMessageCount = _model.TrimmedOlderMessageCount;
+            HasMoreHistory = _model.HasMoreHistory;
+            IsLoadingOlderHistory = _model.IsLoadingOlderHistory;
+            OlderHistoryError = _model.OlderHistoryError;
             OnPropertyChanged(nameof(InputText));
             OnPropertyChanged(nameof(HasError));
             OnPropertyChanged(nameof(CanSend));
@@ -731,7 +830,11 @@ namespace OmniKey.Windows.ViewModels
 
         private IList<AgentModelOptionDto> AgentModelMenuOptions(IList<AgentModelOptionDto> source)
         {
-            var options = source.ToList();
+            var options = source.Select(option => new AgentModelOptionDto
+            {
+                Id = option.Id,
+                Label = ModelDisplayName.WithoutCustomPrefix(option.Label),
+            }).ToList();
             string active = _model.ActiveAgentModel;
             if (!string.IsNullOrWhiteSpace(active)
                 && !options.Any(o => string.Equals(o.Id, active, StringComparison.Ordinal)))
@@ -739,7 +842,7 @@ namespace OmniKey.Windows.ViewModels
                 options.Insert(0, new AgentModelOptionDto
                 {
                     Id = active,
-                    Label = $"Custom: {active}",
+                    Label = ModelDisplayName.WithoutCustomPrefix(active),
                 });
             }
             return options;
@@ -796,27 +899,27 @@ namespace OmniKey.Windows.ViewModels
             // streaming target, an earlier assistant that just stopped
             // streaming, a steering bubble whose status moved); everything
             // else keeps its realized visuals.
-            if (Messages.Count == src.Count)
+            // Sending appends rows; keep the existing transcript mounted.
+            if (ChatRowRefresh.CanAppend(Messages.Select(row => row.Source.Id).ToArray(), src.Select(message => message.Id).ToArray()))
             {
-                bool allMatch = true;
-                for (int i = 0; i < src.Count; i++)
+                for (int i = 0; i < Messages.Count; i++)
                 {
-                    if (Messages[i].Source.Id != src[i].Id) { allMatch = false; break; }
+                    bool streaming = StreamingFor(src[i]);
+                    if (!ChatRowRefresh.NeedsRebuild(Messages[i].Snapshot, ChatMessageRow.SnapshotOf(src[i], streaming)))
+                        continue;
+                    if (Messages[i].TryUpdateChanges(src[i], streaming)) continue;
+                    DetachRow(Messages[i]);
+                    var row = ChatMessageRow.Create(src[i], streaming);
+                    AttachExpansionTracking(row);
+                    Messages[i] = row;
                 }
-                if (allMatch)
+                for (int i = Messages.Count; i < src.Count; i++)
                 {
-                    for (int i = 0; i < src.Count; i++)
-                    {
-                        bool streaming = StreamingFor(src[i]);
-                        if (!ChatRowRefresh.NeedsRebuild(Messages[i].Snapshot, ChatMessageRow.SnapshotOf(src[i], streaming)))
-                            continue;
-                        DetachRow(Messages[i]);
-                        var row = ChatMessageRow.Create(src[i], streaming);
-                        AttachExpansionTracking(row);
-                        Messages[i] = row;
-                    }
-                    return;
+                    var row = ChatMessageRow.Create(src[i], StreamingFor(src[i]));
+                    AttachExpansionTracking(row);
+                    Messages.Add(row);
                 }
+                return;
             }
 
             // Slow path: structural change (session switched, history
@@ -834,7 +937,7 @@ namespace OmniKey.Windows.ViewModels
         private void DetachRow(ChatMessageRow row)
         {
             row.PropertyChanged -= OnRowPropertyChanged;
-            foreach (var block in row.ThinkingBlocks)
+            foreach (var block in row.TimelineBlocks)
                 block.PropertyChanged -= OnBlockPropertyChanged;
             if (row.FinalAnswer != null)
                 row.FinalAnswer.PropertyChanged -= OnBlockPropertyChanged;
@@ -849,10 +952,16 @@ namespace OmniKey.Windows.ViewModels
         {
             if (_thinkingExpandedByMessage.TryGetValue(row.Source.Id, out var expanded))
                 row.IsThinkingExpanded = expanded;
+            if (_toolsExpandedByMessage.TryGetValue(row.Source.Id, out var toolsExpanded))
+                row.IsToolsExpanded = toolsExpanded;
 
+            if (_toolHistoryByMessage.TryGetValue(row.Source.Id, out var history))
+                row.VisibleToolCount = history.Visible <= ToolActivityPagination.PageSize ? ToolActivityPagination.PageSize
+                    : Math.Max(history.Visible, history.Visible + row.ToolActivities.Count - history.Total);
+            _toolHistoryByMessage[row.Source.Id] = (row.VisibleToolCount, row.ToolActivities.Count);
             row.PropertyChanged += OnRowPropertyChanged;
 
-            foreach (var block in row.ThinkingBlocks)
+            foreach (var block in row.TimelineBlocks)
                 AttachBlockTracking(block);
 
             if (row.FinalAnswer != null)
@@ -869,9 +978,13 @@ namespace OmniKey.Windows.ViewModels
 
         private void OnRowPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName != nameof(ChatMessageRow.IsThinkingExpanded)) return;
             if (sender is not ChatMessageRow row) return;
-            _thinkingExpandedByMessage[row.Source.Id] = row.IsThinkingExpanded;
+            if (e.PropertyName == nameof(ChatMessageRow.IsThinkingExpanded))
+                _thinkingExpandedByMessage[row.Source.Id] = row.IsThinkingExpanded;
+            else if (e.PropertyName == nameof(ChatMessageRow.IsToolsExpanded))
+                _toolsExpandedByMessage[row.Source.Id] = row.IsToolsExpanded;
+            else if (e.PropertyName == nameof(ChatMessageRow.VisibleToolCount))
+                _toolHistoryByMessage[row.Source.Id] = (row.VisibleToolCount, row.ToolActivities.Count);
         }
 
         private void OnBlockPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -958,6 +1071,10 @@ namespace OmniKey.Windows.ViewModels
         /// step. Key is <see cref="ChatMessage.Id"/>.</summary>
         private readonly Dictionary<Guid, bool> _thinkingExpandedByMessage = new();
 
+        /// <summary>Keep the tools disclosure independent from Thinking across row rebuilds.</summary>
+        private readonly Dictionary<Guid, bool> _toolsExpandedByMessage = new();
+        private readonly Dictionary<Guid, (int Visible, int Total)> _toolHistoryByMessage = new();
+
         /// <summary>Per-block persisted "expanded" flag. Same rationale as
         /// <see cref="_thinkingExpandedByMessage"/> but for individual
         /// reasoning / command / output rows inside the thinking panel.</summary>
@@ -965,13 +1082,20 @@ namespace OmniKey.Windows.ViewModels
 
         private void RebuildSessionRows(IList<AgentSessionInfo> visible)
         {
-            SessionRows.Clear();
+            var filter = (_model.SessionSearchQuery, _model.SelectedGroup?.GroupName);
+            if (_sessionPageFilter != filter) { _sessionsVisibleByGroup.Clear(); _sessionPageFilter = filter; }
+            var page = visible;
+            foreach (var session in visible)
+            {
+                session.IsRunning = _model.IsSessionRunning(session.Id);
+                session.IsActive = session.Id == _model.ActiveSessionId;
+            }
 
             // Group sessions by GroupName preserving the source order (which
             // is already sorted by lastActiveAt on the server).
             var orderedKeys = new List<string>();
             var bucket = new Dictionary<string, List<AgentSessionInfo>>(StringComparer.Ordinal);
-            foreach (var s in visible)
+            foreach (var s in page)
             {
                 string key = s.GroupName ?? "";
                 if (!bucket.TryGetValue(key, out var list))
@@ -990,40 +1114,136 @@ namespace OmniKey.Windows.ViewModels
             bool hasNamedGroup = orderedKeys.Exists(k => !string.IsNullOrEmpty(k));
             bool injectHeaders = hasNamedGroup;
 
+            // Compose into a scratch list and reuse the header / footer rows of
+            // groups that are still present, so an unchanged sidebar produces
+            // the identical sequence and the bound collection is left alone.
+            // ProjectFromModel runs on every model tick, and clearing
+            // SessionRows regenerates every container: during a streaming turn
+            // that tore down and rebuilt the running-session heartbeat several
+            // times a second, so its storyboard restarted before a single beat
+            // could finish.
+            var next = new List<object>(SessionRows.Count);
             foreach (var key in orderedKeys)
             {
                 var sessions = bucket[key];
+                int limit = _sessionsVisibleByGroup.GetValueOrDefault(key, SidebarSessionPagination.PageSize);
 
                 if (injectHeaders)
                 {
-                    // Newly discovered groups start collapsed (mirrors
-                    // macOS). Groups the user has already toggled keep
-                    // their stored state.
+                    // New groups start expanded so a page contains actual chats.
+                    // Explicit user collapse choices survive refreshes.
                     if (_seenGroups.Add(key) && !_collapsedGroups.ContainsKey(key))
-                        _collapsedGroups[key] = true;
+                        _collapsedGroups[key] = false;
 
                     bool collapsed = _collapsedGroups.TryGetValue(key, out var c) && c;
-                    var header = new SessionGroupHeaderRow
-                    {
-                        GroupName = string.IsNullOrEmpty(key) ? "Ungrouped" : key,
-                        IsCollapsed = collapsed,
-                        SessionCount = sessions.Count,
-                    };
-                    // Persist toggles back into the dictionary so the next
-                    // rebuild starts from the same state.
-                    header.ToggleRequested = () =>
-                    {
-                        _collapsedGroups[key] = header.IsCollapsed;
-                        RebuildSessionRows(_model.FilteredSessions);
-                    };
-                    SessionRows.Add(header);
+                    var header = HeaderRowFor(key);
+                    header.GroupName = string.IsNullOrEmpty(key) ? "Ungrouped" : key;
+                    header.IsCollapsed = collapsed;
+                    header.SessionCount = sessions.Count;
+                    header.IsRunning = sessions.Any(session => session.IsRunning);
+                    header.IsActive = sessions.Any(session => session.IsActive);
+                    next.Add(header);
 
                     if (collapsed) continue;
                 }
 
-                foreach (var s in sessions)
-                    SessionRows.Add(s);
+                foreach (var s in sessions.Take(limit)) next.Add(s);
+                if (sessions.Count > limit || limit > SidebarSessionPagination.PageSize)
+                    next.Add(ShowMoreRowFor(key, sessions.Count, limit));
             }
+
+            PruneRowCaches(bucket.Keys);
+            ApplySessionRows(next);
+        }
+
+        /// <summary>The reusable header row for <paramref name="key"/>. Its
+        /// toggle callback is wired once: the closure only needs the group key,
+        /// which never changes for a cached instance.</summary>
+        private SessionGroupHeaderRow HeaderRowFor(string key)
+        {
+            if (_groupHeaderRows.TryGetValue(key, out var cached)) return cached;
+            var header = new SessionGroupHeaderRow();
+            header.ToggleRequested = () =>
+            {
+                // Persist toggles back into the dictionary so the next
+                // rebuild starts from the same state.
+                _collapsedGroups[key] = header.IsCollapsed;
+                RebuildSessionRows(_model.FilteredSessions);
+            };
+            _groupHeaderRows[key] = header;
+            return header;
+        }
+
+        /// <summary>The reusable "show more / show less" footer for
+        /// <paramref name="key"/>. Unlike the header, its callbacks depend on
+        /// the group's current size and page limit, so they are re-bound on
+        /// every rebuild.</summary>
+        private SessionShowMoreRow ShowMoreRowFor(string key, int total, int limit)
+        {
+            if (!_showMoreRows.TryGetValue(key, out var row))
+                _showMoreRows[key] = row = new SessionShowMoreRow(key);
+            row.HasMore = total > limit;
+            row.CanShowLess = limit > SidebarSessionPagination.PageSize;
+            row.ShowMoreRequested = () =>
+            {
+                _sessionsVisibleByGroup[key] = SidebarSessionPagination.NextCount(total, limit);
+                RebuildSessionRows(_model.FilteredSessions);
+            };
+            row.ShowLessRequested = () =>
+            {
+                _sessionsVisibleByGroup[key] = SidebarSessionPagination.PageSize;
+                RebuildSessionRows(_model.FilteredSessions);
+            };
+            return row;
+        }
+
+        private void PruneRowCaches(ICollection<string> liveGroups)
+        {
+            foreach (var key in _groupHeaderRows.Keys.Where(k => !liveGroups.Contains(k)).ToList())
+                _groupHeaderRows.Remove(key);
+            foreach (var key in _showMoreRows.Keys.Where(k => !liveGroups.Contains(k)).ToList())
+                _showMoreRows.Remove(key);
+        }
+
+        private void ApplySessionRows(List<object> next)
+        {
+            if (SessionRows.Count == next.Count)
+            {
+                bool unchanged = true;
+                for (int i = 0; i < next.Count; i++)
+                {
+                    if (ReferenceEquals(SessionRows[i], next[i])) continue;
+                    unchanged = false;
+                    break;
+                }
+                if (unchanged) return;
+            }
+
+            SessionRows.Clear();
+            foreach (var row in next) SessionRows.Add(row);
+        }
+    }
+
+    /// <summary>Pagination footer for one sidebar group. The instance is
+    /// cached per group and re-used across rebuilds, so everything the
+    /// rebuild updates has to raise change notifications and the click
+    /// callbacks have to be re-assignable.</summary>
+    internal sealed partial class SessionShowMoreRow : ObservableObject
+    {
+        public string GroupName { get; }
+        public string AccessibleName => "Show 10 more sessions in " + (GroupName.Length == 0 ? "Ungrouped" : GroupName);
+        [ObservableProperty] private bool hasMore;
+        [ObservableProperty] private bool canShowLess;
+        public string ShowLessAccessibleName => "Show fewer sessions in " + (GroupName.Length == 0 ? "Ungrouped" : GroupName);
+        public Action? ShowMoreRequested { get; set; }
+        public Action? ShowLessRequested { get; set; }
+        public IRelayCommand ShowMoreCommand { get; }
+        public IRelayCommand ShowLessCommand { get; }
+        public SessionShowMoreRow(string group)
+        {
+            GroupName = group;
+            ShowMoreCommand = new RelayCommand(() => ShowMoreRequested?.Invoke());
+            ShowLessCommand = new RelayCommand(() => ShowLessRequested?.Invoke());
         }
     }
 
@@ -1033,7 +1253,11 @@ namespace OmniKey.Windows.ViewModels
     /// survives session-list rebuilds.</summary>
     internal sealed partial class SessionGroupHeaderRow : ObservableObject
     {
-        public string GroupName { get; set; } = "";
+        // Observable because the instance is cached per group and updated in
+        // place on every rebuild rather than replaced.
+        [ObservableProperty] private string groupName = "";
+        [ObservableProperty] private bool isRunning;
+        [ObservableProperty] private bool isActive;
 
         /// <summary>UI binding for the chevron glyph + the row visibility
         /// of the sessions below this header.</summary>
@@ -1069,10 +1293,10 @@ namespace OmniKey.Windows.ViewModels
 
         /// <summary>What this row was built from; <see cref="ChatViewModel"/>
         /// rebuilds the row when the model's current values differ.</summary>
-        public ChatRowSnapshot Snapshot { get; }
+        public ChatRowSnapshot Snapshot { get; private set; }
 
         public static ChatRowSnapshot SnapshotOf(ChatMessage m, bool isStreaming) => new(
-            m.Id, isStreaming, m.Blocks.Count, m.SteeringState, m.SteeringFailureReason, m.SteeringUnconfirmed);
+            m.Id, isStreaming, m.Blocks.Count, ChatRowRefresh.ContentRevision(m.Blocks), m.SteeringState, m.SteeringFailureReason, m.SteeringUnconfirmed);
 
         public string? SteeringFailureReason => Snapshot.SteeringFailureReason;
         private SteeringBubbleState SteeringState =>
@@ -1094,12 +1318,52 @@ namespace OmniKey.Windows.ViewModels
 
         public bool HasPlainText => !string.IsNullOrWhiteSpace(Text);
 
+        public IReadOnlyList<ChatBlockRow> SkillNotices { get; }
+        public IReadOnlyList<ChatBlockRow> ProgressMilestones { get; }
+        public IReadOnlyList<ChatBlockRow> ToolActivities { get; }
+        public bool HasProgressMilestones => ProgressMilestones.Count > 0;
+        public bool HasToolActivities => ToolActivities.Count > 0;
+        public IEnumerable<ChatBlockRow> VisibleToolActivities => ToolActivities.Skip(ToolActivityPagination.StartIndex(ToolActivities.Count, VisibleToolCount));
+        public bool CanShowLessTools => VisibleToolCount > ToolActivityPagination.PageSize;
+        public bool IsTurnInProgress => IsAssistant && IsStreaming && !HasFinalAnswer;
+        public bool IsToolRunning => ToolActivities.Any(tool => tool.IsActive);
+        public bool HasMoreToolActivities => ToolActivityPagination.StartIndex(ToolActivities.Count, VisibleToolCount) > 0;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(VisibleToolActivities))]
+        [NotifyPropertyChangedFor(nameof(HasMoreToolActivities))]
+        [NotifyPropertyChangedFor(nameof(CanShowLessTools))]
+        [NotifyCanExecuteChangedFor(nameof(ShowLessToolsCommand))]
+        [NotifyCanExecuteChangedFor(nameof(ShowMoreToolsCommand))]
+        private int visibleToolCount = ToolActivityPagination.PageSize;
+
+        [RelayCommand(CanExecute = nameof(HasMoreToolActivities))]
+        private void ShowMoreTools() => VisibleToolCount = ToolActivityPagination.NextCount(ToolActivities.Count, VisibleToolCount);
+        [RelayCommand(CanExecute = nameof(CanShowLessTools))]
+        private void ShowLessTools() => VisibleToolCount = ToolActivityPagination.PageSize;
+
+        public string ToolDisclosureCommand
+        {
+            get
+            {
+                string command = ToolActivities.LastOrDefault(tool => tool.Kind == ChatBlockKind.ShellCommand)?.Text ?? "";
+                return command.Length <= 240 ? command : command[..240] + "…";
+            }
+        }
+        public bool HasToolDisclosureCommand => ToolDisclosureCommand.Length > 0;
+        public string ToolDisclosureLabel => (ToolActivities.LastOrDefault(tool => tool.IsActive) ?? ToolActivities.LastOrDefault())?.ToolStatusLabel ?? "Tool activity";
+        public IEnumerable<ChatBlockRow> ProgressRows => TimelineBlocks.Where(block => block.IsReasoning);
+        public bool HasSkillNotices => SkillNotices.Count > 0;
+        public IReadOnlyList<ChatBlockRow> TimelineBlocks { get; }
         public IReadOnlyList<ChatBlockRow> ThinkingBlocks { get; }
+        public IReadOnlyList<ChatBlockRow> ChangeBlocks { get; private set; }
+        private (Guid Id, string Text)[] _contentBlocks = Array.Empty<(Guid, string)>();
         public ChatBlockRow? FinalAnswer { get; }
 
         public bool HasThinking => ThinkingBlocks.Count > 0;
+        public bool HasChanges => ChangeBlocks.Count > 0;
         public bool HasFinalAnswer => FinalAnswer is not null;
-        public bool IsAwaitingFirstBlock => IsAssistant && IsStreaming && !HasThinking && !HasFinalAnswer && !HasPlainText;
+        public bool IsAwaitingTool => IsAssistant && ChatThinkingPresentation.IsAwaitingTool(Source.Blocks.Select(b => b.Kind), IsStreaming);
 
         public string ThinkingHeaderText =>
             IsStreaming
@@ -1112,11 +1376,15 @@ namespace OmniKey.Windows.ViewModels
                 };
 
         [ObservableProperty] private bool isThinkingExpanded;
+        [ObservableProperty] private bool isToolsExpanded;
 
         [ObservableProperty] private bool justCopied;
 
         [RelayCommand]
         private void ToggleThinkingExpanded() => IsThinkingExpanded = !IsThinkingExpanded;
+
+        [RelayCommand]
+        private void ToggleToolsExpanded() => IsToolsExpanded = !IsToolsExpanded;
 
         /// <summary>
         /// Copies the user-visible text of this row to the clipboard:
@@ -1153,21 +1421,57 @@ namespace OmniKey.Windows.ViewModels
             Source = source;
             IsStreaming = isStreaming;
             Snapshot = SnapshotOf(source, isStreaming);
+            _contentBlocks = source.Blocks.Where(b => b.Kind is not (ChatBlockKind.LiveDiff or ChatBlockKind.SessionDiff)).Select(b => (b.Id, b.Text)).ToArray();
+            var skills = new List<ChatBlockRow>();
+            var milestones = new List<ChatBlockRow>();
+            var tools = new List<ChatBlockRow>();
+            var timeline = new List<ChatBlockRow>();
             var thinking = new List<ChatBlockRow>();
+            var changes = new List<ChatBlockRow>();
             ChatBlockRow? final = null;
+            int activeTool = ChatThinkingPresentation.ActiveToolIndex(source.Blocks.Select(b => b.Kind).ToArray(), isStreaming);
             for (int i = 0; i < source.Blocks.Count; i++)
             {
                 var b = source.Blocks[i];
-                var isLast = i == source.Blocks.Count - 1;
-                var streamingThis = isStreaming && isLast && b.Kind != ChatBlockKind.FinalAnswer;
-                var row = new ChatBlockRow(b, streamingThis);
-                if (b.Kind == ChatBlockKind.FinalAnswer && final is null)
+                var row = new ChatBlockRow(b, i == activeTool);
+                if (!row.IsSkillNotice && ChatThinkingPresentation.IsTimelineActivity(b.Kind)
+                    && (row.IsToolActivity || !string.IsNullOrWhiteSpace(row.ReasoningText)))
+                    timeline.Add(row);
+                if (row.IsSkillNotice)
+                    skills.Add(row);
+                else if (row.IsProgressMilestone)
+                    milestones.Add(row);
+                else if (row.IsToolActivity)
+                    tools.Add(row);
+                else if (b.Kind == ChatBlockKind.FinalAnswer && final is null)
                     final = row;
+                else if (b.Kind is ChatBlockKind.SessionDiff or ChatBlockKind.LiveDiff)
+                    changes.Add(row);
                 else
                     thinking.Add(row);
             }
+            SkillNotices = skills;
+            ProgressMilestones = milestones;
+            ToolActivities = tools;
+            TimelineBlocks = timeline;
             ThinkingBlocks = thinking;
+            ChangeBlocks = changes;
             FinalAnswer = final;
+        }
+
+        // Diff-only updates must not recreate selected tool text or steal focus.
+        internal bool TryUpdateChanges(ChatMessage source, bool streaming)
+        {
+            if (streaming != IsStreaming || source.Id != Source.Id) return false;
+            var ids = source.Blocks.Where(b => b.Kind is not (ChatBlockKind.LiveDiff or ChatBlockKind.SessionDiff)).Select(b => (b.Id, b.Text));
+            if (!_contentBlocks.SequenceEqual(ids)) return false;
+            var next = SnapshotOf(source, streaming);
+            if (Snapshot.SteeringState != next.SteeringState || Snapshot.SteeringFailureReason != next.SteeringFailureReason || Snapshot.SteeringUnconfirmed != next.SteeringUnconfirmed) return false;
+            ChangeBlocks = source.Blocks.Where(b => b.Kind is ChatBlockKind.LiveDiff or ChatBlockKind.SessionDiff).Select(b => new ChatBlockRow(b)).ToArray();
+            Snapshot = next;
+            OnPropertyChanged(nameof(ChangeBlocks));
+            OnPropertyChanged(nameof(HasChanges));
+            return true;
         }
 
         public static ChatMessageRow Create(ChatMessage m, bool isStreaming = false) => new(m, isStreaming);
@@ -1198,6 +1502,8 @@ namespace OmniKey.Windows.ViewModels
             ChatBlockKind.WebCall => "Web Search",
             ChatBlockKind.McpCall => "MCP Call",
             ChatBlockKind.ImageRendering => "Image",
+            ChatBlockKind.SessionDiff => "Changes",
+            ChatBlockKind.LiveDiff => "Changes",
             ChatBlockKind.FinalAnswer => "Answer",
             _ => Kind.ToString(),
         };
@@ -1211,6 +1517,8 @@ namespace OmniKey.Windows.ViewModels
             ChatBlockKind.WebCall => "Globe24",
             ChatBlockKind.McpCall => "Server24",
             ChatBlockKind.ImageRendering => "Image24",
+            ChatBlockKind.SessionDiff => "DocumentEdit24",
+            ChatBlockKind.LiveDiff => "DocumentEdit24",
             ChatBlockKind.FinalAnswer => "CheckmarkCircle24",
             _ => "Circle24",
         };
@@ -1233,15 +1541,40 @@ namespace OmniKey.Windows.ViewModels
             ChatBlockKind.WebCall => GetBrush("Nord.AccentBlueBrush"),
             ChatBlockKind.McpCall => GetBrush("Nord.AccentAmberBrush"),
             ChatBlockKind.ImageRendering => GetBrush("Nord.AccentGreenBrush"),
+            ChatBlockKind.SessionDiff => GetBrush("Nord.AccentBlueBrush"),
             ChatBlockKind.FinalAnswer => GetBrush("Nord.AccentGreenBrush"),
             _ => GetBrush("Nord.SecondaryTextBrush"),
         };
 
+        public bool IsProgressMilestone => Kind == ChatBlockKind.AgentReasoning && !IsSkillNotice && ProgressMilestoneText.TrySanitizeReasoning(Text, out _);
+        public string ReasoningText => ProgressMilestoneText.TrySanitizeReasoning(Text, out string prose) ? prose : "";
+        public string ProgressText => ProgressMilestoneText.TrySanitizeReasoning(Text, out string text) ? text : "";
+        public bool IsToolActivity => ChatThinkingPresentation.IsToolActivity(Kind);
+        public string ToolStatusLabel => ToolActivityPresentation.Label(Kind, Text, IsActive);
         public bool IsCode => Kind is ChatBlockKind.ShellCommand or ChatBlockKind.TerminalOutput;
         public bool IsReasoning => Kind == ChatBlockKind.AgentReasoning && !IsSkillNotice;
         public bool IsFinalAnswer => Kind == ChatBlockKind.FinalAnswer;
         public bool IsExternalCall => Kind is ChatBlockKind.WebCall or ChatBlockKind.McpCall;
         public bool IsImage => Kind == ChatBlockKind.ImageRendering;
+        public bool IsSessionDiff => Kind == ChatBlockKind.SessionDiff;
+        public bool IsLiveDiff => Kind == ChatBlockKind.LiveDiff;
+        public string LiveDiffStatus => Source.LiveDiff?.StatusText ?? "Checking changes.";
+        public string LiveDiffDetail => Source.LiveDiff?.Detail ?? "";
+        public string DiffDetail => Source.SessionDiff?.Detail ?? "Saved changes";
+        public string ChangesTitle => Source.LiveDiff?.StatusText ?? (Source.SessionDiff?.HasIncompleteCoverage == true ? "Capture incomplete" : "Saved changes");
+        public string ChangesDetail => IsLiveDiff ? LiveDiffDetail : DiffDetail;
+        public bool CanOpenChanges => Source.LiveDiff is not null || Source.SessionDiff is { IsViewable: true };
+
+        [RelayCommand(CanExecute = nameof(CanOpenChanges))]
+        private void OpenChanges()
+        {
+            string? sessionId = ChatModel.Shared.ActiveSessionId;
+            if (string.IsNullOrWhiteSpace(sessionId)) return;
+            if (Source.LiveDiff is { } live)
+                new LiveDiffWindow(sessionId, live) { Owner = System.Windows.Application.Current.MainWindow }.Show();
+            else if (Source.SessionDiff is { IsViewable: true } diff)
+                new SessionDiffWindow(sessionId, diff) { Owner = System.Windows.Application.Current.MainWindow }.Show();
+        }
 
         public ChatBlockRow(ChatBlock source, bool isActive = false)
         {

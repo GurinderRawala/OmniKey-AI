@@ -78,7 +78,7 @@
                 Grid.Column="0"
                 Padding="0"
                 Background="{StaticResource Nord.PanelBackgroundBrush}"
-                CornerRadius="14">
+                CornerRadius="{DynamicResource Nord.CardRadius}">
                 <Border.Effect>
                     <DropShadowEffect
                         BlurRadius="22"
@@ -152,7 +152,7 @@
                                                 Background="{StaticResource Nord.EditorBackgroundBrush}"
                                                 BorderBrush="{StaticResource Nord.BorderBrush}"
                                                 BorderThickness="1"
-                                                CornerRadius="10">
+                                                CornerRadius="{DynamicResource Nord.CardRadius}">
                                                 <ContentPresenter />
                                             </Border>
                                             <ControlTemplate.Triggers>
@@ -235,7 +235,7 @@
                 Grid.Column="2"
                 Padding="20"
                 Background="{StaticResource Nord.PanelBackgroundBrush}"
-                CornerRadius="14">
+                CornerRadius="{DynamicResource Nord.CardRadius}">
                 <Border.Effect>
                     <DropShadowEffect
                         BlurRadius="22"
@@ -328,7 +328,7 @@
                                             Background="{StaticResource Nord.EditorBackgroundBrush}"
                                             BorderBrush="{StaticResource Nord.BorderBrush}"
                                             BorderThickness="1"
-                                            CornerRadius="10">
+                                            CornerRadius="{DynamicResource Nord.CardRadius}">
                                             <Grid>
                                                 <StackPanel>
                                                     <StackPanel Margin="0,0,0,8" Orientation="Horizontal">

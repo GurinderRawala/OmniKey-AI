@@ -7,9 +7,9 @@
     <Nullable>enable</Nullable>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <!-- Version is used by UpdateChecker.CurrentVersion at runtime -->
-    <Version>1.21.2</Version>
-    <AssemblyVersion>1.21.2.0</AssemblyVersion>
-    <FileVersion>1.21.2.0</FileVersion>
+    <Version>1.22.0</Version>
+    <AssemblyVersion>1.22.0.0</AssemblyVersion>
+    <FileVersion>1.22.0.0</FileVersion>
     <!-- Required when cross-compiling for Windows from macOS/Linux -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <!-- Keep Program.Main as the entry; suppresses the WPF auto-generated Main from App.xaml -->
@@ -23,9 +23,11 @@
     <Resource Include="app.ico" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="AvalonEdit" Version="6.3.0.90" />
     <PackageReference Include="FontAwesome.Sharp" Version="6.6.0" />
     <PackageReference Include="Markdig" Version="1.2.0" />
     <PackageReference Include="MdXaml" Version="1.27.0" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
     <PackageReference Include="WPF-UI" Version="4.3.0" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>

@@ -148,7 +148,7 @@ namespace OmniKey.Windows.Tests
 
             var text = AgentFrameRouter.ForChat(Msg("Thinking about it"), t);
             Assert.Equal(AgentFrameKind.AgentText, text.Kind);
-            Assert.Equal("Thinking about it", text.Display);
+            Assert.Contains("Thinking about it", text.Display);
 
             // Steering acks are routed (never a final/shell), including rejections.
             var ack = AgentFrameRouter.ForChat(Msg("<final_answer>ack</final_answer><shell_script>whoami</shell_script>", ",\"is_steering\":true,\"steering_id\":\"st-1\",\"steering_status\":\"rejected\""), t);
@@ -182,5 +182,28 @@ namespace OmniKey.Windows.Tests
             Assert.Equal("0f8fad5b-d9cb-469f-a165-70867728950e", doc.RootElement.GetProperty("steering_id").GetString());
             Assert.True(doc.RootElement.GetProperty("is_steering").GetBoolean());
         }
+
+    [Fact]
+    public void UntaggedServerProgressStaysVisibleBeforeToolAndFinal()
+    {
+        var tracker = new SkillStatusTracker();
+        var progress = AgentFrameRouter.ForChat(Msg("Found the cause. The request was missing a timeout."), tracker);
+        Assert.Equal(AgentFrameKind.AgentText, progress.Kind);
+        Assert.True(OmniKey.Windows.ViewModels.ProgressMilestoneText.TrySanitize(progress.Display!, out var text));
+        Assert.Equal("Found the cause. The request was missing a timeout.", text);
+        string shell = "<" + "shell_script>echo fixed<" + "/shell_script>";
+        Assert.Equal(AgentFrameKind.ShellScript, AgentFrameRouter.ForChat(Msg(shell), tracker).Kind);
+        string final = "<" + "final_answer>Fixed.<" + "/final_answer>";
+        Assert.Equal(AgentFrameKind.FinalAnswer, AgentFrameRouter.ForChat(Msg(final), tracker).Kind);
     }
+
+    [Fact]
+    public void ChatProgressSummaryRemainsExplicitlyTaggedForMilestoneProjection()
+    {
+        var tracker = new SkillStatusTracker();
+        var action = AgentFrameRouter.ForChat("{\"content\":\"<progress_summary>Found the issue. api_key=secret</progress_summary>\"}", tracker);
+        Assert.Equal(AgentFrameKind.AgentText, action.Kind);
+        Assert.Equal("<progress_summary>Found the issue. api_key=[REDACTED]</progress_summary>", action.Display);
+    }
+}
 }

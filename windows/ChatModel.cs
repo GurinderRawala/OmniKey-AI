@@ -8,6 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using OmniKey.Windows.Skills;
+using OmniKey.Windows.Diffs;
 
 namespace OmniKey.Windows
 {
@@ -26,6 +27,8 @@ namespace OmniKey.Windows
         WebCall,
         McpCall,
         ImageRendering,
+        SessionDiff,
+        LiveDiff,
         FinalAnswer
     }
 
@@ -42,11 +45,15 @@ namespace OmniKey.Windows
         public Guid Id { get; } = Guid.NewGuid();
         public ChatBlockKind Kind { get; }
         public string Text { get; set; }
+        public SavedSessionDiff? SessionDiff { get; }
+        public LiveTurnDiff? LiveDiff { get; }
 
-        public ChatBlock(ChatBlockKind kind, string text)
+        public ChatBlock(ChatBlockKind kind, string text, SavedSessionDiff? sessionDiff = null, LiveTurnDiff? liveDiff = null)
         {
             Kind = kind;
-            Text = kind == ChatBlockKind.FinalAnswer ? text : TruncateForDisplay(text);
+            SessionDiff = sessionDiff;
+            LiveDiff = liveDiff;
+            Text = kind is ChatBlockKind.FinalAnswer or ChatBlockKind.SessionDiff ? text : TruncateForDisplay(text);
         }
 
         private static string TruncateForDisplay(string text)
@@ -59,6 +66,7 @@ namespace OmniKey.Windows
     internal sealed class ChatMessage : ISteeringBubble
     {
         public Guid Id { get; } = Guid.NewGuid();
+        public string? PersistedId { get; private set; }
         public ChatMessageRole Role { get; }
         public string Text { get; set; }
         public List<ChatBlock> Blocks { get; set; }
@@ -92,13 +100,20 @@ namespace OmniKey.Windows
             new(ChatMessageRole.User, text, isSteering: isSteering);
         public static ChatMessage Assistant() => new(ChatMessageRole.Assistant, "");
         public static ChatMessage System(string text) => new(ChatMessageRole.System, text);
+        public ChatMessage WithPersistedId(string? id) { PersistedId = string.IsNullOrWhiteSpace(id) ? null : id; return this; }
     }
 
     internal sealed class ChatSessionState
     {
         public List<ChatMessage> Messages { get; set; } = new();
         public int TrimmedOlderMessageCount { get; set; }
+        public bool HasMoreBefore { get; set; }
+        public string? OldestCursor { get; set; }
+        public int HistoryGeneration { get; set; }
+        public bool IsLoadingOlder { get; set; }
+        public string? OlderHistoryError { get; set; }
         public bool IsRunning { get; set; }
+        public LiveTurnDiff? LiveDiff { get; set; }
         public ChatSessionRunHandle? RunHandle { get; set; }
 
         /// <summary>Which assistant bubble live output streams into, plus the
@@ -168,7 +183,7 @@ namespace OmniKey.Windows
             {
                 var match = ActiveAgentModelOptions
                     .Find(o => string.Equals(o.Id, ActiveAgentModel, StringComparison.Ordinal));
-                return match?.Label ?? PrettyModelLabel(ActiveAgentModel);
+                return ModelDisplayName.WithoutCustomPrefix(match?.Label ?? PrettyModelLabel(ActiveAgentModel));
             }
         }
 
@@ -354,7 +369,12 @@ namespace OmniKey.Windows
 
         public List<ChatMessage> Messages { get; private set; } = new();
         public bool IsLoadingSessionHistory { get; private set; }
+        public bool HasMoreHistory { get; private set; }
+        public bool IsLoadingOlderHistory { get; private set; }
+        public string? OlderHistoryError { get; private set; }
         public bool IsRunning { get; private set; }
+        public bool IsSessionRunning(string sessionId) => _states.TryGetValue(sessionId, out var state) && state.IsRunning;
+
 
         /// <summary>
         /// True while the composer setup (task instruction + project) can
@@ -573,6 +593,56 @@ namespace OmniKey.Windows
                 _ = LoadSessionHistoryAsync(session.Id);
         }
 
+        public void RenameSession(AgentSessionInfo session, string proposedTitle)
+        {
+            string title = proposedTitle.Trim();
+            if (title.Length is < 1 or > 255) { LastErrorMessage = "Chat titles must be between 1 and 255 characters."; NotifyStateChanged(); return; }
+            _ = UpdateSessionMetadataAsync(session, title, null);
+        }
+
+        public void SetSessionPinned(AgentSessionInfo session, bool isPinned) =>
+            _ = UpdateSessionMetadataAsync(session, null, isPinned);
+
+        private readonly HashSet<(string Session, string Field)> _pendingMetadata = new();
+
+        private async Task UpdateSessionMetadataAsync(AgentSessionInfo session, string? title, bool? isPinned)
+        {
+            var key = (session.Id, title is not null ? "title" : "pin");
+            if (!_pendingMetadata.Add(key)) return;
+            string oldTitle = session.Title; bool oldPinned = session.IsPinned;
+            if (title != null) session.Title = title;
+            if (isPinned.HasValue) session.IsPinned = isPinned.Value;
+            Sessions = Sessions.OrderByDescending(x => x.IsPinned).ThenByDescending(x => x.LastActiveAt).ToList();
+            if (ActiveSessionId == session.Id && title != null) ActiveSessionTitle = title;
+            NotifyStateChanged();
+            AgentSessionInfo? updated;
+            try { updated = await AgentSessionService.UpdateSessionAsync(session.Id, title, isPinned); }
+            catch { updated = null; }
+            RunOnUi(() =>
+            {
+                _pendingMetadata.Remove(key);
+                session = Sessions.FirstOrDefault(item => item.Id == session.Id) ?? session;
+                if (updated is null)
+                {
+                    if (title is not null)
+                    {
+                        session.Title = oldTitle;
+                        if (ActiveSessionId == session.Id) ActiveSessionTitle = oldTitle;
+                    }
+                    if (isPinned.HasValue) session.IsPinned = oldPinned;
+                    LastErrorMessage = "Chat details could not be saved.";
+                }
+                else
+                {
+                    if (title is not null) session.Title = updated.Title;
+                    if (isPinned.HasValue) session.IsPinned = updated.IsPinned;
+                    if (ActiveSessionId == session.Id) ActiveSessionTitle = session.Title;
+                }
+                Sessions = Sessions.OrderByDescending(x => x.IsPinned).ThenByDescending(x => x.LastActiveAt).ToList();
+                NotifyStateChanged();
+            });
+        }
+
         public void DeleteSession(AgentSessionInfo session)
         {
             if (_states.TryGetValue(session.Id, out var state))
@@ -616,6 +686,7 @@ namespace OmniKey.Windows
             sessionSt.Messages.Add(assistantMessage);
             enforceMessageCap(sessionSt);
             sessionSt.Steering.BeginTurn(turnRoot);
+            sessionSt.LiveDiff = null;
             sessionSt.IsRunning = true;
 
             Messages = new List<ChatMessage>(sessionSt.Messages);
@@ -662,6 +733,11 @@ namespace OmniKey.Windows
                 {
                     if (sessionSt.Steering.IsTurn(turnRoot))
                         appendBlock(block, sessionSt);
+                }),
+                live => RunOnUi(() =>
+                {
+                    if (sessionSt.Steering.IsTurn(turnRoot))
+                        appendBlock(new ChatBlock(ChatBlockKind.LiveDiff, "", liveDiff: live), sessionSt);
                 }),
                 ack => RunOnUi(() =>
                 {
@@ -966,10 +1042,15 @@ namespace OmniKey.Windows
             Messages = new List<ChatMessage>(state.Messages);
             TrimmedOlderMessageCount = state.TrimmedOlderMessageCount;
             IsRunning = state.IsRunning;
+            HasMoreHistory = state.HasMoreBefore;
+            IsLoadingOlderHistory = state.IsLoadingOlder;
+            OlderHistoryError = state.OlderHistoryError;
         }
 
         private static void enforceMessageCap(ChatSessionState state)
         {
+            // Keep fetched history aligned with its server cursor.
+            if (state.OldestCursor is not null) return;
             int overflow = state.Messages.Count - MaxVisibleMessages;
             if (overflow <= 0)
                 return;
@@ -1050,23 +1131,25 @@ namespace OmniKey.Windows
 
             try
             {
-                var entries = await _apiClient.FetchSessionMessagesAsync(sessionId);
-                var hydrated = HydrateTranscript(entries);
-                int overflow = Math.Max(0, hydrated.Count - MaxVisibleMessages);
-                var visible = overflow > 0
-                    ? hydrated.Skip(hydrated.Count - MaxVisibleMessages).ToList()
-                    : hydrated;
+                var page = await _apiClient.FetchSessionMessagesAsync(sessionId);
+                var visible = HydrateTranscript(page.Messages);
 
                 RunOnUi(() =>
                 {
                     if (ActiveSessionId != sessionId) return;
 
                     var state = sessionState(sessionId);
+                    state.HistoryGeneration++;
                     state.Messages = visible;
-                    state.TrimmedOlderMessageCount = overflow;
+                    state.TrimmedOlderMessageCount = 0;
+                    state.HasMoreBefore = page.HasMoreBefore;
+                    state.OldestCursor = page.StartCursor;
+                    state.OlderHistoryError = null;
 
                     Messages = new List<ChatMessage>(visible);
-                    TrimmedOlderMessageCount = overflow;
+                    TrimmedOlderMessageCount = 0;
+                    HasMoreHistory = page.HasMoreBefore;
+                    OlderHistoryError = null;
                     IsLoadingSessionHistory = false;
                     NotifyStateChanged();
                 });
@@ -1267,12 +1350,76 @@ namespace OmniKey.Windows
             if (message.Role != ChatMessageRole.Assistant)
                 return;
 
+            if (block.LiveDiff is { } live)
+            {
+                if (state.LiveDiff is { } current && current.TurnId == live.TurnId && current.Revision >= live.Revision) return;
+                state.LiveDiff = live;
+                foreach (var turnMessage in state.Messages)
+                    turnMessage.Blocks.RemoveAll(item => item.LiveDiff?.TurnId == live.TurnId);
+            }
+            if (block.SessionDiff is { HasIncompleteCoverage: false })
+            {
+                state.LiveDiff = null;
+                message.Blocks.RemoveAll(item => item.Kind == ChatBlockKind.LiveDiff);
+            }
             message.Blocks.Add(block);
 
             if (ReferenceEquals(_states.GetValueOrDefault(activeStateKey), state))
             {
                 Messages = new List<ChatMessage>(state.Messages);
                 NotifyStateChanged();
+            }
+        }
+
+        public async Task LoadOlderMessagesAsync()
+        {
+            if (ActiveSessionId is not { Length: > 0 } sessionId) return;
+            var state = sessionState(sessionId);
+            if (!state.HasMoreBefore || state.IsLoadingOlder || string.IsNullOrWhiteSpace(state.OldestCursor)) return;
+            int generation = state.HistoryGeneration;
+            string cursor = state.OldestCursor;
+            state.IsLoadingOlder = true;
+            state.OlderHistoryError = null;
+            IsLoadingOlderHistory = true;
+            OlderHistoryError = null;
+            NotifyStateChanged();
+            try
+            {
+                var page = await _apiClient.FetchSessionMessagesAsync(sessionId, cursor);
+                var older = HydrateTranscript(page.Messages);
+                RunOnUi(() =>
+                {
+                    state.IsLoadingOlder = false;
+                    if (state.HistoryGeneration != generation)
+                    {
+                        if (ActiveSessionId == sessionId) { IsLoadingOlderHistory = false; NotifyStateChanged(); }
+                        return;
+                    }
+                    var known = new HashSet<string>(state.Messages.Select(m => m.PersistedId).OfType<string>(), StringComparer.Ordinal);
+                    older = older.Where(m => m.PersistedId is null || known.Add(m.PersistedId)).ToList();
+                    state.Messages.InsertRange(0, older);
+                    state.HasMoreBefore = page.HasMoreBefore;
+                    state.OldestCursor = page.StartCursor;
+                    state.OlderHistoryError = null;
+                    if (ActiveSessionId != sessionId) return;
+                    Messages = new List<ChatMessage>(state.Messages);
+                    HasMoreHistory = state.HasMoreBefore;
+                    IsLoadingOlderHistory = false;
+                    OlderHistoryError = null;
+                    NotifyStateChanged();
+                });
+            }
+            catch
+            {
+                RunOnUi(() =>
+                {
+                    state.IsLoadingOlder = false;
+                    state.OlderHistoryError = "Older messages could not be loaded.";
+                    if (ActiveSessionId != sessionId) return;
+                    IsLoadingOlderHistory = false;
+                    OlderHistoryError = state.OlderHistoryError;
+                    NotifyStateChanged();
+                });
             }
         }
 
@@ -1284,7 +1431,7 @@ namespace OmniKey.Windows
                     .Select(entry =>
                     {
                         if (entry.Role.Equals("user", StringComparison.OrdinalIgnoreCase))
-                            return ChatMessage.User(entry.Text);
+                            return ChatMessage.User(entry.Text).WithPersistedId(entry.Id);
 
                         if (!entry.Role.Equals("assistant", StringComparison.OrdinalIgnoreCase))
                             return null;
@@ -1304,11 +1451,13 @@ namespace OmniKey.Windows
                                 ? (AgentRunner.ExtractFinalAnswer(text) ?? AgentRunner.CleanDisplayText(text))
                                 : AgentRunner.CleanDisplayText(text);
 
+                            if (block.SessionDiff is { IsViewable: true } diff)
+                                message.Blocks.Add(new ChatBlock(ChatBlockKind.SessionDiff, "", diff));
                             if (string.IsNullOrWhiteSpace(text)) continue;
                             message.Blocks.Add(new ChatBlock(kind, text));
                         }
 
-                        return message.Blocks.Count == 0 ? null : message;
+                        return message.Blocks.Count == 0 ? null : message.WithPersistedId(entry.Id);
                     })
                     .Where(m => m != null)
                     .Cast<ChatMessage>()
@@ -1340,7 +1489,7 @@ namespace OmniKey.Windows
                 if (entry.Role.Equals("user", StringComparison.OrdinalIgnoreCase))
                 {
                     FlushAssistant();
-                    result.Add(ChatMessage.User(entry.Text));
+                    result.Add(ChatMessage.User(entry.Text).WithPersistedId(entry.Id));
                 }
                 else if (entry.Role.Equals("assistant", StringComparison.OrdinalIgnoreCase))
                 {
@@ -1371,6 +1520,7 @@ namespace OmniKey.Windows
                 "mcpCall" => ChatBlockKind.McpCall,
                 "imageRendering" => ChatBlockKind.ImageRendering,
                 "finalAnswer" => ChatBlockKind.FinalAnswer,
+                "liveDiff" => ChatBlockKind.LiveDiff,
                 _ => null
             };
 

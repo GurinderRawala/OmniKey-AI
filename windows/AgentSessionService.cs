@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
@@ -15,11 +16,19 @@ namespace OmniKey.Windows
     /// <see cref="GroupDescription"/> were added in v1.1.0 to support
     /// grouping sessions by project name in the picker / sidebar.
     /// </summary>
-    internal sealed class AgentSessionInfo
+    internal sealed class AgentSessionInfo : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
     {
+        private bool _isRunning;
+        private bool _isActive;
+        [JsonIgnore]
+        public bool IsRunning { get => _isRunning; set => SetProperty(ref _isRunning, value); }
+        [JsonIgnore]
+        public bool IsActive { get => _isActive; set => SetProperty(ref _isActive, value); }
+
         public string Id { get; set; } = "";
         public string Title { get; set; } = "";
         public string Platform { get; set; } = "";
+        public bool IsPinned { get; set; }
         public int Turns { get; set; }
         public int TotalTokensUsed { get; set; }
         public int RemainingContextTokens { get; set; }
@@ -140,6 +149,39 @@ namespace OmniKey.Windows
             catch
             {
                 return new List<AgentSessionInfo>();
+            }
+        }
+
+        internal static async Task<AgentSessionInfo?> UpdateSessionAsync(string sessionId, string? title = null, bool? isPinned = null)
+        {
+            try
+            {
+                string? token = await EnsureTokenAsync();
+                if (token is null) return null;
+                for (int attempt = 0; attempt < 2; attempt++)
+                {
+                    using var request = new HttpRequestMessage(HttpMethod.Patch, ApiClient.BaseUrl + $"/api/agent/sessions/{Uri.EscapeDataString(sessionId)}");
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                    var payload = new Dictionary<string, object>();
+                    if (title is not null) payload["title"] = title;
+                    if (isPinned.HasValue) payload["isPinned"] = isPinned.Value;
+                    request.Content = JsonContent.Create(payload, options: JsonOptions);
+                    using var response = await Http.SendAsync(request);
+                    if (attempt == 0 && response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+                    {
+                        if (!await SubscriptionManager.Instance.ReactivateStoredKeyIfNeededAsync()) return null;
+                        token = SubscriptionManager.Instance.JwtToken;
+                        if (string.IsNullOrWhiteSpace(token)) return null;
+                        continue;
+                    }
+                    if (!response.IsSuccessStatusCode) return null;
+                    return JsonSerializer.Deserialize<AgentSessionInfo>(await response.Content.ReadAsStringAsync(), JsonOptions);
+                }
+                return null;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)
+            {
+                return null;
             }
         }
 

@@ -8,6 +8,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading.Tasks;
 
+using OmniKey.Windows.Diffs;
+
 namespace OmniKey.Windows
 {
     internal enum EnhanceCommand { Enhance, Grammar, Task }
@@ -94,6 +96,7 @@ namespace OmniKey.Windows
         public string TerminalAccess { get; set; } = "limited";
         public bool WebSearchEnabled { get; set; }
         public bool BrowserAccessEnabled { get; set; }
+        public bool DiffViewEnabled { get; set; } = true;
 
         /// <summary>Whether per-call token rows are persisted. Backed by the
         /// <c>agent_settings.usage_recording_enabled</c> column (no longer an
@@ -237,6 +240,14 @@ namespace OmniKey.Windows
     {
         public string Kind { get; set; } = "";
         public string Text { get; set; } = "";
+        public SavedSessionDiff? SessionDiff { get; set; }
+    }
+
+    internal sealed class SessionHistoryPageDto
+    {
+        public List<SessionHistoryEntryDto> Messages { get; set; } = new();
+        public bool HasMoreBefore { get; set; }
+        public string? StartCursor { get; set; }
     }
 
     internal sealed class ApiClient
@@ -625,30 +636,29 @@ namespace OmniKey.Windows
             return dto;
         }
 
-        public async Task<List<SessionHistoryEntryDto>> FetchSessionMessagesAsync(string sessionId)
+        public async Task<List<SessionHistoryEntryDto>> FetchCompleteSessionMessagesAsync(string sessionId)
         {
-            using var req = BuildRequest(HttpMethod.Get, $"/api/agent/sessions/{sessionId}/messages");
+            using var request = BuildRequest(HttpMethod.Get, $"/api/agent/sessions/{sessionId}/messages");
+            using var response = await Http.SendAsync(request);
+            await EnsureSuccessAsync(response);
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return ParseSessionHistoryEntries(document.RootElement);
+        }
+
+        public async Task<SessionHistoryPageDto> FetchSessionMessagesAsync(string sessionId, string? before = null)
+        {
+            string query = before == null ? "?limit=30" : $"?limit=30&before={Uri.EscapeDataString(before)}";
+            using var req = BuildRequest(HttpMethod.Get, $"/api/agent/sessions/{sessionId}/messages{query}");
             using var resp = await Http.SendAsync(req);
             await EnsureSuccessAsync(resp);
-
             using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
-            var messages = new List<SessionHistoryEntryDto>();
-
-            if (doc.RootElement.TryGetProperty("messages", out var arr) && arr.ValueKind == JsonValueKind.Array)
+            var page = new SessionHistoryPageDto { Messages = ParseSessionHistoryEntries(doc.RootElement) };
+            if (doc.RootElement.TryGetProperty("pageInfo", out var info))
             {
-                foreach (var el in arr.EnumerateArray())
-                {
-                    messages.Add(new SessionHistoryEntryDto
-                    {
-                        Id = el.TryGetProperty("id", out var id) ? id.GetString() ?? "" : "",
-                        Role = el.TryGetProperty("role", out var role) ? role.GetString() ?? "" : "",
-                        Text = el.TryGetProperty("text", out var text) ? text.GetString() ?? "" : "",
-                        Blocks = ParseSessionHistoryBlocks(el),
-                    });
-                }
+                page.HasMoreBefore = info.TryGetProperty("hasMoreBefore", out var more) && more.GetBoolean();
+                page.StartCursor = info.TryGetProperty("startCursor", out var cursor) ? cursor.GetString() : null;
             }
-
-            return messages;
+            return page;
         }
 
         // ─── AI Providers & App Settings ──────────────────────────────
@@ -736,13 +746,15 @@ namespace OmniKey.Windows
             bool? webSearchEnabled,
             bool? usageRecordingEnabled = null,
             bool updateGrammarEnhancementModel = false,
-            string? grammarEnhancementModel = null)
+            string? grammarEnhancementModel = null,
+            bool? diffViewEnabled = null)
         {
             using var req = BuildRequest(HttpMethod.Patch, "/api/app-settings");
             var body = new Dictionary<string, object?>();
             if (terminalAccess != null)          body["terminalAccess"]        = terminalAccess;
             if (webSearchEnabled.HasValue)       body["webSearchEnabled"]      = webSearchEnabled.Value;
             if (usageRecordingEnabled.HasValue)  body["usageRecordingEnabled"] = usageRecordingEnabled.Value;
+            if (diffViewEnabled.HasValue) body["diffViewEnabled"] = diffViewEnabled.Value;
             if (updateGrammarEnhancementModel)
                 body["grammarEnhancementModel"] = string.IsNullOrWhiteSpace(grammarEnhancementModel)
                     ? null
@@ -807,6 +819,20 @@ namespace OmniKey.Windows
             IsDefault    = el.TryGetProperty("isDefault", out var def) && def.GetBoolean()
         };
 
+        private static List<SessionHistoryEntryDto> ParseSessionHistoryEntries(JsonElement root)
+        {
+            var messages = new List<SessionHistoryEntryDto>();
+            if (!root.TryGetProperty("messages", out var arr) || arr.ValueKind != JsonValueKind.Array) return messages;
+            foreach (var el in arr.EnumerateArray())
+                messages.Add(new SessionHistoryEntryDto {
+                    Id = el.TryGetProperty("id", out var id) ? id.GetString() ?? "" : "",
+                    Role = el.TryGetProperty("role", out var role) ? role.GetString() ?? "" : "",
+                    Text = el.TryGetProperty("text", out var text) ? text.GetString() ?? "" : "",
+                    Blocks = ParseSessionHistoryBlocks(el),
+                });
+            return messages;
+        }
+
         private static List<SessionHistoryBlockDto>? ParseSessionHistoryBlocks(JsonElement el)
         {
             if (!el.TryGetProperty("blocks", out var arr) || arr.ValueKind != JsonValueKind.Array)
@@ -819,6 +845,8 @@ namespace OmniKey.Windows
                 {
                     Kind = block.TryGetProperty("kind", out var kind) ? kind.GetString() ?? "" : "",
                     Text = block.TryGetProperty("text", out var text) ? text.GetString() ?? "" : "",
+                    SessionDiff = block.TryGetProperty("sessionDiff", out var diff)
+                        ? JsonSerializer.Deserialize<SavedSessionDiff>(diff.GetRawText(), new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) : null,
                 });
             }
 

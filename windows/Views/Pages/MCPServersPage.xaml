@@ -1,4 +1,5 @@
 <Page
+    xmlns:controls="clr-namespace:OmniKey.Windows.Controls"
     x:Class="OmniKey.Windows.Views.Pages.MCPServersPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -79,7 +80,7 @@
                 Grid.Column="0"
                 Padding="6"
                 Background="{StaticResource Nord.PanelBackgroundBrush}"
-                CornerRadius="14">
+                CornerRadius="{DynamicResource Nord.CardRadius}">
                 <Border.Effect>
                     <DropShadowEffect
                         BlurRadius="22"
@@ -163,7 +164,7 @@
                 Grid.Column="2"
                 Padding="20"
                 Background="{StaticResource Nord.PanelBackgroundBrush}"
-                CornerRadius="14">
+                CornerRadius="{DynamicResource Nord.CardRadius}">
                 <Border.Effect>
                     <DropShadowEffect
                         BlurRadius="22"
@@ -343,19 +344,16 @@
                                 <Border
                                     BorderBrush="{StaticResource Nord.BorderBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="8">
-                                    <ui:TextBox
-                                        MinHeight="90"
-                                        AcceptsReturn="True"
-                                        AcceptsTab="True"
-                                        Background="{StaticResource Nord.EditorBackgroundBrush}"
-                                        BorderThickness="0"
-                                        FontFamily="{StaticResource OK.MonoFontFamily}"
-                                        FontSize="{StaticResource OK.Font.Body}"
-                                        PlaceholderText="--port&#x0a;8080"
-                                        Text="{Binding EditArgs, UpdateSourceTrigger=PropertyChanged}"
-                                        TextWrapping="NoWrap"
-                                        VerticalScrollBarVisibility="Auto" />
+                                    CornerRadius="{DynamicResource Nord.CardRadius}">
+                                    <controls:MarkdownInput
+                                            MinHeight="90"
+                                            AcceptsTab="True"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            FontFamily="{StaticResource OK.MonoFontFamily}"
+                                            FontSize="{StaticResource OK.Font.Body}"
+                                            PlaceholderText="--port&#x0a;8080"
+                                            Source="{Binding EditArgs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                 </Border>
                             </StackPanel>
 
@@ -387,19 +385,16 @@
                                 <Border
                                     BorderBrush="{StaticResource Nord.BorderBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="8">
-                                    <ui:TextBox
-                                        MinHeight="90"
-                                        AcceptsReturn="True"
-                                        AcceptsTab="True"
-                                        Background="{StaticResource Nord.EditorBackgroundBrush}"
-                                        BorderThickness="0"
-                                        FontFamily="{StaticResource OK.MonoFontFamily}"
-                                        FontSize="{StaticResource OK.Font.Body}"
-                                        PlaceholderText="Authorization: Bearer abc123&#x0a;X-Workspace: omnikey"
-                                        Text="{Binding EditHeaders, UpdateSourceTrigger=PropertyChanged}"
-                                        TextWrapping="NoWrap"
-                                        VerticalScrollBarVisibility="Auto" />
+                                    CornerRadius="{DynamicResource Nord.CardRadius}">
+                                    <controls:MarkdownInput
+                                            MinHeight="90"
+                                            AcceptsTab="True"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            FontFamily="{StaticResource OK.MonoFontFamily}"
+                                            FontSize="{StaticResource OK.Font.Body}"
+                                            PlaceholderText="Authorization: Bearer abc123&#x0a;X-Workspace: omnikey"
+                                            Source="{Binding EditHeaders, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                 </Border>
                             </StackPanel>
                         </Grid>

@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using OmniKey.Windows.Diffs;
 
 namespace OmniKey.Windows
 {
@@ -69,6 +70,11 @@ namespace OmniKey.Windows
             // see snake_case `group_name` on that side.
             public string? group_name { get; set; }
 
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public string? working_directory { get; set; }
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public GitDiffContext? git_diff_context { get; set; }
+
             /// <summary>Client-generated id for one steering send. The backend
             /// dedups retries of the same id within a run, so each user send
             /// gets a fresh id. Omitted from non-steering frames.</summary>
@@ -86,6 +92,21 @@ namespace OmniKey.Windows
             /// byte-identical.</summary>
             [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             public bool? supports_skill_status { get; set; }
+
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public bool? supports_git_diff { get; set; }
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public bool? supports_git_turn_diff { get; set; }
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public bool? supports_agent_patches { get; set; }
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public bool? supports_filesystem_diff { get; set; }
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public GitDiffRequest? git_diff_request { get; set; }
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public GitDiffResponse? git_diff_response { get; set; }
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public SavedSessionDiff? session_diff { get; set; }
         }
     }
 }

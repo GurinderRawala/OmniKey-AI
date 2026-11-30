@@ -1,4 +1,5 @@
 <Page
+    xmlns:controls="clr-namespace:OmniKey.Windows.Controls"
     x:Class="OmniKey.Windows.Views.Pages.ScheduledJobsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -88,7 +89,7 @@
                 Grid.Column="0"
                 Padding="6"
                 Background="{StaticResource Nord.PanelBackgroundBrush}"
-                CornerRadius="14">
+                CornerRadius="{DynamicResource Nord.CardRadius}">
                 <Border.Effect>
                     <DropShadowEffect
                         BlurRadius="22"
@@ -186,7 +187,7 @@
                 Grid.Column="2"
                 Padding="20"
                 Background="{StaticResource Nord.PanelBackgroundBrush}"
-                CornerRadius="14">
+                CornerRadius="{DynamicResource Nord.CardRadius}">
                 <Border.Effect>
                     <DropShadowEffect
                         BlurRadius="22"
@@ -282,7 +283,7 @@
                                 Background="{StaticResource Nord.EditorBackgroundBrush}"
                                 BorderBrush="{StaticResource Nord.BorderBrush}"
                                 BorderThickness="1"
-                                CornerRadius="8">
+                                CornerRadius="{DynamicResource Nord.CardRadius}">
                                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
                                     <TextBlock
                                         Margin="0,0,10,0"
@@ -305,7 +306,7 @@
                             Margin="0,0,0,12"
                             Padding="12,10"
                             Background="{StaticResource Nord.EditorBackgroundBrush}"
-                            CornerRadius="8">
+                            CornerRadius="{DynamicResource Nord.CardRadius}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -358,23 +359,15 @@
                                 FontWeight="SemiBold"
                                 Foreground="{StaticResource Nord.SecondaryTextBrush}"
                                 Text="PROMPT" />
-                            <Border
+                            <Border Padding="12"
                                 Grid.Row="1"
                                 BorderBrush="{StaticResource Nord.BorderBrush}"
                                 BorderThickness="1"
-                                CornerRadius="8">
-                                <ui:TextBox
-                                    AcceptsReturn="True"
-                                    AcceptsTab="True"
-                                    Background="{StaticResource Nord.EditorBackgroundBrush}"
-                                    BorderThickness="0"
-                                    FontFamily="{StaticResource OK.MonoFontFamily}"
-                                    FontSize="13"
-                                    Foreground="{StaticResource Nord.PrimaryTextBrush}"
-                                    PlaceholderText="What should the assistant do when this job runs?"
-                                    Text="{Binding EditorPrompt, UpdateSourceTrigger=PropertyChanged}"
-                                    TextWrapping="Wrap"
-                                    VerticalScrollBarVisibility="Auto" />
+                                CornerRadius="{DynamicResource Nord.CardRadius}">
+                                <controls:MarkdownInput Style="{StaticResource OK.TaskInstructionsEditorStyle}"
+                                        MinHeight="220"
+                                        PlaceholderText="What should the assistant do when this job runs?"
+                                        Source="{Binding EditorPrompt, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             </Border>
                         </Grid>
 
