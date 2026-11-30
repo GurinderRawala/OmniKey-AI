@@ -451,14 +451,14 @@
                     <Expander.Header>
                         <Grid HorizontalAlignment="Stretch">
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <Path x:Name="ToolRunningPulse" Width="24" Height="14" Margin="0,0,7,0" VerticalAlignment="Center"
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <Path x:Name="ToolRunningPulse" Grid.Column="1" Width="24" Height="14" Margin="8,2,0,0" HorizontalAlignment="Right" VerticalAlignment="Top"
                                   Data="M0,7 L5,7 L8,3 L11,12 L14,1 L17,7 L24,7" Stretch="Fill"
                                   Stroke="{DynamicResource Nord.AccentBlueBrush}" StrokeThickness="1.5"
                                   StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                   AutomationProperties.Name="Agent turn in progress">
                                 <Path.Style><Style TargetType="Path">
-                                    <Setter Property="Visibility" Value="Hidden"/>
+                                    <Setter Property="Visibility" Value="Collapsed"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsTurnInProgress}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
                                         <MultiDataTrigger>
@@ -482,9 +482,9 @@
                                 </Style></Path.Style>
                                 <Path.RenderTransform><TranslateTransform/></Path.RenderTransform>
                             </Path>
-                            <TextBlock Grid.Column="1" Text="{Binding ToolDisclosureLabel}" FontSize="11.5" VerticalAlignment="Center"
+                            <TextBlock Text="{Binding ToolDisclosureLabel}" FontSize="11.5" VerticalAlignment="Center"
                                        Foreground="{DynamicResource Nord.PrimaryTextBrush}" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,4,0,0" Text="{Binding ToolDisclosureCommand}"
+                            <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Margin="0,4,0,0" Text="{Binding ToolDisclosureCommand}"
                                        FontFamily="{StaticResource OK.MonoFontFamily}" FontSize="11" MaxHeight="32"
                                        TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nord.SecondaryTextBrush}"
                                        Visibility="{Binding HasToolDisclosureCommand, Converter={StaticResource BooleanToVisibilityConverter}}"/>
