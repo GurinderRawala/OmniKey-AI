@@ -666,10 +666,9 @@
                         Text="{Binding GroupName}"
                         TextTrimming="CharacterEllipsis" />
                     <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="8,0,0,0">
-                        <Ellipse Width="6" Height="6" Margin="0,0,6,0" Fill="{StaticResource Nord.AccentBrush}" ToolTip="Current group"
+                        <Ellipse Width="6" Height="6" Margin="0,0,6,0" Fill="{DynamicResource Nord.AccentBlueBrush}" ToolTip="Selected session group"
                                  Visibility="{Binding IsActive, Converter={StaticResource BooleanToVisibilityConverter}}" AutomationProperties.Name="Current group" />
-                        <Ellipse Width="6" Height="6" Fill="{DynamicResource Nord.AccentBlueBrush}" VerticalAlignment="Center" ToolTip="Group has a running session"
-                                         Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibilityConverter}}" AutomationProperties.Name="Group has a running session" />
+
                     </StackPanel>
                     <TextBlock
                         Grid.Column="3"
@@ -747,17 +746,32 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <!-- Selected or running sessions use a quiet blue dot. -->
+                    <Border Grid.Column="0" Width="3" Margin="0,5" CornerRadius="1.5" Background="{DynamicResource Nord.AccentBlueBrush}"
+                            Visibility="{Binding IsActive, Converter={StaticResource BooleanToVisibilityConverter}}" AutomationProperties.Name="Selected session"/>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse Width="6" Height="6" Margin="8,0,0,0" Fill="{DynamicResource Nord.AccentBlueBrush}" VerticalAlignment="Center"
-                                         ToolTip="Selected or running session" AutomationProperties.Name="Selected or running session">
-                            <Ellipse.Style><Style TargetType="Ellipse"><Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsActive}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
-                                    <DataTrigger Binding="{Binding IsRunning}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
-                                </Style.Triggers>
-                            </Style></Ellipse.Style>
-                        </Ellipse>
+                        <Path x:Name="SessionHeartbeat" Width="18" Height="11" Margin="7,0,0,0" VerticalAlignment="Center"
+                              Data="M0,6 L4,6 L6,2 L8,10 L11,0 L13,6 L18,6" Stretch="Fill"
+                              Stroke="{DynamicResource Nord.AccentBlueBrush}" StrokeThickness="1.4" StrokeLineJoin="Round"
+                              ToolTip="Session is running" AutomationProperties.Name="Session is running"
+                              Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <Path.RenderTransform><TranslateTransform/></Path.RenderTransform>
+                            <Path.Style><Style TargetType="Path"><Style.Triggers>
+                                <MultiDataTrigger><MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsRunning}" Value="True"/>
+                                    <Condition Binding="{Binding IsVisible, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                    <Condition Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
+                                <MultiDataTrigger.EnterActions><BeginStoryboard Name="SessionBeat"><Storyboard RepeatBehavior="Forever">
+                                    <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)">
+                                        <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0"/><LinearDoubleKeyFrame KeyTime="0:0:0.25" Value="-1.5"/>
+                                        <LinearDoubleKeyFrame KeyTime="0:0:0.4" Value="1.5"/><LinearDoubleKeyFrame KeyTime="0:0:0.55" Value="0"/>
+                                        <LinearDoubleKeyFrame KeyTime="0:0:1.2" Value="0"/>
+                                    </DoubleAnimationUsingKeyFrames>
+                                </Storyboard></BeginStoryboard></MultiDataTrigger.EnterActions>
+                                <MultiDataTrigger.ExitActions><RemoveStoryboard BeginStoryboardName="SessionBeat"/></MultiDataTrigger.ExitActions>
+                                </MultiDataTrigger>
+                            </Style.Triggers></Style></Path.Style>
+                        </Path>
                         <ui:SymbolIcon Margin="8,0,0,0" Width="14" FontSize="10" Foreground="{StaticResource Nord.AccentBrush}" Symbol="Pin24"
                                        Visibility="{Binding IsPinned, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     </StackPanel>

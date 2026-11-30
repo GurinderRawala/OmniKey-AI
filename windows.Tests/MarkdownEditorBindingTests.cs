@@ -19,8 +19,9 @@ public sealed class MarkdownEditorBindingTests
         var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", "ChatPage.xaml"));
         var template = doc.Descendants().Single(e => (string?)e.Attribute(X + "Key") == key);
         Assert.DoesNotContain(template.Descendants(), e => e.Name.LocalName == "ProgressRing");
-        Assert.Contains(template.Descendants(), e => e.Name.LocalName == "Ellipse" && (string?)e.Attribute("Fill") == "{DynamicResource Nord.AccentBlueBrush}");
-        Assert.Contains(template.Descendants().Attributes(), a => a.Value.Contains("Binding IsRunning"));
+        if (key == "SessionGroupHeaderTemplate") Assert.Single(template.Descendants(), e => e.Name.LocalName == "Ellipse");
+        else Assert.Contains(template.Descendants(), e => e.Name.LocalName == "Path" && (string?)e.Attribute("Visibility") == "{Binding IsRunning, Converter={StaticResource BooleanToVisibilityConverter}}");
+        if (key == "SessionRowTemplate") Assert.Contains(template.Descendants().Attributes(), a => a.Value.Contains("Binding IsRunning"));
         Assert.Contains(template.Descendants().Attributes(), a => a.Value.Contains("Binding IsActive"));
     }
 
