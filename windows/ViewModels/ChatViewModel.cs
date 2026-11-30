@@ -45,7 +45,7 @@ namespace OmniKey.Windows.ViewModels
         public ObservableCollection<object> SessionRows { get; } = new();
         private int _visibleSessionCount = SidebarSessionPagination.PageSize;
         private (string Query, string? Group) _sessionPageFilter;
-        public bool HasMoreSessions => _model.FilteredSessions.Count > _visibleSessionCount;
+        public bool HasMoreSessions => _model.FilteredSessions.Count(s => !_collapsedGroups.GetValueOrDefault(s.GroupName ?? "")) > _visibleSessionCount;
         [RelayCommand(CanExecute = nameof(HasMoreSessions))]
         private void ShowMoreSessions()
         {
@@ -1081,7 +1081,7 @@ namespace OmniKey.Windows.ViewModels
         {
             var filter = (_model.SessionSearchQuery, _model.SelectedGroup?.GroupName);
             if (_sessionPageFilter != filter) { _visibleSessionCount = SidebarSessionPagination.PageSize; _sessionPageFilter = filter; }
-            var page = visible.Take(_visibleSessionCount).ToList();
+            var page = visible;
             OnPropertyChanged(nameof(HasMoreSessions));
             ShowMoreSessionsCommand.NotifyCanExecuteChanged();
             SessionRows.Clear();
@@ -1114,17 +1114,19 @@ namespace OmniKey.Windows.ViewModels
             bool hasNamedGroup = orderedKeys.Exists(k => !string.IsNullOrEmpty(k));
             bool injectHeaders = hasNamedGroup;
 
+            int remaining = _visibleSessionCount;
             foreach (var key in orderedKeys)
             {
                 var sessions = bucket[key];
+                bool groupCollapsed = _collapsedGroups.GetValueOrDefault(key);
+                if (remaining == 0 && !groupCollapsed) continue;
 
                 if (injectHeaders)
                 {
-                    // Newly discovered groups start collapsed (mirrors
-                    // macOS). Groups the user has already toggled keep
-                    // their stored state.
+                    // New groups start expanded so a page contains actual chats.
+                    // Explicit user collapse choices survive refreshes.
                     if (_seenGroups.Add(key) && !_collapsedGroups.ContainsKey(key))
-                        _collapsedGroups[key] = true;
+                        _collapsedGroups[key] = false;
 
                     bool collapsed = _collapsedGroups.TryGetValue(key, out var c) && c;
                     var header = new SessionGroupHeaderRow
@@ -1147,9 +1149,14 @@ namespace OmniKey.Windows.ViewModels
                     if (collapsed) continue;
                 }
 
-                foreach (var s in sessions)
+                foreach (var s in sessions.Take(remaining))
+                {
                     SessionRows.Add(s);
+                    remaining--;
+                }
             }
+            OnPropertyChanged(nameof(HasMoreSessions));
+            ShowMoreSessionsCommand.NotifyCanExecuteChanged();
         }
     }
 

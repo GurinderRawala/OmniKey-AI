@@ -21,6 +21,7 @@ public partial class ChatDiffPanel : UserControl, IDisposable
     private int _revision;
     private string? _displayedSession;
     private string? _turnKey;
+    private bool? _allFilesExpanded;
     private readonly DispatcherTimer _filterDebounce = new() { Interval = TimeSpan.FromMilliseconds(120) };
     public event EventHandler? CloseRequested;
 
@@ -46,6 +47,8 @@ public partial class ChatDiffPanel : UserControl, IDisposable
         _request?.Cancel(); ++_revision; _selection = null; _displayedSession = null; _turnKey = null;
         _filterDebounce.Stop();
         FileSearch.Clear();
+        _allFilesExpanded = null;
+        UpdateAllFilesButton(false);
         Browser.Visibility = Visibility.Hidden;
         if (Browser.CoreWebView2 is not null) { _allowInlineNavigation = true; Browser.NavigateToString("<html></html>"); }
         Notice.Text = "Select a turn to view changes."; Notice.Visibility = Visibility.Visible;
@@ -69,6 +72,9 @@ public partial class ChatDiffPanel : UserControl, IDisposable
             {
                 await Browser.ExecuteScriptAsync(DiffViewerScript.EnhanceScrolling);
                 await ApplyFilterAsync();
+                if (_allFilesExpanded is bool expanded)
+                    await Browser.ExecuteScriptAsync(DiffViewerScript.SetAllFilesExpanded(expanded));
+                UpdateAllFilesButton(true);
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException or ObjectDisposedException) { }
         };
@@ -99,6 +105,7 @@ public partial class ChatDiffPanel : UserControl, IDisposable
             if (!selected.UseSaved && !selected.HasPatch)
             {
                 Browser.Visibility = Visibility.Hidden;
+                UpdateAllFilesButton(false);
                 Notice.Visibility = Visibility.Visible;
                 Notice.Text = selected.Live?.Detail ?? selected.Saved?.Detail ?? "No file changes captured.";
                 return;
@@ -155,6 +162,28 @@ public partial class ChatDiffPanel : UserControl, IDisposable
     {
         if (_disposed || Browser.CoreWebView2 is null) return;
         try { await Browser.ExecuteScriptAsync(DiffViewerScript.Filter(FileSearch.Text ?? "")); }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException or ObjectDisposedException) { }
+    }
+
+    private void UpdateAllFilesButton(bool enabled)
+    {
+        AllFilesButton.IsEnabled = enabled;
+        string label = _allFilesExpanded == true ? "Collapse all files" : "Expand all files";
+        AllFilesButton.ToolTip = label;
+        System.Windows.Automation.AutomationProperties.SetName(AllFilesButton, label);
+        AllFilesIcon.Symbol = _allFilesExpanded == true ? Wpf.Ui.Controls.SymbolRegular.ChevronUp24 : Wpf.Ui.Controls.SymbolRegular.ChevronDown24;
+    }
+
+    private async void ToggleAllFilesClicked(object sender, RoutedEventArgs e)
+    {
+        if (_disposed || Browser.CoreWebView2 is null) return;
+        bool expanded = _allFilesExpanded != true;
+        try
+        {
+            await Browser.ExecuteScriptAsync(DiffViewerScript.SetAllFilesExpanded(expanded));
+            _allFilesExpanded = expanded;
+            UpdateAllFilesButton(true);
+        }
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException or ObjectDisposedException) { }
     }
 

@@ -348,7 +348,7 @@
                                     <controls:MarkdownInput
                                             MinHeight="90"
                                             AcceptsTab="True"
-                                            Background="{StaticResource Nord.EditorBackgroundBrush}"
+                                            Background="Transparent"
                                             BorderThickness="0"
                                             FontFamily="{StaticResource OK.MonoFontFamily}"
                                             FontSize="{StaticResource OK.Font.Body}"
@@ -389,7 +389,7 @@
                                     <controls:MarkdownInput
                                             MinHeight="90"
                                             AcceptsTab="True"
-                                            Background="{StaticResource Nord.EditorBackgroundBrush}"
+                                            Background="Transparent"
                                             BorderThickness="0"
                                             FontFamily="{StaticResource OK.MonoFontFamily}"
                                             FontSize="{StaticResource OK.Font.Body}"

@@ -141,7 +141,7 @@
                     BorderThickness="1"
                     CornerRadius="{DynamicResource Nord.CardRadius}">                    <controls:MarkdownInput
                             AcceptsTab="True"
-                            Background="{StaticResource Nord.EditorBackgroundBrush}"
+                            Background="Transparent"
                             BorderThickness="0"
                             FontFamily="{StaticResource OK.MonoFontFamily}"
                             FontSize="13"

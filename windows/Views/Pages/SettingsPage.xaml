@@ -641,20 +641,22 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
-                                    <TextBlock Margin="0,0,0,5" Text="Access method" />
+                                    <TextBlock Margin="0,0,0,5" Text="Access method" Foreground="{DynamicResource Nord.PrimaryTextBrush}" />
                                     <ComboBox
+                                        Foreground="{DynamicResource Nord.PrimaryTextBrush}" Background="{DynamicResource Nord.PanelBackgroundBrush}"
                                         ItemsSource="{Binding BrowserAccessMethodOptions}"
                                         SelectedItem="{Binding SelectedBrowserAccessMethod, Mode=TwoWay}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Margin="0,0,0,5" Text="Browser" />
+                                    <TextBlock Margin="0,0,0,5" Text="Browser" Foreground="{DynamicResource Nord.PrimaryTextBrush}" />
                                     <ComboBox
+                                        Foreground="{DynamicResource Nord.PrimaryTextBrush}" Background="{DynamicResource Nord.PanelBackgroundBrush}"
                                         ItemsSource="{Binding InstalledBrowserOptions}"
                                         SelectedItem="{Binding SelectedBrowserName, Mode=TwoWay}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="4">
-                                    <TextBlock Margin="0,0,0,5" Text="Debug profile name" />
-                                    <TextBox Text="{Binding BrowserProfileName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Margin="0,0,0,5" Text="Debug profile name" Foreground="{DynamicResource Nord.PrimaryTextBrush}" />
+                                    <TextBox Background="Transparent" Foreground="{DynamicResource Nord.PrimaryTextBrush}" Text="{Binding BrowserProfileName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
                             </Grid>
                             <TextBlock

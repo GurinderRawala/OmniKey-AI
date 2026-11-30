@@ -19,6 +19,21 @@
     mc:Ignorable="d">
 
     <Page.Resources>
+        <Style x:Key="Chat.GitHubButtonStyle" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{DynamicResource Nord.PrimaryTextBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToggleButton">
+                <Border x:Name="Chrome" CornerRadius="{DynamicResource Nord.DisclosureRadius}" Padding="{TemplateBinding Padding}" BorderThickness="1" BorderBrush="{DynamicResource Nord.BorderBrush}" Background="{DynamicResource Nord.PanelBackgroundBrush}">
+                    <ContentPresenter VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
+                </Border>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Nord.EditorBackgroundBrush}"/></Trigger>
+                    <Trigger Property="IsChecked" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Nord.AccentBlueBrush}"/></Trigger>
+                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Nord.AccentBlueBrush}"/></Trigger>
+                    <Trigger Property="IsPressed" Value="True"><Setter TargetName="Chrome" Property="Opacity" Value="0.75"/></Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value></Setter>
+        </Style>
         <!--
             All chat surface brushes now live in Themes/NordTheme.xaml so
             every page stays in lockstep. Active session indicator uses the
@@ -979,9 +994,15 @@
                         Margin="0,0,10,0"
                         IsIndeterminate="True"
                         Visibility="{Binding IsLoadingHistory, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                <ToggleButton MaxWidth="180" x:Name="SessionPullRequestsButton" Margin="8,0,0,0" VerticalAlignment="Center" Padding="10,5" Content="{Binding SessionPullRequestsLabel}"
+                <ToggleButton MaxWidth="180" x:Name="SessionPullRequestsButton" Margin="8,0,0,0" VerticalAlignment="Center" Padding="10,6" Style="{StaticResource Chat.GitHubButtonStyle}"
                               ToolTip="GitHub repository and session pull requests" AutomationProperties.Name="{Binding SessionPullRequestsLabel}"
-                              Visibility="{Binding HasGitHubInfo, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                              Visibility="{Binding HasGitHubInfo, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="Branch24" FontSize="14" Margin="0,0,6,0" Foreground="{DynamicResource Nord.AccentBlueBrush}"/>
+                        <TextBlock Text="{Binding SessionPullRequestsLabel}" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="130"/>
+                        <ui:SymbolIcon Symbol="ChevronDown16" FontSize="10" Margin="6,0,0,0"/>
+                    </StackPanel>
+                </ToggleButton>
                 </StackPanel>
 
                 <Popup x:Name="SessionPullRequestsPopup" PlacementTarget="{Binding ElementName=SessionPullRequestsButton}" Placement="Bottom"
@@ -990,17 +1011,22 @@
                     <Border Width="360" Padding="14" Margin="0,6,0,0" CornerRadius="{DynamicResource Nord.CardRadius}" BorderThickness="1"
                             Background="{StaticResource Nord.PanelBackgroundBrush}" BorderBrush="{StaticResource Nord.BorderBrush}">
                         <StackPanel>
-                            <Button HorizontalContentAlignment="Left" Padding="6" Command="{Binding OpenGitHubCommand}" CommandParameter="{Binding GitHubRepositoryUrl}">
+                            <Button Style="{StaticResource OK.ChangesButtonStyle}" HorizontalContentAlignment="Left" Padding="8" Command="{Binding OpenGitHubCommand}" CommandParameter="{Binding GitHubRepositoryUrl}">
                                 <TextBlock Text="{Binding GitHubInfo.Repository}" TextTrimming="CharacterEllipsis" />
                             </Button>
                             <TextBlock Margin="6,4,6,10" Text="{Binding GitHubInfo.Branch}" Foreground="{StaticResource Nord.SecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
                             <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <ItemsControl ItemsSource="{Binding GitHubInfo.PullRequests}">
                                     <ItemsControl.ItemTemplate><DataTemplate>
-                                        <Button Margin="0,0,0,5" Padding="8" HorizontalContentAlignment="Stretch"
+                                        <Button Style="{StaticResource OK.ChangesButtonStyle}" Margin="0,0,0,6" Padding="10" HorizontalContentAlignment="Stretch"
                                                 Command="{Binding DataContext.OpenGitHubCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                 CommandParameter="{Binding Url}" ToolTip="{Binding Url}" AutomationProperties.Name="{Binding Title}">
-                                            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                                            <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                <ui:SymbolIcon Symbol="Branch24" Foreground="{DynamicResource Nord.AccentGreenBrush}" Margin="0,0,10,0" FontSize="16"/>
+                                                <StackPanel Grid.Column="1"><TextBlock Text="{Binding Number, StringFormat=PR #{0}}" Foreground="{DynamicResource Nord.SecondaryTextBrush}" FontSize="10"/>
+                                                <TextBlock Text="{Binding Title}" Foreground="{DynamicResource Nord.PrimaryTextBrush}" TextWrapping="Wrap" FontSize="12"/></StackPanel>
+                                                <ui:SymbolIcon Grid.Column="2" Symbol="ArrowUpRight24" FontSize="12" Margin="8,0,0,0" Foreground="{DynamicResource Nord.SecondaryTextBrush}"/>
+                                            </Grid>
                                         </Button>
                                     </DataTemplate></ItemsControl.ItemTemplate>
                                 </ItemsControl>

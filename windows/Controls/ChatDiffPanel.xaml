@@ -17,6 +17,10 @@
            Style="{StaticResource OK.ChangesButtonStyle}" ToolTip="Refresh changes" AutomationProperties.Name="Refresh changes">
     <ui:SymbolIcon Symbol="ArrowClockwise24" FontSize="15"/>
    </Button>
+   <Button x:Name="AllFilesButton" DockPanel.Dock="Right" Click="ToggleAllFilesClicked" Width="30" Height="30" Margin="0,0,8,0" Padding="5"
+           Style="{StaticResource OK.ChangesButtonStyle}" ToolTip="Expand all files" AutomationProperties.Name="Expand all files" IsEnabled="False">
+    <ui:SymbolIcon x:Name="AllFilesIcon" Symbol="ChevronDown24" FontSize="15"/>
+   </Button>
    <TextBlock Text="Changes" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Nord.PrimaryTextBrush}" VerticalAlignment="Center"/>
   </DockPanel>
   <StackPanel Grid.Row="1" Margin="0,0,0,10">

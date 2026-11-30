@@ -13,10 +13,12 @@ public sealed class ChatLayoutPolishTests
     [InlineData(int.MaxValue,int.MaxValue,int.MaxValue)]
     public void SessionPaginationRevealsTenMore(int total,int current,int expected) => Assert.Equal(expected,SidebarSessionPagination.NextCount(total,current));
     [Fact]
-    public void SidebarAppliesLimitBeforeGroupingAndResetsForFilter()
+    public void SidebarAppliesLimitToExpandedSessionsAndResetsForFilter()
     {
         string source=File.ReadAllText(Path.Combine(Root(),"windows","ViewModels","ChatViewModel.cs"));
-        Assert.Contains("var page = visible.Take(_visibleSessionCount).ToList()",source);
+        Assert.Contains("int remaining = _visibleSessionCount",source);
+        Assert.Contains("sessions.Take(remaining)",source);
+        Assert.Contains("if (collapsed) continue",source);
         Assert.Contains("foreach (var s in page)",source);
         Assert.Contains("_sessionPageFilter != filter",source);
         Assert.Contains("ShowMoreSessionsCommand.NotifyCanExecuteChanged()",source);

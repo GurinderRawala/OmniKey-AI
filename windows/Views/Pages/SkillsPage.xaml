@@ -587,7 +587,7 @@
                                         MaxHeight="520"
                                         AcceptsTab="False"
                                         AutomationProperties.Name="Instructions"
-                                        Background="{StaticResource Nord.EditorBackgroundBrush}"
+                                        Background="Transparent"
                                         BorderThickness="0"
                                         FontFamily="{StaticResource OK.MonoFontFamily}"
                                         FontSize="{StaticResource OK.Font.Body}"

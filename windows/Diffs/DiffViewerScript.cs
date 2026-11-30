@@ -27,6 +27,9 @@ internal static class DiffViewerScript
         })();
         """;
 
+    internal static string SetAllFilesExpanded(bool expanded) =>
+        "document.querySelectorAll('details.file').forEach(file => file.open = " + (expanded ? "true" : "false") + ");";
+
     // Pierre's declarative shadow DOM needs its own rules. Outer-page styles
     // cannot fix unified code scrollports inside that boundary. Apply to each
     // newly rendered document so older installed backends also benefit.
