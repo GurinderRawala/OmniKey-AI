@@ -7,6 +7,16 @@ internal static class DiffViewerScript
 {
     // JSON encoding is required: filenames/search strings are data, never script.
     internal static string Filter(string query) => "(() => { const query = " + JsonSerializer.Serialize(query) + ";" + """
+        // Author display:block rules override the browser's default [hidden].
+        // Scope the stronger rule to native-filtered elements, including the
+        // empty-state paragraph; do not alter the renderer's other disclosures.
+        let visibilityStyle = document.getElementById('native-filter-style');
+        if (!visibilityStyle) {
+            visibilityStyle = document.createElement('style');
+            visibilityStyle.id = 'native-filter-style';
+            visibilityStyle.textContent = 'details.file[hidden],section.repo[hidden],#native-filter-empty[hidden]{display:none!important}';
+            document.head.appendChild(visibilityStyle);
+        }
         let matches = 0;
         const needle = query.trim().toLocaleLowerCase();
         document.querySelectorAll('details.file').forEach(file => {

@@ -46,4 +46,11 @@ public sealed class DiffPanelPolishTests
         Assert.Contains("await ApplyFilterAsync()", source);
         Assert.Contains("JsonSerializer.Serialize", File.ReadAllText(Path.Combine(Root(), "windows", "Diffs", "DiffViewerScript.cs")));
     }
-}
+    [Fact]
+    public void FilterVisibilityOverridesRendererDisplayRulesOnlyForFilteredElements()
+    {
+        string script = DiffViewerScript.Filter("test.cs");
+        Assert.Contains("details.file[hidden],section.repo[hidden],#native-filter-empty[hidden]{display:none!important}", script);
+        Assert.Contains("getElementById('native-filter-style')", script);
+        Assert.Contains("document.head.appendChild(visibilityStyle)", script);
+    }}
