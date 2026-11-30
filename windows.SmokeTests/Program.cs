@@ -25,6 +25,7 @@ internal static class Program
         Window? window = null;
         try
         {
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
             var page = new ChatPage();
             // Keep the real UI and bindings, but do not call the daemon or navigate.
             var onLoaded = (RoutedEventHandler)Delegate.CreateDelegate(typeof(RoutedEventHandler), page,
@@ -35,6 +36,7 @@ internal static class Program
             Pump();
             Console.WriteLine("Initial page rendered.");
             ExerciseSend(page, window);
+            ExerciseProjection(page, window);
             Console.WriteLine("PASS: send, running tools, resize and completion render without dispatcher errors.");
             return 0;
         }
@@ -109,4 +111,35 @@ internal static class Program
         Set(vm, "IsRunning", false);
         Pump();
     }
+    private static void ExerciseProjection(ChatPage page, Window window)
+    {
+        var model = Type("ChatModel").GetField("Shared", BindingFlags.Static | BindingFlags.Public)!.GetValue(null)!;
+        var state = Activator.CreateInstance(Type("ChatSessionState"), nonPublic: true)!;
+        string id = Guid.NewGuid().ToString();
+        var session = Activator.CreateInstance(Type("AgentSessionInfo"), nonPublic: true)!;
+        Set(session, "Id", id); Set(session, "Title", "Projected chat"); Set(session, "GroupName", "Test project");
+        ((IDictionary)model.GetType().GetField("_states", All)!.GetValue(model)!)[id] = state;
+        ((IList)model.GetType().GetProperty("Sessions")!.GetValue(model)!).Add(session);
+        model.GetType().GetField("_activeSessionId", All)!.SetValue(model, id);
+        Set(model, "IsRunning", true); Set(state, "IsRunning", true);
+        var messages = (IList)state.GetType().GetProperty("Messages")!.GetValue(state)!;
+        Set(model, "Messages", messages);
+        var vm = page.DataContext;
+        var project = vm.GetType().GetMethod("ProjectFromModel", All)!;
+        for (int i = 0; i < 12; i++)
+        {
+            string text = i % 2 == 0 ? "Hello there" : "# Long message\n\n" + new string('x', 2000) + "\n\n```cs\nvar x = 1;\n```";
+            Set(vm, "InputText", text);
+            Pump();
+            messages.Add(Type("ChatMessage").GetMethod("User", BindingFlags.Static | BindingFlags.Public)!.Invoke(null, new object[] { text, false })!);
+            messages.Add(Type("ChatMessage").GetMethod("Assistant", BindingFlags.Static | BindingFlags.Public)!.Invoke(null, null)!);
+            Set(vm, "InputText", "");
+            project.Invoke(vm, null);
+            Pump();
+            Console.WriteLine($"Projected send {i + 1} rendered.");
+            var scroll = (ScrollViewer)page.FindName("TranscriptScroll");
+            if (scroll.ActualHeight < 60 || !scroll.IsVisible) throw new InvalidOperationException("Projection collapsed the transcript.");
+        }
+    }
+
 }
