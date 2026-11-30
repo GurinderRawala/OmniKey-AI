@@ -1,5 +1,6 @@
 <Page
     xmlns:controls="clr-namespace:OmniKey.Windows.Controls"
+    xmlns:conv="clr-namespace:OmniKey.Windows.Converters"
     x:Class="OmniKey.Windows.Views.Pages.ChatPage"
     x:Name="ChatPageRoot"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -19,6 +20,7 @@
     mc:Ignorable="d">
 
     <Page.Resources>
+        <conv:ChatLabelConverter x:Key="ChatLabel" />
         <Style x:Key="Chat.GitHubButtonStyle" TargetType="ToggleButton">
             <Setter Property="Foreground" Value="{DynamicResource Nord.PrimaryTextBrush}"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -669,7 +671,7 @@
                         FontSize="{StaticResource OK.Font.Eyebrow}"
                         FontWeight="SemiBold"
                         Foreground="{StaticResource Nord.SecondaryTextBrush}"
-                        Text="{Binding GroupName}"
+                        Text="{Binding GroupName, Converter={StaticResource ChatLabel}}"
                         TextTrimming="CharacterEllipsis" />
                     <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="8,0,0,0">
                         <Ellipse Width="6" Height="6" Margin="0,0,6,0" Fill="{DynamicResource Nord.AccentBlueBrush}" ToolTip="Selected session group"
@@ -788,7 +790,7 @@
                         FontFamily="{StaticResource OK.FontFamily}"
                         FontSize="{StaticResource OK.Font.BodyCompact}"
                         Foreground="{StaticResource Nord.PrimaryTextBrush}"
-                        Text="{Binding Title}"
+                        Text="{Binding Title, Converter={StaticResource ChatLabel}}"
                         TextTrimming="CharacterEllipsis" />
                     <Button Grid.Column="3" Width="26" Height="26" Margin="4,0,6,0" Padding="0"
                             Click="OnSessionActionsClick" ToolTip="Chat actions" AutomationProperties.Name="Chat actions"
@@ -1023,10 +1025,10 @@
                     <!-- Project eyebrow: uppercase tag of the active session's
                          group. Hidden when the session has no group yet
                          (older sessions, just-started "New Chat"). -->
-                    <StackPanel
+                    <Grid
                         Margin="0,0,0,3"
-                        Orientation="Horizontal"
                         Visibility="{Binding HasActiveSessionGroup, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                         <ui:SymbolIcon
                             Margin="0,0,5,0"
                             VerticalAlignment="Center"
@@ -1034,21 +1036,22 @@
                             Foreground="{StaticResource Nord.AccentPurpleBrush}"
                             Opacity="0.85"
                             Symbol="Folder24" />
-                        <TextBlock
+                        <TextBlock Grid.Column="1" MaxHeight="18" TextTrimming="CharacterEllipsis"
                             VerticalAlignment="Center"
                             FontFamily="{StaticResource OK.FontFamily}"
                             FontSize="{StaticResource OK.Font.Eyebrow}"
                             FontWeight="SemiBold"
                             Foreground="{StaticResource Nord.AccentPurpleBrush}"
                             Opacity="0.85"
-                            Text="{Binding ActiveSessionGroup, Converter={StaticResource ToUpper}}" />
-                    </StackPanel>
+                            Text="{Binding ActiveSessionGroup, Converter={StaticResource ChatLabel}, ConverterParameter=Upper}" />
+                    </Grid>
                     <TextBlock
                         FontFamily="{StaticResource OK.FontFamily}"
                         FontSize="16"
                         FontWeight="SemiBold"
                         Foreground="{StaticResource Nord.PrimaryTextBrush}"
-                        Text="{Binding ActiveSessionTitle}"
+                        Text="{Binding ActiveSessionTitle, Converter={StaticResource ChatLabel}}"
+                        ToolTip="{Binding ActiveSessionTitle}" MaxHeight="24" TextWrapping="NoWrap"
                         TextTrimming="CharacterEllipsis" />
                 </StackPanel>
                 <StackPanel
@@ -1434,7 +1437,7 @@
                                         Foreground="{StaticResource Nord.SecondaryTextBrush}"
                                         Padding="10,4,10,4"
                                         TextTrimming="CharacterEllipsis"
-                                        Text="{Binding DisplayedTaskInstructionHeading}" />
+                                        Text="{Binding DisplayedTaskInstructionHeading, Converter={StaticResource ChatLabel}}" />
                                 </StackPanel>
                             </StackPanel>
                         </Border>
@@ -1544,7 +1547,7 @@
                                         Foreground="{StaticResource Nord.SecondaryTextBrush}"
                                         Padding="10,4,10,4"
                                         TextTrimming="CharacterEllipsis"
-                                        Text="{Binding DisplayedProjectGroupName}" />
+                                        Text="{Binding DisplayedProjectGroupName, Converter={StaticResource ChatLabel}}" />
                                 </StackPanel>
                             </StackPanel>
                         </Border>

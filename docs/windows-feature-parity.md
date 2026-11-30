@@ -62,3 +62,8 @@ Closing the panel or switching sessions disposes that browser; background update
 Sending a message appends transcript rows without clearing previously displayed content.
 Task Instructions, Skills and Scheduled Jobs share the Task Instructions editor style and MarkdownInput;
 Skills keeps its save/conflict validation and a bounded editing area inside its scrolling form.
+
+Compact chat labels (session title, group, locked task instruction/project) normalize line breaks
+and whitespace for display only. The original prompt, saved title, and editor text are preserved.
+This prevents a multiline first message from turning the auto-height chat header into many lines
+and displacing the transcript and composer when a new session starts.
