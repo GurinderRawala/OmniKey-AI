@@ -36,6 +36,6 @@ public sealed class ToolActivityPaginationTests
         var rows = title.Parent!.Elements().Single(e => e.Name.LocalName == "Grid.RowDefinitions");
         Assert.Equal(2, rows.Elements().Count());
         var more = doc.Descendants().Single(e => (string?)e.Attribute("Command") == "{Binding ShowMoreToolsCommand}");
-        Assert.Contains(more.ElementsAfterSelf(), e => (string?)e.Attribute("ItemsSource") == "{Binding VisibleToolActivities}");
+        Assert.Contains(more.Parent!.ElementsAfterSelf(), e => (string?)e.Attribute("ItemsSource") == "{Binding VisibleToolActivities}");
     }
 }

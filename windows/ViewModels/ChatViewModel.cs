@@ -1139,10 +1139,14 @@ namespace OmniKey.Windows.ViewModels
                 }
 
                 foreach (var s in sessions.Take(limit)) SessionRows.Add(s);
-                if (sessions.Count > limit)
-                    SessionRows.Add(new SessionShowMoreRow(key, () =>
+                if (sessions.Count > limit || limit > SidebarSessionPagination.PageSize)
+                    SessionRows.Add(new SessionShowMoreRow(key, sessions.Count > limit, limit > SidebarSessionPagination.PageSize, () =>
                     {
                         _sessionsVisibleByGroup[key] = SidebarSessionPagination.NextCount(sessions.Count, limit);
+                        RebuildSessionRows(_model.FilteredSessions);
+                    }, () =>
+                    {
+                        _sessionsVisibleByGroup[key] = SidebarSessionPagination.PageSize;
                         RebuildSessionRows(_model.FilteredSessions);
                     }));
             }
@@ -1153,8 +1157,16 @@ namespace OmniKey.Windows.ViewModels
     {
         public string GroupName { get; }
         public string AccessibleName => "Show 10 more sessions in " + (GroupName.Length == 0 ? "Ungrouped" : GroupName);
+        public bool HasMore { get; }
+        public bool CanShowLess { get; }
+        public string ShowLessAccessibleName => "Show fewer sessions in " + (GroupName.Length == 0 ? "Ungrouped" : GroupName);
         public IRelayCommand ShowMoreCommand { get; }
-        public SessionShowMoreRow(string group, Action showMore) { GroupName = group; ShowMoreCommand = new RelayCommand(showMore); }
+        public IRelayCommand ShowLessCommand { get; }
+        public SessionShowMoreRow(string group, bool hasMore, bool canShowLess, Action showMore, Action showLess)
+        {
+            GroupName = group; HasMore = hasMore; CanShowLess = canShowLess;
+            ShowMoreCommand = new RelayCommand(showMore); ShowLessCommand = new RelayCommand(showLess);
+        }
     }
 
     /// <summary>Section header injected between groups in the sessions
@@ -1232,16 +1244,23 @@ namespace OmniKey.Windows.ViewModels
         public bool HasProgressMilestones => ProgressMilestones.Count > 0;
         public bool HasToolActivities => ToolActivities.Count > 0;
         public IEnumerable<ChatBlockRow> VisibleToolActivities => ToolActivities.Skip(ToolActivityPagination.StartIndex(ToolActivities.Count, VisibleToolCount));
+        public bool CanShowLessTools => VisibleToolCount > ToolActivityPagination.PageSize;
+        public bool IsToolRunning => ToolActivities.Any(tool => tool.IsActive);
         public bool HasMoreToolActivities => ToolActivityPagination.StartIndex(ToolActivities.Count, VisibleToolCount) > 0;
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(VisibleToolActivities))]
         [NotifyPropertyChangedFor(nameof(HasMoreToolActivities))]
+        [NotifyPropertyChangedFor(nameof(CanShowLessTools))]
+        [NotifyCanExecuteChangedFor(nameof(ShowLessToolsCommand))]
         [NotifyCanExecuteChangedFor(nameof(ShowMoreToolsCommand))]
         private int visibleToolCount = ToolActivityPagination.PageSize;
 
         [RelayCommand(CanExecute = nameof(HasMoreToolActivities))]
         private void ShowMoreTools() => VisibleToolCount = ToolActivityPagination.NextCount(ToolActivities.Count, VisibleToolCount);
+        [RelayCommand(CanExecute = nameof(CanShowLessTools))]
+        private void ShowLessTools() => VisibleToolCount = ToolActivityPagination.PageSize;
+
         public string ToolDisclosureLabel => (ToolActivities.LastOrDefault(tool => tool.IsActive) ?? ToolActivities.LastOrDefault())?.ToolStatusLabel ?? "Tool activity";
         public IEnumerable<ChatBlockRow> ProgressRows => TimelineBlocks.Where(block => block.IsReasoning);
         public bool HasSkillNotices => SkillNotices.Count > 0;

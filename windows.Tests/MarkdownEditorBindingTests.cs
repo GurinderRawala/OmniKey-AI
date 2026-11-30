@@ -150,7 +150,7 @@ public sealed class MarkdownEditorBindingTests
         foreach (string page in new[] { "ChatPage.xaml", "SettingsPage.xaml", "AgentSessionPage.xaml" })
         {
             string text = System.IO.File.ReadAllText(Path.Combine(Root(), "windows", "Views", "Pages", page));
-            Assert.Contains("OK.DisclosureButtonStyle", text);
+            Assert.Contains(page == "ChatPage.xaml" ? "OK.RoundedDisclosureStyle" : "OK.DisclosureButtonStyle", text);
         }
     }
 

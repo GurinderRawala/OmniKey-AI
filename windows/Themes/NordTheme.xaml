@@ -11,8 +11,8 @@
     -->
 
     <!-- Shared geometry: cards and compact disclosures intentionally differ. -->
-    <CornerRadius x:Key="Nord.CardRadius">16</CornerRadius>
-    <CornerRadius x:Key="Nord.DisclosureRadius">12</CornerRadius>
+    <CornerRadius x:Key="Nord.CardRadius">10</CornerRadius>
+    <CornerRadius x:Key="Nord.DisclosureRadius">8</CornerRadius>
 
     <!-- Window & panel surfaces -->
     <Color x:Key="Nord.WindowBackgroundTop.Dark">#FF1C1C1E</Color>

@@ -35,7 +35,7 @@ public sealed class ChatLayoutPolishTests
         Assert.Contains(doc.Descendants(),e=>(string?)e.Attribute("Style")=="{StaticResource OK.RoundedDisclosureStyle}");
         var theme=XDocument.Load(Path.Combine(Root(),"windows","Themes","NordTheme.xaml"));
         XNamespace x="http://schemas.microsoft.com/winfx/2006/xaml";
-        Assert.Equal("16",theme.Descendants().Single(e=>(string?)e.Attribute(x+"Key")=="Nord.CardRadius").Value);
-        Assert.Equal("12",theme.Descendants().Single(e=>(string?)e.Attribute(x+"Key")=="Nord.DisclosureRadius").Value);
+        Assert.Equal("10",theme.Descendants().Single(e=>(string?)e.Attribute(x+"Key")=="Nord.CardRadius").Value);
+        Assert.Equal("8",theme.Descendants().Single(e=>(string?)e.Attribute(x+"Key")=="Nord.DisclosureRadius").Value);
     }
 }
