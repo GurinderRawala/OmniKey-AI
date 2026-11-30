@@ -17,7 +17,6 @@ namespace OmniKey.Windows.Views.Pages
         private Guid? _diffMessageId;
         private string? _diffSessionId;
         private double? _diffWidth;
-        private Guid? _dismissedDiffMessage;
 
         /// <summary>Tracks the prior value of <see cref="ChatViewModel.IsLoadingHistory"/>
         /// so we can detect the true → false transition (history finished loading)
@@ -40,7 +39,7 @@ namespace OmniKey.Windows.Views.Pages
             Unloaded += OnPageUnloaded;
 
             ComposerInput.PreviewKeyDown += OnComposerKeyDown;
-            DiffPanel.CloseRequested += (_, _) => { _dismissedDiffMessage = _diffMessageId; CloseDiffPanel(); };
+            DiffPanel.CloseRequested += (_, _) => CloseDiffPanel();
             _vm.Messages.CollectionChanged += OnDiffMessagesChanged;
             ChatModel.Shared.StateChanged += OnDiffModelChanged;
             SizeChanged += (_, _) => UpdateDiffWidth();
@@ -56,7 +55,6 @@ namespace OmniKey.Windows.Views.Pages
         private void OnOpenChanges(object sender, RoutedEventArgs e)
         {
             if (!Diffs.DiffViewPreference.Enabled || sender is not FrameworkElement { DataContext: ChatBlockRow block }) return;
-            _dismissedDiffMessage = null;
             var message = _vm.Messages.FirstOrDefault(row => row.Source.Blocks.Contains(block.Source));
             if (message is null) return;
             _diffMessageId = message.Source.Id;
@@ -71,13 +69,7 @@ namespace OmniKey.Windows.Views.Pages
         private void RefreshDiffPanel()
         {
             if (!Diffs.DiffViewPreference.Enabled) { CloseDiffPanel(); return; }
-            if (_diffSessionId != ChatModel.Shared.ActiveSessionId) { _diffMessageId = null; _dismissedDiffMessage = null; DiffPanel.Clear(); }
-            if (_diffMessageId is null)
-            {
-                var latest = _vm.Messages.LastOrDefault(row => row.Source.Blocks.Any(b => b.LiveDiff is not null || b.SessionDiff is not null));
-                if (latest is null || latest.Source.Id == _dismissedDiffMessage) return;
-                _diffMessageId = latest.Source.Id; _diffSessionId = ChatModel.Shared.ActiveSessionId;
-            }
+            if (_diffMessageId is null) return;
             if (_diffSessionId != ChatModel.Shared.ActiveSessionId) { CloseDiffPanel(); return; }
             var row = _vm.Messages.FirstOrDefault(item => item.Source.Id == _diffMessageId);
             if (row is null) { CloseDiffPanel(); return; }
@@ -153,7 +145,7 @@ namespace OmniKey.Windows.Views.Pages
 
         private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(ChatViewModel.IsDiffViewEnabled)) { _dismissedDiffMessage = null; RefreshDiffPanel(); }
+            if (e.PropertyName == nameof(ChatViewModel.IsDiffViewEnabled)) { RefreshDiffPanel(); }
             if (e.PropertyName == nameof(ChatViewModel.GitHubInfo)) SessionPullRequestsButton.IsChecked = false;
             if (e.PropertyName == nameof(ChatViewModel.IsLoadingOlderHistory))
             {

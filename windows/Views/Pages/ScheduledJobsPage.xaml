@@ -359,7 +359,7 @@
                                 FontWeight="SemiBold"
                                 Foreground="{StaticResource Nord.SecondaryTextBrush}"
                                 Text="PROMPT" />
-                            <Border
+                            <Border Padding="12"
                                 Grid.Row="1"
                                 BorderBrush="{StaticResource Nord.BorderBrush}"
                                 BorderThickness="1"

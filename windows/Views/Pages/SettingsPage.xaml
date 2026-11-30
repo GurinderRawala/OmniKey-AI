@@ -672,7 +672,7 @@
                         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel Margin="0,0,16,0">
                                 <TextBlock Text="Diff view" Foreground="{DynamicResource Nord.PrimaryTextBrush}" FontWeight="SemiBold" FontSize="14"/>
-                                <TextBlock Text="Show captured changes beside agent chat automatically. Disable to hide the diff panel and change cards."
+                                <TextBlock Text="Allow viewing captured changes beside agent chat when you select a Changes card. Disable to hide the diff panel and change cards."
                                            Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Nord.SecondaryTextBrush}"/>
                             </StackPanel>
                             <ui:ToggleSwitch Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding PendingDiffViewEnabled, Mode=TwoWay}" AutomationProperties.Name="Enable diff view"/>

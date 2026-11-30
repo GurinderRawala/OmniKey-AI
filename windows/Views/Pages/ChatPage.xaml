@@ -319,11 +319,34 @@
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
+                    <Grid>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <FlowDocumentScrollViewer
                         Background="Transparent" BorderThickness="0" IsToolBarVisible="False"
                         HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
                         PreviewMouseWheel="OnInnerScrollableMouseWheel"
                         AutomationProperties.Name="Your message" md:Markdown.Source="{Binding Text}" />
+                <Button
+                    Margin="0,6,0,0"
+                    Grid.Row="1"
+                    AutomationProperties.Name="Copy your message"
+                    HorizontalAlignment="Right"
+                    Command="{Binding CopyVisibleTextCommand}"
+                    Style="{StaticResource Chat.CopyButtonStyle}">
+                    <Grid>
+                        <ui:SymbolIcon
+                            FontSize="14"
+                            Foreground="{StaticResource Nord.SecondaryTextBrush}"
+                            Symbol="Copy24"
+                            Visibility="{Binding JustCopied, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                        <ui:SymbolIcon
+                            FontSize="14"
+                            Foreground="{StaticResource Nord.AccentGreenBrush}"
+                            Symbol="Checkmark24"
+                            Visibility="{Binding JustCopied, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    </Grid>
+                </Button>
+                    </Grid>
                 </Border>
                 <StackPanel
                     Margin="0,6,2,0"
@@ -392,24 +415,7 @@
                         TextTrimming="CharacterEllipsis"
                         ToolTip="{Binding SteeringFailureText}" />
                 </StackPanel>
-                <Button
-                    Margin="0,6,2,0"
-                    HorizontalAlignment="Right"
-                    Command="{Binding CopyVisibleTextCommand}"
-                    Style="{StaticResource Chat.CopyButtonStyle}">
-                    <Grid>
-                        <ui:SymbolIcon
-                            FontSize="14"
-                            Foreground="{StaticResource Nord.SecondaryTextBrush}"
-                            Symbol="Copy24"
-                            Visibility="{Binding JustCopied, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
-                        <ui:SymbolIcon
-                            FontSize="14"
-                            Foreground="{StaticResource Nord.AccentGreenBrush}"
-                            Symbol="Checkmark24"
-                            Visibility="{Binding JustCopied, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                    </Grid>
-                </Button>
+
                 </StackPanel>
             </Grid>
         </DataTemplate>

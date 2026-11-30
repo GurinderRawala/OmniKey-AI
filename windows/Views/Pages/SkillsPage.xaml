@@ -578,7 +578,7 @@
                                     </ControlTemplate>
                                 </Label.Template>
                             </Label>
-                            <Border
+                            <Border Padding="12"
                                 BorderBrush="{StaticResource Nord.BorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="{DynamicResource Nord.CardRadius}">                                <controls:MarkdownInput
@@ -590,7 +590,8 @@
                                         Background="Transparent"
                                         BorderThickness="0"
                                         FontFamily="{StaticResource OK.MonoFontFamily}"
-                                        FontSize="{StaticResource OK.Font.Body}"
+                                        FontSize="13"
+                                        Foreground="{StaticResource Nord.PrimaryTextBrush}"
                                         PlaceholderText="Guidance the agent should follow when this keyword appears."
                                         IsEnabled="{Binding IsDraftEditable}"
                                         Source="{Binding EditInstructions, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
