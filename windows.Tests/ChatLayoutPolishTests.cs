@@ -16,14 +16,14 @@ public sealed class ChatLayoutPolishTests
     public void SidebarAppliesLimitToExpandedSessionsAndResetsForFilter()
     {
         string source=File.ReadAllText(Path.Combine(Root(),"windows","ViewModels","ChatViewModel.cs"));
-        Assert.Contains("int remaining = _visibleSessionCount",source);
-        Assert.Contains("sessions.Take(remaining)",source);
+        Assert.Contains("int limit = _sessionsVisibleByGroup.GetValueOrDefault",source);
+        Assert.Contains("sessions.Take(limit)",source);
         Assert.Contains("if (collapsed) continue",source);
         Assert.Contains("foreach (var s in page)",source);
         Assert.Contains("_sessionPageFilter != filter",source);
-        Assert.Contains("ShowMoreSessionsCommand.NotifyCanExecuteChanged()",source);
+        Assert.Contains("new SessionShowMoreRow",source);
         var doc=XDocument.Load(Path.Combine(Root(),"windows","Views","Pages","ChatPage.xaml"));
-        Assert.Contains(doc.Descendants(),e=>(string?)e.Attribute("Command")=="{Binding ShowMoreSessionsCommand}");
+        Assert.Contains(doc.Descendants(),e=>(string?)e.Attribute("Command")=="{Binding ShowMoreCommand}");
     }
     [Fact]
     public void SplitterAndDisclosureUseSharedGeometryAndAccessibleControls()

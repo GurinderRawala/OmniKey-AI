@@ -117,7 +117,8 @@
             </Setter>
         </Style>
 
-        <Style x:Key="Chat.ToolDisclosureStyle" TargetType="Button" BasedOn="{StaticResource OK.DisclosureButtonStyle}">
+        <Style x:Key="Chat.ToolDisclosureStyle" TargetType="Button" BasedOn="{StaticResource OK.ChangesButtonStyle}">
+            <Setter Property="FontSize" Value="11"/>
             <Setter Property="Background" Value="#244C566A" />
             <Setter Property="Padding" Value="8,7" />
             <Style.Triggers>
@@ -198,7 +199,7 @@
                     Margin="6,0,0,0"
                     HorizontalContentAlignment="Stretch"
                     VerticalAlignment="Center"
-                    BorderThickness="0"
+                    BorderThickness="1"
                     Command="{Binding ToggleCommand}"
                     Style="{StaticResource Chat.ToolDisclosureStyle}"
                     AutomationProperties.Name="{Binding ToolStatusLabel}"
@@ -897,6 +898,10 @@
                         <DataTemplate DataType="{x:Type vm:SessionGroupHeaderRow}">
                             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SessionGroupHeaderTemplate}" />
                         </DataTemplate>
+                        <DataTemplate DataType="{x:Type vm:SessionShowMoreRow}">
+                            <Button Content="Show more" Command="{Binding ShowMoreCommand}" Margin="22,6,4,10" Padding="10,6"
+                                    Style="{StaticResource OK.ChangesButtonStyle}" AutomationProperties.Name="{Binding AccessibleName}"/>
+                        </DataTemplate>
                         <DataTemplate DataType="{x:Type om:AgentSessionInfo}">
                             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SessionRowTemplate}" />
                         </DataTemplate>
@@ -927,10 +932,6 @@
                     </ListBox.ItemContainerStyle>
                 </ListBox>
             </Grid>
-            <Button Grid.Row="5" Content="Show more" Command="{Binding ShowMoreSessionsCommand}" Margin="4,8,4,0"
-                    Style="{StaticResource OK.DisclosureButtonStyle}" HorizontalAlignment="Stretch"
-                    AutomationProperties.Name="Show 10 more chat sessions"
-                    Visibility="{Binding HasMoreSessions, Converter={StaticResource BooleanToVisibilityConverter}}"/>
         </Grid>
 
         <Border Grid.Column="1" Background="{StaticResource Nord.BorderBrush}" />

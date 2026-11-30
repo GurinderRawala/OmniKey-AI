@@ -153,15 +153,15 @@
                                       FontSize="{TemplateBinding FontSize}" Padding="10,7"
                                       AutomationProperties.Name="{Binding Path=(AutomationProperties.Name), RelativeSource={RelativeSource TemplatedParent}}">
                             <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
-                                <Border x:Name="Chrome" CornerRadius="{DynamicResource Nord.DisclosureRadius}" Padding="{TemplateBinding Padding}"
+                                <Border x:Name="Chrome" CornerRadius="{DynamicResource Nord.CardRadius}" Padding="{TemplateBinding Padding}"
                                         BorderThickness="1" BorderBrush="{DynamicResource Nord.BorderBrush}" Background="{DynamicResource Nord.PanelBackgroundBrush}">
                                     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                         <ContentPresenter VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
-                                        <TextBlock x:Name="Chevron" Grid.Column="1" Text="⌄" Margin="8,0,0,0" Foreground="{TemplateBinding Foreground}"/>
+                                        <TextBlock x:Name="Chevron" Grid.Column="1" Text="&#x2304;" Margin="8,0,0,0" Foreground="{TemplateBinding Foreground}"/>
                                     </Grid>
                                 </Border>
                                 <ControlTemplate.Triggers>
-                                    <Trigger Property="IsChecked" Value="True"><Setter TargetName="Chevron" Property="Text" Value="⌃"/></Trigger>
+                                    <Trigger Property="IsChecked" Value="True"><Setter TargetName="Chevron" Property="Text" Value="&#x2303;"/></Trigger>
                                     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Nord.EditorBackgroundBrush}"/></Trigger>
                                     <Trigger Property="IsPressed" Value="True"><Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Nord.CodeBackgroundBrush}"/></Trigger>
                                     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Nord.AccentBlueBrush}"/></Trigger>

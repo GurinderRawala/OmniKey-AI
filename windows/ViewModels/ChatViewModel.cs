@@ -43,15 +43,8 @@ namespace OmniKey.Windows.ViewModels
         /// sessions; when a single group is in view, no headers are added.
         /// The sidebar ListBox binds to this so the UI stays declarative.</summary>
         public ObservableCollection<object> SessionRows { get; } = new();
-        private int _visibleSessionCount = SidebarSessionPagination.PageSize;
+        private readonly Dictionary<string, int> _sessionsVisibleByGroup = new(StringComparer.Ordinal);
         private (string Query, string? Group) _sessionPageFilter;
-        public bool HasMoreSessions => _model.FilteredSessions.Count(s => !_collapsedGroups.GetValueOrDefault(s.GroupName ?? "")) > _visibleSessionCount;
-        [RelayCommand(CanExecute = nameof(HasMoreSessions))]
-        private void ShowMoreSessions()
-        {
-            _visibleSessionCount = SidebarSessionPagination.NextCount(_model.FilteredSessions.Count, _visibleSessionCount);
-            RebuildSessionRows(_model.FilteredSessions);
-        }
 
         /// <summary>Project group picker shown in the composer toolbar.
         /// Seeded with a sentinel "No project" row so the ComboBox always
@@ -1080,10 +1073,8 @@ namespace OmniKey.Windows.ViewModels
         private void RebuildSessionRows(IList<AgentSessionInfo> visible)
         {
             var filter = (_model.SessionSearchQuery, _model.SelectedGroup?.GroupName);
-            if (_sessionPageFilter != filter) { _visibleSessionCount = SidebarSessionPagination.PageSize; _sessionPageFilter = filter; }
+            if (_sessionPageFilter != filter) { _sessionsVisibleByGroup.Clear(); _sessionPageFilter = filter; }
             var page = visible;
-            OnPropertyChanged(nameof(HasMoreSessions));
-            ShowMoreSessionsCommand.NotifyCanExecuteChanged();
             SessionRows.Clear();
             foreach (var session in visible)
             {
@@ -1114,12 +1105,10 @@ namespace OmniKey.Windows.ViewModels
             bool hasNamedGroup = orderedKeys.Exists(k => !string.IsNullOrEmpty(k));
             bool injectHeaders = hasNamedGroup;
 
-            int remaining = _visibleSessionCount;
             foreach (var key in orderedKeys)
             {
                 var sessions = bucket[key];
-                bool groupCollapsed = _collapsedGroups.GetValueOrDefault(key);
-                if (remaining == 0 && !groupCollapsed) continue;
+                int limit = _sessionsVisibleByGroup.GetValueOrDefault(key, SidebarSessionPagination.PageSize);
 
                 if (injectHeaders)
                 {
@@ -1149,15 +1138,23 @@ namespace OmniKey.Windows.ViewModels
                     if (collapsed) continue;
                 }
 
-                foreach (var s in sessions.Take(remaining))
-                {
-                    SessionRows.Add(s);
-                    remaining--;
-                }
+                foreach (var s in sessions.Take(limit)) SessionRows.Add(s);
+                if (sessions.Count > limit)
+                    SessionRows.Add(new SessionShowMoreRow(key, () =>
+                    {
+                        _sessionsVisibleByGroup[key] = SidebarSessionPagination.NextCount(sessions.Count, limit);
+                        RebuildSessionRows(_model.FilteredSessions);
+                    }));
             }
-            OnPropertyChanged(nameof(HasMoreSessions));
-            ShowMoreSessionsCommand.NotifyCanExecuteChanged();
         }
+    }
+
+    internal sealed class SessionShowMoreRow
+    {
+        public string GroupName { get; }
+        public string AccessibleName => "Show 10 more sessions in " + (GroupName.Length == 0 ? "Ungrouped" : GroupName);
+        public IRelayCommand ShowMoreCommand { get; }
+        public SessionShowMoreRow(string group, Action showMore) { GroupName = group; ShowMoreCommand = new RelayCommand(showMore); }
     }
 
     /// <summary>Section header injected between groups in the sessions
@@ -1251,7 +1248,7 @@ namespace OmniKey.Windows.ViewModels
         public IReadOnlyList<ChatBlockRow> TimelineBlocks { get; }
         public IReadOnlyList<ChatBlockRow> ThinkingBlocks { get; }
         public IReadOnlyList<ChatBlockRow> ChangeBlocks { get; private set; }
-        private Guid[] _contentBlockIds = Array.Empty<Guid>();
+        private (Guid Id, string Text)[] _contentBlocks = Array.Empty<(Guid, string)>();
         public ChatBlockRow? FinalAnswer { get; }
 
         public bool HasThinking => ThinkingBlocks.Count > 0;
@@ -1315,7 +1312,7 @@ namespace OmniKey.Windows.ViewModels
             Source = source;
             IsStreaming = isStreaming;
             Snapshot = SnapshotOf(source, isStreaming);
-            _contentBlockIds = source.Blocks.Where(b => b.Kind is not (ChatBlockKind.LiveDiff or ChatBlockKind.SessionDiff)).Select(b => b.Id).ToArray();
+            _contentBlocks = source.Blocks.Where(b => b.Kind is not (ChatBlockKind.LiveDiff or ChatBlockKind.SessionDiff)).Select(b => (b.Id, b.Text)).ToArray();
             var skills = new List<ChatBlockRow>();
             var milestones = new List<ChatBlockRow>();
             var tools = new List<ChatBlockRow>();
@@ -1357,8 +1354,8 @@ namespace OmniKey.Windows.ViewModels
         internal bool TryUpdateChanges(ChatMessage source, bool streaming)
         {
             if (streaming != IsStreaming || source.Id != Source.Id) return false;
-            var ids = source.Blocks.Where(b => b.Kind is not (ChatBlockKind.LiveDiff or ChatBlockKind.SessionDiff)).Select(b => b.Id);
-            if (!_contentBlockIds.SequenceEqual(ids)) return false;
+            var ids = source.Blocks.Where(b => b.Kind is not (ChatBlockKind.LiveDiff or ChatBlockKind.SessionDiff)).Select(b => (b.Id, b.Text));
+            if (!_contentBlocks.SequenceEqual(ids)) return false;
             var next = SnapshotOf(source, streaming);
             if (Snapshot.SteeringState != next.SteeringState || Snapshot.SteeringFailureReason != next.SteeringFailureReason || Snapshot.SteeringUnconfirmed != next.SteeringUnconfirmed) return false;
             ChangeBlocks = source.Blocks.Where(b => b.Kind is ChatBlockKind.LiveDiff or ChatBlockKind.SessionDiff).Select(b => new ChatBlockRow(b)).ToArray();

@@ -16,6 +16,7 @@ internal sealed class LiveDiffTracker : IAsyncDisposable
     private int _revision;
     private string? _lastPayload;
     private bool _completed;
+    private LiveTurnDiff? _lastVisible;
     private readonly object _captureLock = new();
 
     public LiveDiffTracker(GitDiffCollector collector, string turnId, Action<LiveTurnDiff> publish)
@@ -51,7 +52,12 @@ internal sealed class LiveDiffTracker : IAsyncDisposable
             string payload = JsonSerializer.Serialize(response);
             if (!completed && payload == _lastPayload) return;
             _lastPayload = payload;
-            _publish(LiveTurnDiff.From(_turnId, ++_revision, response, completed));
+            var snapshot = LiveTurnDiff.From(_turnId, ++_revision, response, completed);
+            if (!snapshot.HasChanges && snapshot.State is LiveDiffState.Error or LiveDiffState.Partial or LiveDiffState.Unavailable && _lastVisible is { HasChanges: true } previous)
+                snapshot = snapshot with { State = LiveDiffState.Partial, Repositories = previous.Repositories,
+                    Message = "Capture incomplete; showing the last successfully captured changes." };
+            if (snapshot.HasChanges) _lastVisible = snapshot;
+            _publish(snapshot);
             _completed = completed;
         }
     }

@@ -181,6 +181,22 @@ public sealed class GitDiffCollectorTests : IDisposable
         Assert.Empty(response.repositories);
     }
 
+    [Fact]
+    public async Task FailedFinalScanKeepsLastSuccessfulLivePatch()
+    {
+        File.WriteAllText(Path.Combine(_root,"a.txt"),"before\n"); Git("add","."); Git("commit","-m","base");
+        var collector=new GitDiffCollector();
+        await collector.CollectAsync(new(){request_id="b",phase="baseline",candidate_paths={_root}},CancellationToken.None);
+        var snapshots=new System.Collections.Generic.List<LiveTurnDiff>();
+        await using var tracker=new LiveDiffTracker(collector,"turn",snapshots.Add);
+        File.WriteAllText(Path.Combine(_root,"a.txt"),"after\n");tracker.CaptureNow();
+        Assert.True(snapshots.Last().HasChanges);
+        File.WriteAllBytes(Path.Combine(_root,"oversized.tmp"),new byte[600*1024]);
+        await tracker.CompleteAsync();
+        Assert.Equal(LiveDiffState.Partial,snapshots.Last().State);
+        Assert.Contains("+after",Assert.Single(snapshots.Last().Repositories).patch);
+    }
+
     private void Git(params string[] args)
     {
         var start = new ProcessStartInfo("git") { WorkingDirectory = _root, RedirectStandardError = true, UseShellExecute = false };

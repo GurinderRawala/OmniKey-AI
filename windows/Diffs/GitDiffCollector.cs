@@ -129,8 +129,8 @@ namespace OmniKey.Windows.Diffs
                 GitTurnBaseline? baseline = request.baselines?.FirstOrDefault(x => PathEquals(x.root, root));
                 string currentHead = (await GitAsync(root, new[] { "rev-parse", "--verify", "HEAD" }, token, true)).Trim();
                 string[] args = baseline is null
-                    ? new[] { "diff", "--binary", "--no-ext-diff", currentHead.Length > 0 ? currentHead : EmptyTree, "--", "." }
-                    : new[] { "diff", "--binary", "--no-ext-diff", baseline.head ?? EmptyTree, "--", "." };
+                    ? new[] { "diff", "--no-ext-diff", currentHead.Length > 0 ? currentHead : EmptyTree, "--", "." }
+                    : new[] { "diff", "--no-ext-diff", baseline.head ?? EmptyTree, "--", "." };
                 string patch = await GitAsync(root, args, token);
                 string untracked = await UntrackedPatchAsync(root, token, MaxPatchBytes - bytes - Encoding.UTF8.GetByteCount(patch));
                 patch += untracked;
@@ -141,7 +141,7 @@ namespace OmniKey.Windows.Diffs
                     foreach (var eligible in (request.eligible_commits ?? new()).Where(item => PathEquals(item.root, root) && item.commit == currentHead).Take(1))
                     {
                         if (!System.Text.RegularExpressions.Regex.IsMatch(eligible.commit, "^[0-9a-fA-F]{40}$")) continue;
-                        string commitPatch = await GitAsync(root, new[] { "show", "--format=", "--binary", "--no-ext-diff", eligible.commit, "--", "." }, token);
+                        string commitPatch = await GitAsync(root, new[] { "show", "--format=", "--no-ext-diff", eligible.commit, "--", "." }, token);
                         bytes += Encoding.UTF8.GetByteCount(commitPatch);
                         if (bytes > MaxPatchBytes) throw new InvalidOperationException("Changes exceed snapshot size limit.");
                         if (commitPatch.Length > 0) patches.Add(new() { root = root, patch = commitPatch, scope = "commit", commit = eligible.commit });

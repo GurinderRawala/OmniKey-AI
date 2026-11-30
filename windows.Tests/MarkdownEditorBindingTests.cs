@@ -41,7 +41,7 @@ public sealed class MarkdownEditorBindingTests
     {
         var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", "ChatPage.xaml"));
         var style = doc.Descendants().Single(e => (string?)e.Attribute(X + "Key") == "Chat.ToolDisclosureStyle");
-        Assert.Equal("{StaticResource OK.DisclosureButtonStyle}", (string?)style.Attribute("BasedOn"));
+        Assert.Equal("{StaticResource OK.ChangesButtonStyle}", (string?)style.Attribute("BasedOn"));
         Assert.Contains(style.Descendants(), e => (string?)e.Attribute("Property") == "Background" && (string?)e.Attribute("Value") == "#405E81AC");
         var template = doc.Descendants().Single(e => (string?)e.Attribute(X + "Key") == "TimelineRowTemplate");
         Assert.Contains(template.Descendants(), e => (string?)e.Attribute("Style") == "{StaticResource Chat.ToolDisclosureStyle}" && e.Attribute("Background") == null);
