@@ -48,6 +48,13 @@ namespace OmniKey.Windows.ViewModels
         private readonly Dictionary<string, int> _sessionsVisibleByGroup = new(StringComparer.Ordinal);
         private (string Query, string? Group) _sessionPageFilter;
 
+        /// <summary>Header and footer rows cached per group key. Reusing them
+        /// keeps <see cref="SessionRows"/> reference-stable across rebuilds,
+        /// which is what lets an unchanged sidebar skip the collection reset
+        /// (see <see cref="ApplySessionRows"/>).</summary>
+        private readonly Dictionary<string, SessionGroupHeaderRow> _groupHeaderRows = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, SessionShowMoreRow> _showMoreRows = new(StringComparer.Ordinal);
+
         /// <summary>Project group picker shown in the composer toolbar.
         /// Seeded with a sentinel "No project" row so the ComboBox always
         /// has a resolvable SelectedValue even before <see cref="LoadCommand"/>
@@ -1078,7 +1085,6 @@ namespace OmniKey.Windows.ViewModels
             var filter = (_model.SessionSearchQuery, _model.SelectedGroup?.GroupName);
             if (_sessionPageFilter != filter) { _sessionsVisibleByGroup.Clear(); _sessionPageFilter = filter; }
             var page = visible;
-            SessionRows.Clear();
             foreach (var session in visible)
             {
                 session.IsRunning = _model.IsSessionRunning(session.Id);
@@ -1108,6 +1114,15 @@ namespace OmniKey.Windows.ViewModels
             bool hasNamedGroup = orderedKeys.Exists(k => !string.IsNullOrEmpty(k));
             bool injectHeaders = hasNamedGroup;
 
+            // Compose into a scratch list and reuse the header / footer rows of
+            // groups that are still present, so an unchanged sidebar produces
+            // the identical sequence and the bound collection is left alone.
+            // ProjectFromModel runs on every model tick, and clearing
+            // SessionRows regenerates every container: during a streaming turn
+            // that tore down and rebuilt the running-session heartbeat several
+            // times a second, so its storyboard restarted before a single beat
+            // could finish.
+            var next = new List<object>(SessionRows.Count);
             foreach (var key in orderedKeys)
             {
                 var sessions = bucket[key];
@@ -1121,54 +1136,114 @@ namespace OmniKey.Windows.ViewModels
                         _collapsedGroups[key] = false;
 
                     bool collapsed = _collapsedGroups.TryGetValue(key, out var c) && c;
-                    var header = new SessionGroupHeaderRow
-                    {
-                        GroupName = string.IsNullOrEmpty(key) ? "Ungrouped" : key,
-                        IsCollapsed = collapsed,
-                        SessionCount = sessions.Count,
-                        IsRunning = sessions.Any(session => session.IsRunning),
-                        IsActive = sessions.Any(session => session.IsActive),
-                    };
-                    // Persist toggles back into the dictionary so the next
-                    // rebuild starts from the same state.
-                    header.ToggleRequested = () =>
-                    {
-                        _collapsedGroups[key] = header.IsCollapsed;
-                        RebuildSessionRows(_model.FilteredSessions);
-                    };
-                    SessionRows.Add(header);
+                    var header = HeaderRowFor(key);
+                    header.GroupName = string.IsNullOrEmpty(key) ? "Ungrouped" : key;
+                    header.IsCollapsed = collapsed;
+                    header.SessionCount = sessions.Count;
+                    header.IsRunning = sessions.Any(session => session.IsRunning);
+                    header.IsActive = sessions.Any(session => session.IsActive);
+                    next.Add(header);
 
                     if (collapsed) continue;
                 }
 
-                foreach (var s in sessions.Take(limit)) SessionRows.Add(s);
+                foreach (var s in sessions.Take(limit)) next.Add(s);
                 if (sessions.Count > limit || limit > SidebarSessionPagination.PageSize)
-                    SessionRows.Add(new SessionShowMoreRow(key, sessions.Count > limit, limit > SidebarSessionPagination.PageSize, () =>
-                    {
-                        _sessionsVisibleByGroup[key] = SidebarSessionPagination.NextCount(sessions.Count, limit);
-                        RebuildSessionRows(_model.FilteredSessions);
-                    }, () =>
-                    {
-                        _sessionsVisibleByGroup[key] = SidebarSessionPagination.PageSize;
-                        RebuildSessionRows(_model.FilteredSessions);
-                    }));
+                    next.Add(ShowMoreRowFor(key, sessions.Count, limit));
             }
+
+            PruneRowCaches(bucket.Keys);
+            ApplySessionRows(next);
+        }
+
+        /// <summary>The reusable header row for <paramref name="key"/>. Its
+        /// toggle callback is wired once: the closure only needs the group key,
+        /// which never changes for a cached instance.</summary>
+        private SessionGroupHeaderRow HeaderRowFor(string key)
+        {
+            if (_groupHeaderRows.TryGetValue(key, out var cached)) return cached;
+            var header = new SessionGroupHeaderRow();
+            header.ToggleRequested = () =>
+            {
+                // Persist toggles back into the dictionary so the next
+                // rebuild starts from the same state.
+                _collapsedGroups[key] = header.IsCollapsed;
+                RebuildSessionRows(_model.FilteredSessions);
+            };
+            _groupHeaderRows[key] = header;
+            return header;
+        }
+
+        /// <summary>The reusable "show more / show less" footer for
+        /// <paramref name="key"/>. Unlike the header, its callbacks depend on
+        /// the group's current size and page limit, so they are re-bound on
+        /// every rebuild.</summary>
+        private SessionShowMoreRow ShowMoreRowFor(string key, int total, int limit)
+        {
+            if (!_showMoreRows.TryGetValue(key, out var row))
+                _showMoreRows[key] = row = new SessionShowMoreRow(key);
+            row.HasMore = total > limit;
+            row.CanShowLess = limit > SidebarSessionPagination.PageSize;
+            row.ShowMoreRequested = () =>
+            {
+                _sessionsVisibleByGroup[key] = SidebarSessionPagination.NextCount(total, limit);
+                RebuildSessionRows(_model.FilteredSessions);
+            };
+            row.ShowLessRequested = () =>
+            {
+                _sessionsVisibleByGroup[key] = SidebarSessionPagination.PageSize;
+                RebuildSessionRows(_model.FilteredSessions);
+            };
+            return row;
+        }
+
+        private void PruneRowCaches(ICollection<string> liveGroups)
+        {
+            foreach (var key in _groupHeaderRows.Keys.Where(k => !liveGroups.Contains(k)).ToList())
+                _groupHeaderRows.Remove(key);
+            foreach (var key in _showMoreRows.Keys.Where(k => !liveGroups.Contains(k)).ToList())
+                _showMoreRows.Remove(key);
+        }
+
+        private void ApplySessionRows(List<object> next)
+        {
+            if (SessionRows.Count == next.Count)
+            {
+                bool unchanged = true;
+                for (int i = 0; i < next.Count; i++)
+                {
+                    if (ReferenceEquals(SessionRows[i], next[i])) continue;
+                    unchanged = false;
+                    break;
+                }
+                if (unchanged) return;
+            }
+
+            SessionRows.Clear();
+            foreach (var row in next) SessionRows.Add(row);
         }
     }
 
-    internal sealed class SessionShowMoreRow
+    /// <summary>Pagination footer for one sidebar group. The instance is
+    /// cached per group and re-used across rebuilds, so everything the
+    /// rebuild updates has to raise change notifications and the click
+    /// callbacks have to be re-assignable.</summary>
+    internal sealed partial class SessionShowMoreRow : ObservableObject
     {
         public string GroupName { get; }
         public string AccessibleName => "Show 10 more sessions in " + (GroupName.Length == 0 ? "Ungrouped" : GroupName);
-        public bool HasMore { get; }
-        public bool CanShowLess { get; }
+        [ObservableProperty] private bool hasMore;
+        [ObservableProperty] private bool canShowLess;
         public string ShowLessAccessibleName => "Show fewer sessions in " + (GroupName.Length == 0 ? "Ungrouped" : GroupName);
+        public Action? ShowMoreRequested { get; set; }
+        public Action? ShowLessRequested { get; set; }
         public IRelayCommand ShowMoreCommand { get; }
         public IRelayCommand ShowLessCommand { get; }
-        public SessionShowMoreRow(string group, bool hasMore, bool canShowLess, Action showMore, Action showLess)
+        public SessionShowMoreRow(string group)
         {
-            GroupName = group; HasMore = hasMore; CanShowLess = canShowLess;
-            ShowMoreCommand = new RelayCommand(showMore); ShowLessCommand = new RelayCommand(showLess);
+            GroupName = group;
+            ShowMoreCommand = new RelayCommand(() => ShowMoreRequested?.Invoke());
+            ShowLessCommand = new RelayCommand(() => ShowLessRequested?.Invoke());
         }
     }
 
@@ -1178,9 +1253,11 @@ namespace OmniKey.Windows.ViewModels
     /// survives session-list rebuilds.</summary>
     internal sealed partial class SessionGroupHeaderRow : ObservableObject
     {
-        public string GroupName { get; set; } = "";
-        public bool IsRunning { get; set; }
-        public bool IsActive { get; set; }
+        // Observable because the instance is cached per group and updated in
+        // place on every rebuild rather than replaced.
+        [ObservableProperty] private string groupName = "";
+        [ObservableProperty] private bool isRunning;
+        [ObservableProperty] private bool isActive;
 
         /// <summary>UI binding for the chevron glyph + the row visibility
         /// of the sessions below this header.</summary>

@@ -262,12 +262,12 @@ app.get('/windows/update', (req, res) => {
       `What's new in ${WIN_VERSION}`,
       ``,
       `Fixes`,
-      `- Windows chat now includes a right-hand live and saved diff panel.`,
-      `- Completed-turn changes remain accessible when final snapshot capture is incomplete.`,
+      `- Windows chat has a resizable right-hand diff panel with file search and expand/collapse-all.`,
+      `- Completed-turn changes remain accessible; select a Changes card to open the viewer.`,
       ``,
       `Improvements`,
       `- Shared backend rendering supports unified and split diffs in light and dark themes.`,
-      `- Improved Markdown editing, progress milestones, and compact tool history.`,
+      `- Consistent prompt editors, in-card copy actions, grouped session paging, and stable chat layout.`,
     ].join('\n'),
   });
 });

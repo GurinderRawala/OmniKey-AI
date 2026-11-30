@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Windows;
@@ -37,6 +38,7 @@ internal static class Program
             Console.WriteLine("Initial page rendered.");
             ExerciseSend(page, window);
             ExerciseProjection(page, window);
+            ExerciseRunningSidebarStream(page);
             Console.WriteLine("PASS: send, running tools, resize and completion render without dispatcher errors.");
             return 0;
         }
@@ -142,4 +144,107 @@ internal static class Program
         }
     }
 
+    /// <summary>
+    /// The sidebar renders a running-session heartbeat whose storyboard starts
+    /// while the virtualized session list is being measured. A throw there
+    /// (e.g. animating a transform the template loader froze) aborts the whole
+    /// window's layout pass, so the transcript rows stay unmeasured and the
+    /// chat reads as blank until the turn ends. Stream a turn with a running
+    /// session in a grouped sidebar and require every transcript row to keep a
+    /// real height throughout.
+    /// </summary>
+    private static void ExerciseRunningSidebarStream(ChatPage page)
+    {
+        var model = Type("ChatModel").GetField("Shared", BindingFlags.Static | BindingFlags.Public)!.GetValue(null)!;
+        var modelSessions = (IList)model.GetType().GetProperty("Sessions")!.GetValue(model)!;
+        string activeId = Guid.NewGuid().ToString();
+        for (int i = 0; i < 4; i++)
+        {
+            var info = Activator.CreateInstance(Type("AgentSessionInfo"), nonPublic: true)!;
+            Set(info, "Id", i == 0 ? activeId : Guid.NewGuid().ToString());
+            Set(info, "Title", "Heartbeat session " + i);
+            Set(info, "GroupName", "Heartbeat project");
+            modelSessions.Add(info);
+        }
+        var state = Activator.CreateInstance(Type("ChatSessionState"), nonPublic: true)!;
+        ((IDictionary)model.GetType().GetField("_states", All)!.GetValue(model)!)[activeId] = state;
+        model.GetType().GetField("_activeSessionId", All)!.SetValue(model, activeId);
+        var messages = (IList)state.GetType().GetProperty("Messages")!.GetValue(state)!;
+        Set(model, "Messages", messages);
+
+        var messageType = Type("ChatMessage");
+        var assistant = messageType.GetMethod("Assistant", BindingFlags.Static | BindingFlags.Public)!.Invoke(null, null)!;
+        messages.Add(messageType.GetMethod("User", BindingFlags.Static | BindingFlags.Public)!
+            .Invoke(null, new object[] { "Start a turn with the sidebar heartbeat running", false })!);
+        messages.Add(assistant);
+        Set(state, "IsRunning", true);
+        Set(model, "IsRunning", true);
+        var steering = state.GetType().GetProperty("Steering")!.GetValue(state)!;
+        steering.GetType().GetMethod("BeginTurn")!.Invoke(steering, new object[] { (Guid)messageType.GetProperty("Id")!.GetValue(assistant)! });
+
+        var vm = page.DataContext;
+        var project = vm.GetType().GetMethod("ProjectFromModel", All)!;
+        var blocks = (IList)messageType.GetProperty("Blocks")!.GetValue(assistant)!;
+        var kindType = Type("ChatBlockKind");
+        string[] kinds = { "AgentReasoning", "ShellCommand", "TerminalOutput" };
+        project.Invoke(vm, null);
+        Pump();
+        // The sidebar is realized once; every tick afterwards must keep the
+        // very same heartbeat elements. A new element means the rows were
+        // rebuilt mid-stream, which restarts the storyboard before a beat can
+        // finish — and is what used to reload the templates (and throw) on
+        // every streamed block.
+        var heartbeats = new HashSet<int>(HeartbeatIdentities(page));
+        if (heartbeats.Count == 0) throw new InvalidOperationException("No sidebar heartbeat was realized for the running session.");
+        for (int tick = 0; tick < 6; tick++)
+        {
+            blocks.Add(Activator.CreateInstance(Type("ChatBlock"),
+                new object?[] { Enum.Parse(kindType, kinds[tick % kinds.Length]), "streamed step " + tick, null, null })!);
+            project.Invoke(vm, null);
+            Pump();
+            RequireRenderedTranscript(page, "streaming tick " + tick);
+            int[] regenerated = HeartbeatIdentities(page).Where(id => !heartbeats.Contains(id)).ToArray();
+            if (regenerated.Length != 0)
+                throw new InvalidOperationException($"Sidebar rebuilt {regenerated.Length} session row(s) at streaming tick {tick}.");
+        }
+        blocks.Add(Activator.CreateInstance(Type("ChatBlock"),
+            new object?[] { Enum.Parse(kindType, "FinalAnswer"), "Done.", null, null })!);
+        Set(state, "IsRunning", false);
+        Set(model, "IsRunning", false);
+        project.Invoke(vm, null);
+        Pump();
+        RequireRenderedTranscript(page, "after final answer");
+        Console.WriteLine("Sidebar heartbeat streamed a full turn with the transcript still rendering.");
+    }
+
+    /// <summary>Identity of every sidebar heartbeat currently realized. Keyed
+    /// on the element itself so a regenerated container shows up as a new
+    /// entry even though it renders the same session.</summary>
+    private static IEnumerable<int> HeartbeatIdentities(ChatPage page) =>
+        Descendants((FrameworkElement)page.FindName("SessionList"))
+            .OfType<System.Windows.Shapes.Path>()
+            .Where(path => path.Name == "SessionHeartbeat")
+            .Select(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode);
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    {
+        int count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            yield return child;
+            foreach (var nested in Descendants(child)) yield return nested;
+        }
+    }
+
+    private static void RequireRenderedTranscript(ChatPage page, string stage)
+    {
+        var items = (ItemsControl)page.FindName("TranscriptItems");
+        var generator = items.ItemContainerGenerator;
+        for (int i = 0; i < items.Items.Count; i++)
+        {
+            if (generator.ContainerFromIndex(i) is not FrameworkElement container || container.ActualHeight <= 0)
+                throw new InvalidOperationException($"Transcript row {i} did not render at {stage} — the layout pass is being aborted.");
+        }
+    }
 }

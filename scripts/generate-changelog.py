@@ -55,6 +55,11 @@ def commits(prev, tag):
     return out
 
 
+def pretty_date(value):
+    date = datetime.date.fromisoformat(value)
+    return f"{date:%B} {date.day}, {date.year}"
+
+
 def build():
     all_tags = tags()
     entries = []
@@ -64,7 +69,7 @@ def build():
         entries.append({"tag": tag, "date": date, "items": commits(prev, tag), "prev": prev})
 
     # Reuse the live nav + footer from docs.html so the changelog never drifts.
-    docs = (PUB / "docs.html").read_text()
+    docs = (PUB / "docs.html").read_text(encoding="utf-8")
     # NB: slice to the OUTER </nav> (4-space indent); the inner mobile <nav> closes first.
     nav = docs[docs.index('    <a class="skip-link"') : docs.index("\n    </nav>") + len("\n    </nav>")]
     nav = nav.replace(' class="nav-link-active"', "").replace(
@@ -103,7 +108,7 @@ def build():
         compare = (f'<a class="chg-compare" href="{REPO}/compare/{e["prev"]}...{e["tag"]}" '
                    f'target="_blank" rel="noopener noreferrer">Compare on GitHub</a>'
                    if e["prev"] else "")
-        pretty = datetime.date.fromisoformat(e["date"]).strftime("%B %-d, %Y")
+        pretty = pretty_date(e["date"])
         rows.append(f"""        <article class="chg-release" id="{e['tag']}">
           <div class="chg-meta">
             <a class="chg-version" href="#{e['tag']}">{e['tag']}</a>
@@ -183,7 +188,7 @@ def build():
           <a href="/changelog.xml">Subscribe via RSS</a> or
           <a href="{REPO}/releases" target="_blank" rel="noopener noreferrer">watch releases on GitHub</a>.
         </p>
-        <p class="chg-latest">Latest release <strong>{latest['tag']}</strong> &nbsp;&middot;&nbsp; {datetime.date.fromisoformat(latest['date']).strftime('%B %-d, %Y')}</p>
+        <p class="chg-latest">Latest release <strong>{latest['tag']}</strong> &nbsp;&middot;&nbsp; {pretty_date(latest['date'])}</p>
       </section>
 
       {website_section}
@@ -199,7 +204,7 @@ def build():
   </body>
 </html>
 """
-    (PUB / "changelog.html").write_text(page)
+    (PUB / "changelog.html").write_text(page, encoding="utf-8")
 
     # RSS
     items = []
@@ -233,7 +238,7 @@ def build():
   </channel>
 </rss>
 """
-    (PUB / "changelog.xml").write_text(rss)
+    (PUB / "changelog.xml").write_text(rss, encoding="utf-8")
     print(f"changelog.html: {len(entries)} releases")
     print(f"changelog.xml : {len(items)} items")
 

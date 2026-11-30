@@ -488,7 +488,12 @@
                                         </MultiDataTrigger>
                                     </Style.Triggers>
                                 </Style></Path.Style>
-                                <Path.RenderTransform><TranslateTransform/></Path.RenderTransform>
+                                <!-- Named so the template loader keeps it mutable: an
+                                     unnamed Freezable in template content is frozen when
+                                     the template is sealed, and BeginStoryboard then
+                                     throws "Cannot animate ... on an immutable object
+                                     instance" from inside the measure pass. -->
+                                <Path.RenderTransform><TranslateTransform x:Name="ToolPulseShift"/></Path.RenderTransform>
                             </Path>
                             <TextBlock Text="{Binding ToolDisclosureLabel}" FontSize="11.5" VerticalAlignment="Center"
                                        Foreground="{DynamicResource Nord.PrimaryTextBrush}" TextTrimming="CharacterEllipsis"/>
@@ -762,7 +767,12 @@
                               Stroke="{DynamicResource Nord.AccentBlueBrush}" StrokeThickness="1.4" StrokeLineJoin="Round"
                               ToolTip="Session is running" AutomationProperties.Name="Session is running"
                               Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <Path.RenderTransform><TranslateTransform/></Path.RenderTransform>
+                            <!-- Named for the same reason as ToolPulseShift above. The
+                                 sidebar list is virtualized, so this template is loaded
+                                 during VirtualizingStackPanel.MeasureChild; an exception
+                                 there aborts the whole window's layout pass and the chat
+                                 transcript stops rendering until the turn ends. -->
+                            <Path.RenderTransform><TranslateTransform x:Name="SessionHeartbeatShift"/></Path.RenderTransform>
                             <Path.Style><Style TargetType="Path"><Style.Triggers>
                                 <MultiDataTrigger><MultiDataTrigger.Conditions>
                                     <Condition Binding="{Binding IsRunning}" Value="True"/>
@@ -948,6 +958,7 @@
                 </StackPanel>
 
                 <ListBox
+                    x:Name="SessionList"
                     Background="Transparent"
                     BorderThickness="0"
                     HorizontalContentAlignment="Stretch"

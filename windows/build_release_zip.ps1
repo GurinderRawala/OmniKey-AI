@@ -83,9 +83,12 @@ OmniKey AI $APP_VERSION – Windows ($Runtime)
 
 What's new in $APP_VERSION
 --------------------------
-- Right-hand live and saved diff panel with unified/split rendering.
-- Correct final diff metadata and retained live changes on incomplete saves.
-- Inline Markdown editing and compact progress/tool history.
+- Resizable right-hand diff panel with file search and expand/collapse-all.
+- Open diffs explicitly from Changes cards; completed snapshots remain accessible.
+- Correct Windows capture metadata; retain useful captures on partial failures.
+- Per-group session paging, compact tool history, and running-session heartbeat.
+- Consistent prompt editors and user-message copy actions inside chat cards.
+- Preserve chat layout on send and constrain multiline session/model labels.
 
 Updates
 -------
