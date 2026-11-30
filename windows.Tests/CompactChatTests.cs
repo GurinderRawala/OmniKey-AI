@@ -22,12 +22,14 @@ public sealed class CompactChatTests
         Assert.Contains("ShowLessTools() => VisibleToolCount = ToolActivityPagination.PageSize",vm);
     }
     [Fact]
-    public void PulseIsRunningOnlyHonorsAnimationsAndStopsWhenHidden()
+    public void HeartbeatTracksTurnHonorsAnimationsAndKeepsSpace()
     {
         var page=XDocument.Load(Path.Combine(Root(),"windows","Views","Pages","ChatPage.xaml"));
         XNamespace x="http://schemas.microsoft.com/winfx/2006/xaml";
         var pulse=page.Descendants().Single(e=>(string?)e.Attribute(x+"Name")=="ToolRunningPulse");
-        Assert.Equal("{Binding IsToolRunning, Converter={StaticResource BooleanToVisibilityConverter}}",(string?)pulse.Attribute("Visibility"));
+        Assert.Equal("Path", pulse.Name.LocalName);
+        Assert.Contains(pulse.Descendants(),e=>(string?)e.Attribute("Binding")=="{Binding IsTurnInProgress}");
+        Assert.Contains(pulse.Descendants(),e=>(string?)e.Attribute("Property")=="Visibility"&&(string?)e.Attribute("Value")=="Hidden");
         Assert.Contains(pulse.Descendants(),e=>e.Name.LocalName=="RemoveStoryboard");
         Assert.Contains(pulse.Descendants(),e=>((string?)e.Attribute("Binding"))?.Contains("SystemParameters.ClientAreaAnimation")==true);
         Assert.Contains(pulse.Descendants(),e=>((string?)e.Attribute("Binding"))?.Contains("IsVisible")==true);

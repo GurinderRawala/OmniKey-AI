@@ -1245,6 +1245,7 @@ namespace OmniKey.Windows.ViewModels
         public bool HasToolActivities => ToolActivities.Count > 0;
         public IEnumerable<ChatBlockRow> VisibleToolActivities => ToolActivities.Skip(ToolActivityPagination.StartIndex(ToolActivities.Count, VisibleToolCount));
         public bool CanShowLessTools => VisibleToolCount > ToolActivityPagination.PageSize;
+        public bool IsTurnInProgress => IsAssistant && IsStreaming && !HasFinalAnswer;
         public bool IsToolRunning => ToolActivities.Any(tool => tool.IsActive);
         public bool HasMoreToolActivities => ToolActivityPagination.StartIndex(ToolActivities.Count, VisibleToolCount) > 0;
 
