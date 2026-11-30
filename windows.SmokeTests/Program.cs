@@ -20,7 +20,6 @@ internal static class Program
     {
         // The app's production handler swallows dispatcher errors; tests must not.
         using var watchdog = new Timer(_ => Environment.FailFast("Chat layout stalled for 45 seconds."), null, 45000, Timeout.Infinite);
-        Application.ResourceAssembly = AppAssembly;
         var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.DispatcherUnhandledException += (_, e) => { Errors.Add(e.Exception); e.Handled = true; };
         Window? window = null;

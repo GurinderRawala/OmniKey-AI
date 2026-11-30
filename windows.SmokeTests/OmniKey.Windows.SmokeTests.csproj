@@ -7,6 +7,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Page Include="../windows/Themes/NordTheme.xaml" Link="Themes/NordTheme.xaml" />
     <ProjectReference Include="../windows/OmniKey.Windows.csproj" />
   </ItemGroup>
 </Project>

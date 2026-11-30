@@ -1,0 +1,7 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<Project ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ImportGroup Condition=" '$(ExcludeRestorePackageImports)' != 'true' ">
+    <Import Project="$(NuGetPackageRoot)microsoft.web.webview2/1.0.4370.26/buildTransitive/Microsoft.Web.WebView2.targets" Condition="Exists('$(NuGetPackageRoot)microsoft.web.webview2/1.0.4370.26/buildTransitive/Microsoft.Web.WebView2.targets')" />
+    <Import Project="$(NuGetPackageRoot)communitytoolkit.mvvm/8.4.2/buildTransitive/CommunityToolkit.Mvvm.targets" Condition="Exists('$(NuGetPackageRoot)communitytoolkit.mvvm/8.4.2/buildTransitive/CommunityToolkit.Mvvm.targets')" />
+  </ImportGroup>
+</Project>
