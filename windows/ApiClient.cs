@@ -96,6 +96,7 @@ namespace OmniKey.Windows
         public string TerminalAccess { get; set; } = "limited";
         public bool WebSearchEnabled { get; set; }
         public bool BrowserAccessEnabled { get; set; }
+        public bool DiffViewEnabled { get; set; } = true;
 
         /// <summary>Whether per-call token rows are persisted. Backed by the
         /// <c>agent_settings.usage_recording_enabled</c> column (no longer an
@@ -745,13 +746,15 @@ namespace OmniKey.Windows
             bool? webSearchEnabled,
             bool? usageRecordingEnabled = null,
             bool updateGrammarEnhancementModel = false,
-            string? grammarEnhancementModel = null)
+            string? grammarEnhancementModel = null,
+            bool? diffViewEnabled = null)
         {
             using var req = BuildRequest(HttpMethod.Patch, "/api/app-settings");
             var body = new Dictionary<string, object?>();
             if (terminalAccess != null)          body["terminalAccess"]        = terminalAccess;
             if (webSearchEnabled.HasValue)       body["webSearchEnabled"]      = webSearchEnabled.Value;
             if (usageRecordingEnabled.HasValue)  body["usageRecordingEnabled"] = usageRecordingEnabled.Value;
+            if (diffViewEnabled.HasValue) body["diffViewEnabled"] = diffViewEnabled.Value;
             if (updateGrammarEnhancementModel)
                 body["grammarEnhancementModel"] = string.IsNullOrWhiteSpace(grammarEnhancementModel)
                     ? null

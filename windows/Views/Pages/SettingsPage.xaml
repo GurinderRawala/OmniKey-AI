@@ -656,7 +656,7 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="4">
                                     <TextBlock Margin="0,0,0,5" Text="Debug profile name" Foreground="{DynamicResource Nord.PrimaryTextBrush}" />
-                                    <TextBox Background="Transparent" Foreground="{DynamicResource Nord.PrimaryTextBrush}" Text="{Binding BrowserProfileName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBox MinHeight="36" Padding="8,6" VerticalContentAlignment="Center" Background="Transparent" Foreground="{DynamicResource Nord.PrimaryTextBrush}" Text="{Binding BrowserProfileName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
                             </Grid>
                             <TextBlock
@@ -668,6 +668,16 @@
                         </StackPanel>
                     </Border>
 
+                    <Border Padding="18" Margin="0,0,0,14" CornerRadius="{DynamicResource Nord.CardRadius}" Background="{DynamicResource Nord.PanelBackgroundBrush}">
+                        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Text="Diff view" Foreground="{DynamicResource Nord.PrimaryTextBrush}" FontWeight="SemiBold" FontSize="14"/>
+                                <TextBlock Text="Show captured changes beside agent chat automatically. Disable to hide the diff panel and change cards."
+                                           Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Nord.SecondaryTextBrush}"/>
+                            </StackPanel>
+                            <ui:ToggleSwitch Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding PendingDiffViewEnabled, Mode=TwoWay}" AutomationProperties.Name="Enable diff view"/>
+                        </Grid>
+                    </Border>
                     <ui:Button
                         HorizontalAlignment="Left"
                         Appearance="Primary"

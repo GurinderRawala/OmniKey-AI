@@ -530,7 +530,7 @@
                     </TextBlock.Style>
                 </TextBlock>
 
-                <ItemsControl Margin="0,10,0,0" ItemsSource="{Binding ChangeBlocks}">
+                <ItemsControl Margin="0,10,0,0" ItemsSource="{Binding ChangeBlocks}" Visibility="{Binding DataContext.IsDiffViewEnabled, RelativeSource={RelativeSource AncestorType=Page}, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <ItemsControl.ItemTemplate><DataTemplate DataType="{x:Type vm:ChatBlockRow}">
                         <Button Margin="0,0,0,6" Padding="12,9" HorizontalContentAlignment="Stretch"
                                 Click="OnOpenChanges" Style="{StaticResource OK.ChangesButtonStyle}"

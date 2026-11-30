@@ -36,6 +36,8 @@ namespace OmniKey.Windows.ViewModels
 
         public ObservableCollection<AgentSessionInfo> Sessions { get; } = new();
         public ObservableCollection<ChatMessageRow> Messages { get; } = new();
+        public bool IsDiffViewEnabled => DiffViewPreference.Enabled;
+        private void OnDiffPreferenceChanged(object? sender, EventArgs e) => _ui.Post(_ => OnPropertyChanged(nameof(IsDiffViewEnabled)), null);
 
         /// <summary>Flattened, section-aware session list. When the visible
         /// sessions span multiple groups (filter = "All") a
@@ -392,6 +394,7 @@ namespace OmniKey.Windows.ViewModels
             _ui = SynchronizationContext.Current ?? new SynchronizationContext();
             _model.BindToCurrentThread();
             _model.StateChanged += OnModelStateChanged;
+            DiffViewPreference.Changed += OnDiffPreferenceChanged;
             _model.InputTextChanged += OnModelInputTextChanged;
             ProjectFromModel();
         }
@@ -400,6 +403,7 @@ namespace OmniKey.Windows.ViewModels
         {
             _gitHubDiscoveryCancellation?.Cancel();
             _model.StateChanged -= OnModelStateChanged;
+            DiffViewPreference.Changed -= OnDiffPreferenceChanged;
             _model.InputTextChanged -= OnModelInputTextChanged;
         }
 
