@@ -26,12 +26,13 @@ public sealed class DiffPreferenceTests
         Assert.Contains("DiffViewPreference.Apply(settings.DiffViewEnabled)",vm);
     }
     [Fact]
-    public void DisabledDiffHidesPanelAndEnabledDiffOpensAvailableChanges()
+    public void DiffRequiresExplicitSelectionEvenWhenEnabled()
     {
         string page=File.ReadAllText(Path.Combine(Root(),"windows","Views","Pages","ChatPage.xaml.cs"));
         Assert.Contains("if (!Diffs.DiffViewPreference.Enabled) { CloseDiffPanel(); return; }",page);
-        Assert.Contains("latest.Source.Id == _dismissedDiffMessage",page);
-        Assert.Contains("_diffMessageId = latest.Source.Id",page);
+        Assert.Contains("if (_diffMessageId is null) return;",page);
+        Assert.DoesNotContain("_diffMessageId = latest.Source.Id",page);
+        Assert.Contains("_diffMessageId = message.Source.Id",page);
         var xaml=XDocument.Load(Path.Combine(Root(),"windows","Views","Pages","ChatPage.xaml"));
         var cards=xaml.Descendants().Single(e=>(string?)e.Attribute("ItemsSource")=="{Binding ChangeBlocks}");
         Assert.Contains("IsDiffViewEnabled",(string?)cards.Attribute("Visibility"));
