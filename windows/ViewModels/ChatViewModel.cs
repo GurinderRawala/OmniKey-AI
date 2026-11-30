@@ -43,6 +43,15 @@ namespace OmniKey.Windows.ViewModels
         /// sessions; when a single group is in view, no headers are added.
         /// The sidebar ListBox binds to this so the UI stays declarative.</summary>
         public ObservableCollection<object> SessionRows { get; } = new();
+        private int _visibleSessionCount = SidebarSessionPagination.PageSize;
+        private (string Query, string? Group) _sessionPageFilter;
+        public bool HasMoreSessions => _model.FilteredSessions.Count > _visibleSessionCount;
+        [RelayCommand(CanExecute = nameof(HasMoreSessions))]
+        private void ShowMoreSessions()
+        {
+            _visibleSessionCount = SidebarSessionPagination.NextCount(_model.FilteredSessions.Count, _visibleSessionCount);
+            RebuildSessionRows(_model.FilteredSessions);
+        }
 
         /// <summary>Project group picker shown in the composer toolbar.
         /// Seeded with a sentinel "No project" row so the ComboBox always
@@ -1070,6 +1079,11 @@ namespace OmniKey.Windows.ViewModels
 
         private void RebuildSessionRows(IList<AgentSessionInfo> visible)
         {
+            var filter = (_model.SessionSearchQuery, _model.SelectedGroup?.GroupName);
+            if (_sessionPageFilter != filter) { _visibleSessionCount = SidebarSessionPagination.PageSize; _sessionPageFilter = filter; }
+            var page = visible.Take(_visibleSessionCount).ToList();
+            OnPropertyChanged(nameof(HasMoreSessions));
+            ShowMoreSessionsCommand.NotifyCanExecuteChanged();
             SessionRows.Clear();
             foreach (var session in visible)
             {
@@ -1081,7 +1095,7 @@ namespace OmniKey.Windows.ViewModels
             // is already sorted by lastActiveAt on the server).
             var orderedKeys = new List<string>();
             var bucket = new Dictionary<string, List<AgentSessionInfo>>(StringComparer.Ordinal);
-            foreach (var s in visible)
+            foreach (var s in page)
             {
                 string key = s.GroupName ?? "";
                 if (!bucket.TryGetValue(key, out var list))

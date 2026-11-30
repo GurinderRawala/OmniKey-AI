@@ -80,7 +80,7 @@
                 Grid.Column="0"
                 Padding="6"
                 Background="{StaticResource Nord.PanelBackgroundBrush}"
-                CornerRadius="14">
+                CornerRadius="{DynamicResource Nord.CardRadius}">
                 <Border.Effect>
                     <DropShadowEffect
                         BlurRadius="22"
@@ -164,7 +164,7 @@
                 Grid.Column="2"
                 Padding="20"
                 Background="{StaticResource Nord.PanelBackgroundBrush}"
-                CornerRadius="14">
+                CornerRadius="{DynamicResource Nord.CardRadius}">
                 <Border.Effect>
                     <DropShadowEffect
                         BlurRadius="22"
@@ -344,7 +344,7 @@
                                 <Border
                                     BorderBrush="{StaticResource Nord.BorderBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="8">
+                                    CornerRadius="{DynamicResource Nord.CardRadius}">
                                     <controls:MarkdownInput
                                             MinHeight="90"
                                             AcceptsTab="True"
@@ -385,7 +385,7 @@
                                 <Border
                                     BorderBrush="{StaticResource Nord.BorderBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="8">
+                                    CornerRadius="{DynamicResource Nord.CardRadius}">
                                     <controls:MarkdownInput
                                             MinHeight="90"
                                             AcceptsTab="True"

@@ -83,7 +83,7 @@
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="8"
+                            CornerRadius="{DynamicResource Nord.CardRadius}"
                             SnapsToDevicePixels="True">
                             <ContentPresenter
                                 HorizontalAlignment="Stretch"
@@ -284,7 +284,7 @@
                     MaxWidth="600"
                     Padding="16,12"
                     BorderThickness="1"
-                    CornerRadius="14">
+                    CornerRadius="{DynamicResource Nord.CardRadius}">
                     <Border.Style>
                         <Style TargetType="Border">
                             <Setter Property="Background" Value="{StaticResource Nord.UserBubbleBrush}" />
@@ -418,7 +418,7 @@
                 <ItemsControl Margin="0,8,0,4" ItemsSource="{Binding SkillNotices}"
                               Visibility="{Binding HasSkillNotices, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <ItemsControl.ItemTemplate><DataTemplate>
-                        <Border Padding="10,7" Margin="0,0,0,4" CornerRadius="8" Background="{StaticResource Nord.PanelBackgroundBrush}"
+                        <Border Padding="10,7" Margin="0,0,0,4" CornerRadius="{DynamicResource Nord.CardRadius}" Background="{StaticResource Nord.PanelBackgroundBrush}"
                                 BorderBrush="{StaticResource Nord.AccentGreenBrush}" BorderThickness="1" AutomationProperties.LiveSetting="Polite">
                             <TextBlock Text="{Binding ExpandedSummary}" TextWrapping="Wrap" Foreground="{StaticResource Nord.PrimaryTextBrush}"
                                        AutomationProperties.Name="{Binding ExpandedSummary}" />
@@ -427,7 +427,7 @@
                 </ItemsControl>
 
                 <!-- Match macOS: compact activity disclosure, then chronological progress prose. -->
-                <Expander x:Name="ToolsDisclosure" IsExpanded="{Binding IsToolsExpanded, Mode=TwoWay}"
+                <Expander x:Name="ToolsDisclosure" Style="{StaticResource OK.RoundedDisclosureStyle}" IsExpanded="{Binding IsToolsExpanded, Mode=TwoWay}"
                           Margin="0,4,0,8" HorizontalContentAlignment="Stretch"
                           Foreground="{DynamicResource Nord.PrimaryTextBrush}" FontSize="11.5"
                           Visibility="{Binding HasToolActivities, Converter={StaticResource BooleanToVisibilityConverter}}"
@@ -501,7 +501,7 @@
                     Background="{StaticResource Nord.FinalAnswerSurfaceBrush}"
                     BorderBrush="{StaticResource Nord.BorderBrush}"
                     BorderThickness="1"
-                    CornerRadius="12"
+                    CornerRadius="{DynamicResource Nord.CardRadius}"
                     Visibility="{Binding HasFinalAnswer, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <StackPanel>
                         <FlowDocumentScrollViewer
@@ -726,7 +726,7 @@
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="1" />
-            <ColumnDefinition Width="*" />
+            <ColumnDefinition x:Name="ChatColumn" Width="*" MinWidth="320" />
             <ColumnDefinition x:Name="DiffColumn" Width="0" />
         </Grid.ColumnDefinitions>
 
@@ -740,12 +740,13 @@
             Width="264"
             Margin="16,14,12,14">
             <Grid.RowDefinitions>
-                <!-- 0: update, 1: header, 2: search, 3: divider, 4: session list -->
+                <!-- 0: update, 1: header, 2: search, 3: divider, 4: session list, 5: pagination -->
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <Button
@@ -911,6 +912,10 @@
                     </ListBox.ItemContainerStyle>
                 </ListBox>
             </Grid>
+            <Button Grid.Row="5" Content="Show more" Command="{Binding ShowMoreSessionsCommand}" Margin="4,8,4,0"
+                    Style="{StaticResource OK.DisclosureButtonStyle}" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Show 10 more chat sessions"
+                    Visibility="{Binding HasMoreSessions, Converter={StaticResource BooleanToVisibilityConverter}}"/>
         </Grid>
 
         <Border Grid.Column="1" Background="{StaticResource Nord.BorderBrush}" />
@@ -982,7 +987,7 @@
                 <Popup x:Name="SessionPullRequestsPopup" PlacementTarget="{Binding ElementName=SessionPullRequestsButton}" Placement="Bottom"
                        IsOpen="{Binding IsChecked, ElementName=SessionPullRequestsButton, Mode=TwoWay}" StaysOpen="False" AllowsTransparency="True"
                        DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-                    <Border Width="360" Padding="14" Margin="0,6,0,0" CornerRadius="10" BorderThickness="1"
+                    <Border Width="360" Padding="14" Margin="0,6,0,0" CornerRadius="{DynamicResource Nord.CardRadius}" BorderThickness="1"
                             Background="{StaticResource Nord.PanelBackgroundBrush}" BorderBrush="{StaticResource Nord.BorderBrush}">
                         <StackPanel>
                             <Button HorizontalContentAlignment="Left" Padding="6" Command="{Binding OpenGitHubCommand}" CommandParameter="{Binding GitHubRepositoryUrl}">
@@ -1176,7 +1181,7 @@
                 Background="{StaticResource Nord.PanelBackgroundBrush}"
                 BorderBrush="{StaticResource Nord.BorderBrush}"
                 BorderThickness="1"
-                CornerRadius="16">
+                CornerRadius="{DynamicResource Nord.CardRadius}">
                 <Border.Effect>
                     <DropShadowEffect
                         BlurRadius="18"
@@ -1563,7 +1568,7 @@
                                         Background="{StaticResource Nord.PanelBackgroundBrush}"
                                         BorderBrush="{StaticResource Nord.BorderBrush}"
                                         BorderThickness="1"
-                                        CornerRadius="8">
+                                        CornerRadius="{DynamicResource Nord.CardRadius}">
                                         <StackPanel>
                                             <TextBlock
                                                 FontFamily="{StaticResource OK.FontFamily}"
@@ -1664,5 +1669,9 @@
             </Border>
         </Grid>
         <controls:ChatDiffPanel x:Name="DiffPanel" Grid.Column="3" Visibility="Collapsed" />
+        <GridSplitter x:Name="DiffSplitter" Grid.Column="3" HorizontalAlignment="Left" VerticalAlignment="Stretch"
+                      Width="8" Background="Transparent" ResizeDirection="Columns" ResizeBehavior="PreviousAndCurrent"
+                      ShowsPreview="False" DragCompleted="OnDiffResized" KeyUp="OnDiffResizeKeyUp" Visibility="Collapsed" Focusable="True"
+                      AutomationProperties.Name="Resize chat and changes panels" ToolTip="Drag or use arrow keys to resize chat and changes" KeyboardIncrement="16"/>
     </Grid>
 </Page>

@@ -437,7 +437,7 @@
                         Background="{StaticResource Nord.PanelBackgroundBrush}"
                         BorderBrush="{StaticResource Nord.BorderBrush}"
                         BorderThickness="1"
-                        CornerRadius="10"
+                        CornerRadius="{DynamicResource Nord.CardRadius}"
                         Visibility="{Binding PendingRequestText, Converter={StaticResource StringToVisibilityConverter}}">
                         <Grid>
                             <Grid.RowDefinitions>
@@ -534,7 +534,7 @@
                         Background="{StaticResource Nord.BlueSectionFillBrush}"
                         BorderBrush="{StaticResource Nord.BlueSectionBorderBrush}"
                         BorderThickness="1"
-                        CornerRadius="10"
+                        CornerRadius="{DynamicResource Nord.CardRadius}"
                         Visibility="{Binding HasRequest, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <StackPanel>
                             <StackPanel Margin="0,0,0,6" Orientation="Horizontal">
@@ -603,7 +603,7 @@
                         Background="{StaticResource Nord.GreenSectionFillBrush}"
                         BorderBrush="{StaticResource Nord.GreenSectionBorderBrush}"
                         BorderThickness="1"
-                        CornerRadius="10"
+                        CornerRadius="{DynamicResource Nord.CardRadius}"
                         Visibility="{Binding HasFinalAnswer, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <Grid>
                             <Grid.RowDefinitions>

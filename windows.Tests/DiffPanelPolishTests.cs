@@ -21,7 +21,7 @@ public sealed class DiffPanelPolishTests
             Assert.NotNull(button.Attribute("ToolTip")); Assert.NotNull(button.Attribute("AutomationProperties.Name"));
         }
         Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("AutomationProperties.Name") == "Filter changed files");
-        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("CornerRadius") == "16");
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("CornerRadius") == "{DynamicResource Nord.CardRadius}");
     }
     [Theory]
     [InlineData("file.cs")]

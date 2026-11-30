@@ -4,7 +4,7 @@
  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
  xmlns:web="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
  Background="Transparent">
- <Border Margin="8" Padding="12" CornerRadius="16" BorderThickness="1"
+ <Border Margin="8" Padding="12" CornerRadius="{DynamicResource Nord.CardRadius}" BorderThickness="1"
          BorderBrush="{DynamicResource Nord.BorderBrush}" Background="{DynamicResource Nord.PanelBackgroundBrush}">
  <Grid>
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
@@ -30,7 +30,7 @@
    </Grid>
    <TextBlock x:Name="Status" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Nord.SecondaryTextBrush}" AutomationProperties.LiveSetting="Polite"/>
   </StackPanel>
-  <Border Grid.Row="2" Padding="6" BorderBrush="{DynamicResource Nord.BorderBrush}" BorderThickness="1" CornerRadius="12" Background="{DynamicResource Nord.EditorBackgroundBrush}">
+  <Border Grid.Row="2" Padding="6" BorderBrush="{DynamicResource Nord.BorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource Nord.CardRadius}" Background="{DynamicResource Nord.EditorBackgroundBrush}">
    <Grid>
     <web:WebView2 x:Name="Browser" Visibility="Hidden" DefaultBackgroundColor="#FF1E1E20"/>
     <TextBlock x:Name="Notice" Margin="16" VerticalAlignment="Center" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nord.SecondaryTextBrush}"/>

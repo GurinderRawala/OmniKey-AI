@@ -138,7 +138,7 @@
             Background="{StaticResource Nord.AmberSectionFillBrush}"
             BorderBrush="{StaticResource Nord.AmberSectionBorderBrush}"
             BorderThickness="1"
-            CornerRadius="10"
+            CornerRadius="{DynamicResource Nord.CardRadius}"
             Visibility="{Binding IsUpgradeRequired, Converter={StaticResource BooleanToVisibilityConverter}}">
             <StackPanel>
                 <TextBlock
@@ -341,7 +341,7 @@
                             Background="{StaticResource Nord.DangerSoftBrush}"
                             BorderBrush="{StaticResource PaletteRedBrush}"
                             BorderThickness="1"
-                            CornerRadius="10"
+                            CornerRadius="{DynamicResource Nord.CardRadius}"
                             Visibility="{Binding HasPendingDelete, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <StackPanel>
                                 <TextBlock
@@ -402,7 +402,7 @@
                                 Grid.Row="1"
                                 BorderBrush="{StaticResource Nord.BorderBrush}"
                                 BorderThickness="1"
-                                CornerRadius="8">
+                                CornerRadius="{DynamicResource Nord.CardRadius}">
                                 <Grid>
                                     <TextBox
                                         AutomationProperties.Name="Skill instructions"
@@ -460,7 +460,7 @@
                                 Background="{StaticResource Nord.AmberSectionFillBrush}"
                                 BorderBrush="{StaticResource Nord.AmberSectionBorderBrush}"
                                 BorderThickness="1"
-                                CornerRadius="8"
+                                CornerRadius="{DynamicResource Nord.CardRadius}"
                                 Visibility="{Binding HasConflict, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <StackPanel>
                                     <TextBlock
@@ -581,7 +581,7 @@
                             <Border
                                 BorderBrush="{StaticResource Nord.BorderBrush}"
                                 BorderThickness="1"
-                                CornerRadius="8">                                <controls:MarkdownInput
+                                CornerRadius="{DynamicResource Nord.CardRadius}">                                <controls:MarkdownInput
                                         x:Name="InstructionsBox"
                                         MinHeight="220"
                                         MaxHeight="520"

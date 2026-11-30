@@ -16,6 +16,7 @@ namespace OmniKey.Windows.Views.Pages
         private readonly ChatViewModel _vm;
         private Guid? _diffMessageId;
         private string? _diffSessionId;
+        private double? _diffWidth;
 
         /// <summary>Tracks the prior value of <see cref="ChatViewModel.IsLoadingHistory"/>
         /// so we can detect the true → false transition (history finished loading)
@@ -74,16 +75,36 @@ namespace OmniKey.Windows.Views.Pages
             var selection = Diffs.DiffPanelSelection.Choose(_diffSessionId, row.Source.Blocks
                 .Where(b => b.SessionDiff is not null || b.LiveDiff is not null).Select(b => (b.SessionDiff, b.LiveDiff)));
             if (selection is null) return;
-            DiffPanel.Visibility = Visibility.Visible; UpdateDiffWidth(); DiffPanel.Show(selection);
+            DiffPanel.Visibility = Visibility.Visible; DiffSplitter.Visibility = Visibility.Visible; UpdateDiffWidth(); DiffPanel.Show(selection);
         }
 
-        private void UpdateDiffWidth() => DiffColumn.Width = DiffPanel.Visibility == Visibility.Visible
-            ? new GridLength(Math.Max(280, Math.Min(600, ActualWidth * 0.42))) : new GridLength(0);
+        private void UpdateDiffWidth()
+        {
+            if (DiffPanel.Visibility != Visibility.Visible) { DiffColumn.MinWidth = 0; DiffColumn.Width = new GridLength(0); return; }
+            double available = Math.Max(0, ActualWidth - ChatColumn.ActualWidth - DiffColumn.ActualWidth);
+            double maximum = Math.Max(240, ActualWidth - available - ChatColumn.MinWidth);
+            double width = Math.Clamp(_diffWidth ?? ActualWidth * 0.42, 240, maximum);
+            DiffColumn.MinWidth = 240;
+            DiffColumn.MaxWidth = maximum;
+            DiffColumn.Width = new GridLength(width);
+            ChatColumn.Width = new GridLength(1, GridUnitType.Star);
+        }
+
+        private void OnDiffResizeKeyUp(object sender, KeyEventArgs e)
+        {
+            if (e.Key is Key.Left or Key.Right) _diffWidth = DiffColumn.ActualWidth;
+        }
+
+        private void OnDiffResized(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+        {
+            _diffWidth = DiffColumn.ActualWidth;
+            ChatColumn.Width = new GridLength(1, GridUnitType.Star);
+        }
 
         private void CloseDiffPanel()
         {
             _diffMessageId = null; _diffSessionId = null;
-            DiffPanel.Clear(); DiffPanel.Visibility = Visibility.Collapsed; UpdateDiffWidth();
+            DiffPanel.Clear(); DiffPanel.Visibility = Visibility.Collapsed; DiffSplitter.Visibility = Visibility.Collapsed; UpdateDiffWidth();
         }
 
         private void OnPageLoaded(object? sender, RoutedEventArgs e)
