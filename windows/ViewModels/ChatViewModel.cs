@@ -892,28 +892,27 @@ namespace OmniKey.Windows.ViewModels
             // streaming target, an earlier assistant that just stopped
             // streaming, a steering bubble whose status moved); everything
             // else keeps its realized visuals.
-            if (Messages.Count == src.Count)
+            // Sending appends rows; keep the existing transcript mounted.
+            if (ChatRowRefresh.CanAppend(Messages.Select(row => row.Source.Id).ToArray(), src.Select(message => message.Id).ToArray()))
             {
-                bool allMatch = true;
-                for (int i = 0; i < src.Count; i++)
+                for (int i = 0; i < Messages.Count; i++)
                 {
-                    if (Messages[i].Source.Id != src[i].Id) { allMatch = false; break; }
+                    bool streaming = StreamingFor(src[i]);
+                    if (!ChatRowRefresh.NeedsRebuild(Messages[i].Snapshot, ChatMessageRow.SnapshotOf(src[i], streaming)))
+                        continue;
+                    if (Messages[i].TryUpdateChanges(src[i], streaming)) continue;
+                    DetachRow(Messages[i]);
+                    var row = ChatMessageRow.Create(src[i], streaming);
+                    AttachExpansionTracking(row);
+                    Messages[i] = row;
                 }
-                if (allMatch)
+                for (int i = Messages.Count; i < src.Count; i++)
                 {
-                    for (int i = 0; i < src.Count; i++)
-                    {
-                        bool streaming = StreamingFor(src[i]);
-                        if (!ChatRowRefresh.NeedsRebuild(Messages[i].Snapshot, ChatMessageRow.SnapshotOf(src[i], streaming)))
-                            continue;
-                        if (Messages[i].TryUpdateChanges(src[i], streaming)) continue;
-                        DetachRow(Messages[i]);
-                        var row = ChatMessageRow.Create(src[i], streaming);
-                        AttachExpansionTracking(row);
-                        Messages[i] = row;
-                    }
-                    return;
+                    var row = ChatMessageRow.Create(src[i], StreamingFor(src[i]));
+                    AttachExpansionTracking(row);
+                    Messages.Add(row);
                 }
+                return;
             }
 
             // Slow path: structural change (session switched, history

@@ -17,6 +17,18 @@ namespace OmniKey.Windows.Tests
             new(id, streaming, blocks, revision, state, reason, unconfirmed);
 
         [Fact]
+        public void SendingKeepsExistingTranscriptRowsButSessionChangesDoNot()
+        {
+            var first = Guid.NewGuid(); var second = Guid.NewGuid();
+            Assert.True(ChatRowRefresh.CanAppend(new[] { first }, new[] { first, second, Guid.NewGuid() }));
+            Assert.True(ChatRowRefresh.CanAppend(new[] { first }, new[] { first }));
+            Assert.True(ChatRowRefresh.CanAppend(Array.Empty<Guid>(), new[] { first }));
+            Assert.False(ChatRowRefresh.CanAppend(new[] { first }, new[] { second }));
+            Assert.False(ChatRowRefresh.CanAppend(new[] { first, second }, new[] { second }));
+            Assert.False(ChatRowRefresh.CanAppend(new[] { first }, new[] { second, first }));
+        }
+
+        [Fact]
         public void StreamingFollowsTheLedgerTargetNotTheLastRow()
         {
             var assistant = Guid.NewGuid();

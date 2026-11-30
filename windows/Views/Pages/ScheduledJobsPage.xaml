@@ -364,13 +364,8 @@
                                 BorderBrush="{StaticResource Nord.BorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="{DynamicResource Nord.CardRadius}">
-                                <controls:MarkdownInput
-                                        AcceptsTab="True"
-                                        Background="Transparent"
-                                        BorderThickness="0"
-                                        FontFamily="{StaticResource OK.MonoFontFamily}"
-                                        FontSize="13"
-                                        Foreground="{StaticResource Nord.PrimaryTextBrush}"
+                                <controls:MarkdownInput Style="{StaticResource OK.TaskInstructionsEditorStyle}"
+                                        MinHeight="220"
                                         PlaceholderText="What should the assistant do when this job runs?"
                                         Source="{Binding EditorPrompt, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             </Border>

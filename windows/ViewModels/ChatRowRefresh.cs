@@ -19,6 +19,14 @@ namespace OmniKey.Windows.ViewModels
 
     internal static class ChatRowRefresh
     {
+        public static bool CanAppend(IReadOnlyList<Guid> current, IReadOnlyList<Guid> next)
+        {
+            if (current.Count > next.Count) return false;
+            for (int i = 0; i < current.Count; i++)
+                if (current[i] != next[i]) return false;
+            return true;
+        }
+
         public static int ContentRevision(IEnumerable<ChatBlock> blocks)
         {
             var hash = new HashCode();

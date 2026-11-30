@@ -1761,7 +1761,7 @@
                 </Grid>
             </Border>
         </Grid>
-        <controls:ChatDiffPanel x:Name="DiffPanel" Grid.Column="3" Visibility="Collapsed" />
+        <ContentControl x:Name="DiffHost" Grid.Column="3" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
         <GridSplitter x:Name="DiffSplitter" Grid.Column="3" HorizontalAlignment="Left" VerticalAlignment="Stretch"
                       Width="8" Background="Transparent" ResizeDirection="Columns" ResizeBehavior="PreviousAndCurrent"
                       ShowsPreview="False" DragCompleted="OnDiffResized" KeyUp="OnDiffResizeKeyUp" Visibility="Collapsed" Focusable="True"

@@ -56,3 +56,9 @@ Changes cards open an anchored right-hand panel in Agent Chat. Both live preview
 Update metadata: Windows 1.22.0, CLI/API 1.8.25. Production discovery is `https://getomnikey.com/windows/update` and bundle download is `https://getomnikey.com/windows/download`. The source/ZIP must be deployed together before public update verification can pass. Packaging follows `windows/build_release_zip.ps1`; this repository has no Windows Authenticode signing step.
 
 <!-- Diff panel verification marker: remove after confirming Windows 1.22.0 live diff rendering. -->
+
+Changes are opt-in: the embedded diff browser is not created until a Changes button is clicked.
+Closing the panel or switching sessions disposes that browser; background updates cannot open it.
+Sending a message appends transcript rows without clearing previously displayed content.
+Task Instructions, Skills and Scheduled Jobs share the Task Instructions editor style and MarkdownInput;
+Skills keeps its save/conflict validation and a bounded editing area inside its scrolling form.

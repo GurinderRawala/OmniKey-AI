@@ -14,6 +14,8 @@ namespace OmniKey.Windows.Views.Pages
     public partial class ChatPage : Page
     {
         private readonly ChatViewModel _vm;
+        private Controls.ChatDiffPanel? _diffPanel;
+        private bool _diffRefreshScheduled;
         private Guid? _diffMessageId;
         private string? _diffSessionId;
         private double? _diffWidth;
@@ -39,7 +41,6 @@ namespace OmniKey.Windows.Views.Pages
             Unloaded += OnPageUnloaded;
 
             ComposerInput.PreviewKeyDown += OnComposerKeyDown;
-            DiffPanel.CloseRequested += (_, _) => CloseDiffPanel();
             _vm.Messages.CollectionChanged += OnDiffMessagesChanged;
             ChatModel.Shared.StateChanged += OnDiffModelChanged;
             SizeChanged += (_, _) => UpdateDiffWidth();
@@ -57,12 +58,29 @@ namespace OmniKey.Windows.Views.Pages
             if (!Diffs.DiffViewPreference.Enabled || sender is not FrameworkElement { DataContext: ChatBlockRow block }) return;
             var message = _vm.Messages.FirstOrDefault(row => row.Source.Blocks.Contains(block.Source));
             if (message is null) return;
+            if (_diffPanel is null)
+            {
+                _diffPanel = new Controls.ChatDiffPanel();
+                _diffPanel.CloseRequested += (_, _) => CloseDiffPanel();
+                DiffHost.Content = _diffPanel;
+            }
             _diffMessageId = message.Source.Id;
             _diffSessionId = ChatModel.Shared.ActiveSessionId;
             RefreshDiffPanel();
         }
 
-        private void OnDiffModelChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() => { if (IsLoaded) RefreshDiffPanel(); }));
+        private void OnDiffModelChanged(object? sender, EventArgs e)
+        {
+            if (_diffMessageId is null) return;
+            if (_diffSessionId != ChatModel.Shared.ActiveSessionId) { CloseDiffPanel(); return; }
+            if (_diffRefreshScheduled) return;
+            _diffRefreshScheduled = true;
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
+            {
+                _diffRefreshScheduled = false;
+                if (IsLoaded) RefreshDiffPanel();
+            }));
+        }
 
         private void OnDiffMessagesChanged(object? sender, NotifyCollectionChangedEventArgs e) => OnDiffModelChanged(sender, EventArgs.Empty);
 
@@ -70,18 +88,25 @@ namespace OmniKey.Windows.Views.Pages
         {
             if (!Diffs.DiffViewPreference.Enabled) { CloseDiffPanel(); return; }
             if (_diffMessageId is null) return;
+            if (_diffPanel is null) return;
             if (_diffSessionId != ChatModel.Shared.ActiveSessionId) { CloseDiffPanel(); return; }
             var row = _vm.Messages.FirstOrDefault(item => item.Source.Id == _diffMessageId);
             if (row is null) { CloseDiffPanel(); return; }
             var selection = Diffs.DiffPanelSelection.Choose(_diffSessionId, row.Source.Blocks
                 .Where(b => b.SessionDiff is not null || b.LiveDiff is not null).Select(b => (b.SessionDiff, b.LiveDiff)));
             if (selection is null) return;
-            DiffPanel.Visibility = Visibility.Visible; DiffSplitter.Visibility = Visibility.Visible; UpdateDiffWidth(); DiffPanel.Show(selection);
+            if (DiffHost.Visibility != Visibility.Visible)
+            {
+                DiffHost.Visibility = Visibility.Visible;
+                DiffSplitter.Visibility = Visibility.Visible;
+                UpdateDiffWidth();
+            }
+            _diffPanel.Show(selection);
         }
 
         private void UpdateDiffWidth()
         {
-            if (DiffPanel.Visibility != Visibility.Visible) { DiffColumn.MinWidth = 0; DiffColumn.Width = new GridLength(0); return; }
+            if (DiffHost.Visibility != Visibility.Visible) { DiffColumn.MinWidth = 0; DiffColumn.Width = new GridLength(0); return; }
             double available = Math.Max(0, ActualWidth - ChatColumn.ActualWidth - DiffColumn.ActualWidth);
             double maximum = Math.Max(240, ActualWidth - available - ChatColumn.MinWidth);
             double width = Math.Clamp(_diffWidth ?? ActualWidth * 0.42, 240, maximum);
@@ -105,7 +130,12 @@ namespace OmniKey.Windows.Views.Pages
         private void CloseDiffPanel()
         {
             _diffMessageId = null; _diffSessionId = null;
-            DiffPanel.Clear(); DiffPanel.Visibility = Visibility.Collapsed; DiffSplitter.Visibility = Visibility.Collapsed; UpdateDiffWidth();
+            DiffHost.Visibility = Visibility.Collapsed;
+            DiffSplitter.Visibility = Visibility.Collapsed;
+            DiffHost.Content = null;
+            _diffPanel?.Dispose();
+            _diffPanel = null;
+            UpdateDiffWidth();
         }
 
         private async System.Threading.Tasks.Task LoadDiffPreferenceAsync()
@@ -139,7 +169,7 @@ namespace OmniKey.Windows.Views.Pages
             _vm.Messages.CollectionChanged -= OnMessagesCollectionChanged;
             _vm.Messages.CollectionChanged -= OnDiffMessagesChanged;
             ChatModel.Shared.StateChanged -= OnDiffModelChanged;
-            DiffPanel.Dispose();
+            CloseDiffPanel();
             _vm.Dispose();
         }
 

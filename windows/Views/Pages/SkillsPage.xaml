@@ -581,17 +581,11 @@
                             <Border Padding="12"
                                 BorderBrush="{StaticResource Nord.BorderBrush}"
                                 BorderThickness="1"
-                                CornerRadius="{DynamicResource Nord.CardRadius}">                                <controls:MarkdownInput
+                                CornerRadius="{DynamicResource Nord.CardRadius}">
+                                <controls:MarkdownInput Style="{StaticResource OK.TaskInstructionsEditorStyle}"
                                         x:Name="InstructionsBox"
-                                        MinHeight="220"
-                                        MaxHeight="520"
-                                        AcceptsTab="False"
+                                        Height="280"
                                         AutomationProperties.Name="Instructions"
-                                        Background="Transparent"
-                                        BorderThickness="0"
-                                        FontFamily="{StaticResource OK.MonoFontFamily}"
-                                        FontSize="13"
-                                        Foreground="{StaticResource Nord.PrimaryTextBrush}"
                                         PlaceholderText="Guidance the agent should follow when this keyword appears."
                                         IsEnabled="{Binding IsDraftEditable}"
                                         Source="{Binding EditInstructions, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />

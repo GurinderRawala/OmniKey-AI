@@ -42,7 +42,12 @@ public sealed class DiffPanelTests
     public void PanelLivesRightOfChatAndDoesNotLaunchWindow()
     {
         var doc = XDocument.Load(Path.Combine(Root(), "..", "windows", "Views", "Pages", "ChatPage.xaml"));
-        var panel = doc.Descendants().Single(e => e.Name.LocalName == "ChatDiffPanel");
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var panel = doc.Descendants().Single(e => (string?)e.Attribute(x + "Name") == "DiffHost");
+        Assert.Equal("ContentControl", panel.Name.LocalName);
+        Assert.Equal("Collapsed", (string?)panel.Attribute("Visibility"));
+        Assert.Empty(panel.Elements());
+        Assert.DoesNotContain(doc.Descendants(), e => e.Name.LocalName == "ChatDiffPanel");
         Assert.Equal("3", (string?)panel.Attribute("Grid.Column"));
         Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Click") == "OnOpenChanges");
     }

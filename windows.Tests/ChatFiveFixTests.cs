@@ -23,7 +23,17 @@ public sealed class ChatFiveFixTests
     public void PromptFieldsBlendWithParentCards()
     {
         foreach(var name in new[]{"SkillsPage.xaml","TaskInstructionsPage.xaml","ScheduledJobsPage.xaml","MCPServersPage.xaml"})
-            Assert.All(Page(name).Descendants().Where(e=>e.Name.LocalName=="MarkdownInput"),e=>Assert.Equal("Transparent",(string?)e.Attribute("Background")));
+            Assert.All(Page(name).Descendants().Where(e=>e.Name.LocalName=="MarkdownInput"),e=>
+            {
+                if ((string?)e.Attribute("Style") == "{StaticResource OK.TaskInstructionsEditorStyle}")
+                {
+                    XNamespace x="http://schemas.microsoft.com/winfx/2006/xaml";
+                    var app=XDocument.Load(Path.Combine(Root(),"windows","App.xaml"));
+                    var style=app.Descendants().Single(item=>(string?)item.Attribute(x+"Key")=="OK.TaskInstructionsEditorStyle");
+                    Assert.Contains(style.Elements(),item=>(string?)item.Attribute("Property")=="Background"&&(string?)item.Attribute("Value")=="Transparent");
+                }
+                else Assert.Equal("Transparent",(string?)e.Attribute("Background"));
+            });
     }
     [Fact]
     public void BrowserLabelsUseThemeForegroundAndPrRowsHaveAccessibleNavigation()

@@ -140,13 +140,8 @@
                     Grid.Row="2"
                     BorderBrush="{StaticResource Nord.BorderBrush}"
                     BorderThickness="1"
-                    CornerRadius="{DynamicResource Nord.CardRadius}">                    <controls:MarkdownInput
-                            AcceptsTab="True"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            FontFamily="{StaticResource OK.MonoFontFamily}"
-                            FontSize="13"
-                            Foreground="{StaticResource Nord.PrimaryTextBrush}"
+                    CornerRadius="{DynamicResource Nord.CardRadius}">
+                    <controls:MarkdownInput Style="{StaticResource OK.TaskInstructionsEditorStyle}"
                             PlaceholderText="Describe the role, context, and task this template should apply when you press Ctrl+T…"
                             Source="{Binding Instructions, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                 </Border>
