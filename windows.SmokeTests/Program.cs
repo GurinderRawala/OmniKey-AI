@@ -1,0 +1,109 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using OmniKey.Windows;
+using OmniKey.Windows.Views.Pages;
+
+internal static class Program
+{
+    private static readonly Assembly AppAssembly = typeof(App).Assembly;
+    private static readonly List<Exception> Errors = new();
+    private static readonly BindingFlags All = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+    [STAThread]
+    private static int Main()
+    {
+        // The app's production handler swallows dispatcher errors; tests must not.
+        using var watchdog = new Timer(_ => Environment.FailFast("Chat layout stalled for 45 seconds."), null, 45000, Timeout.Infinite);
+        var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.DispatcherUnhandledException += (_, e) => { Errors.Add(e.Exception); e.Handled = true; };
+        Window? window = null;
+        try
+        {
+            var page = new ChatPage();
+            // Keep the real UI and bindings, but do not call the daemon or navigate.
+            var onLoaded = (RoutedEventHandler)Delegate.CreateDelegate(typeof(RoutedEventHandler), page,
+                typeof(ChatPage).GetMethod("OnPageLoaded", All)!);
+            page.Loaded -= onLoaded;
+            window = new Window { Width = 1180, Height = 820, Content = page };
+            window.Show();
+            Pump();
+            Console.WriteLine("Initial page rendered.");
+            ExerciseSend(page, window);
+            Console.WriteLine("PASS: send, running tools, resize and completion render without dispatcher errors.");
+            return 0;
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine(error);
+            foreach (var pending in Errors) Console.Error.WriteLine(pending);
+            return 1;
+        }
+        finally { window?.Close(); app.Shutdown(); }
+    }
+
+    private static void Pump()
+    {
+        var frame = new DispatcherFrame();
+        var timer = new DispatcherTimer(DispatcherPriority.ApplicationIdle) { Interval = TimeSpan.FromMilliseconds(400) };
+        timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };
+        timer.Start();
+        Dispatcher.PushFrame(frame);
+        if (Errors.Count != 0) throw new AggregateException("Chat dispatcher failed", Errors);
+    }
+
+    private static Type Type(string name) => AppAssembly.GetType("OmniKey.Windows." + name, throwOnError: true)!;
+    private static object CreateRow(object message, bool streaming) => Type("ViewModels.ChatMessageRow")
+        .GetMethod("Create", BindingFlags.Static | BindingFlags.Public)!.Invoke(null, new[] { message, streaming })!;
+    private static void Set(object instance, string name, object value) => instance.GetType().GetProperty(name, All)!.SetValue(instance, value);
+
+    private static void ExerciseSend(ChatPage page, Window window)
+    {
+        var vm = page.DataContext;
+        var messages = (IList)vm.GetType().GetProperty("Messages")!.GetValue(vm)!;
+        var sessions = (IList)vm.GetType().GetProperty("SessionRows")!.GetValue(vm)!;
+        var session = Activator.CreateInstance(Type("AgentSessionInfo"), nonPublic: true)!;
+        Set(session, "Id", Guid.NewGuid().ToString());
+        Set(session, "Title", "Running session");
+        Set(session, "IsRunning", true);
+        sessions.Add(session);
+        Set(vm, "IsRunning", true);
+        Set(vm, "ActiveSessionTitle", "Test send");
+        var messageType = Type("ChatMessage");
+        var user = messageType.GetMethod("User", BindingFlags.Static | BindingFlags.Public)!
+            .Invoke(null, new object[] { "Hello from the chat send smoke test", false })!;
+        var assistant = messageType.GetMethod("Assistant", BindingFlags.Static | BindingFlags.Public)!.Invoke(null, null)!;
+        messages.Add(CreateRow(user, false));
+        messages.Add(CreateRow(assistant, true));
+        Set(vm, "InputText", "");
+        Pump();
+        Console.WriteLine("User and waiting assistant rendered.");
+        var blocks = (IList)messageType.GetProperty("Blocks")!.GetValue(assistant)!;
+        var kindType = Type("ChatBlockKind");
+        foreach (var (kind, text) in new[] { ("AgentReasoning", "Checking the request."), ("ShellCommand", "echo hello"), ("TerminalOutput", "hello") })
+        {
+            blocks.Add(Activator.CreateInstance(Type("ChatBlock"), new object?[] { Enum.Parse(kindType, kind), text, null, null })!);
+            messages[1] = CreateRow(assistant, true);
+            Pump();
+            Console.WriteLine(kind + " rendered.");
+        }
+        foreach (double width in new[] { 940.0, 1180.0 })
+        {
+            window.Width = width;
+            Pump();
+            var scroll = (ScrollViewer)page.FindName("TranscriptScroll");
+            var composer = (FrameworkElement)page.FindName("ComposerCard");
+            if (scroll.ActualHeight < 60 || composer.ActualHeight <= 0 || !composer.IsVisible)
+                throw new InvalidOperationException($"Broken viewport: transcript={scroll.ActualHeight}, composer={composer.ActualHeight}");
+        }
+        messages[1] = CreateRow(assistant, false);
+        Set(session, "IsRunning", false);
+        Set(vm, "IsRunning", false);
+        Pump();
+    }
+}

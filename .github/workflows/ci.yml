@@ -142,5 +142,9 @@ jobs:
         run: dotnet build --nologo
         working-directory: ./windows
 
+      - name: Render chat send flow on Windows
+        timeout-minutes: 3
+        run: dotnet run --project windows.SmokeTests/OmniKey.Windows.SmokeTests.csproj --no-launch-profile
+
       - name: Test Windows Skills contracts and state
         run: dotnet test windows.Tests/OmniKey.Windows.Tests.csproj --nologo
