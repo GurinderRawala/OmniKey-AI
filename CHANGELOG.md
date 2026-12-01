@@ -1,5 +1,21 @@
 # Changelog
 
+## macOS 1.9.26 (build 88) · CLI/API 1.8.26 — 2026-12-01
+
+### Fixed
+- Keep live and final diffs scoped to the current turn, excluding unrelated checkouts and incoming merge changes while preserving agent edits and conflict resolutions.
+- Capture complete Git baselines in large workspaces and reuse parent coverage for nested folders.
+- Preserve the last complete diff with partial coverage when capture fails, and recover on subsequent successful scans.
+- Prevent macOS crashes from accumulated process pipes during repeated Git captures; handle shell launch failures without aborting the app.
+- Remove the obsolete additional-token warning from Diff view settings.
+
+### Improved
+- Cache unchanged per-file patches and log capture failures and incomplete final snapshots for diagnosis.
+
+### Release
+- Universal, signed and notarized macOS 1.9.26 with matching build 88 update-feed metadata.
+- CLI/API patch versions 1.8.26. Windows remains 1.22.0.
+
 ## Windows 1.22.0 · CLI/API 1.8.25 - 2026-11-29
 
 ### Added
