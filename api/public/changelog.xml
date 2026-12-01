@@ -34,6 +34,13 @@
       <description>Five example workflows using OmniAgent with terminal access, authenticated browser sessions, and MCP integrations, plus permission and safety guidance.</description>
     </item>
     <item>
+      <title>OmniKey v1.8.26</title>
+      <link>https://getomnikey.com/changelog#v1.8.26</link>
+      <guid isPermaLink="false">omnikey-v1.8.26</guid>
+      <pubDate>Tue, 01 Dec 2026 00:00:00 +0000</pubDate>
+      <description><![CDATA[<ul><li>Close diff capture review gaps before patch release</li><li>Ship macOS 1.9.26 and CLI/API 1.8.26</li><li>Remove obsolete diff token usage warning</li><li>Inherit late parent coverage for nested diff roots</li><li>Preserve turn diffs across merges and capture failures</li><li>Release process pipes and handle shell launch failures</li><li>Isolate turn diffs and retain complete Git baselines</li></ul>]]></description>
+    </item>
+    <item>
       <title>OmniKey v1.8.25</title>
       <link>https://getomnikey.com/changelog#v1.8.25</link>
       <guid isPermaLink="false">omnikey-v1.8.25</guid>
@@ -165,13 +172,6 @@
       <guid isPermaLink="false">omnikey-v1.8.6</guid>
       <pubDate>Tue, 22 Sep 2026 00:00:00 +0000</pubDate>
       <description><![CDATA[<ul><li>Ship CLI 1.8.6 and macOS 1.9.5</li></ul>]]></description>
-    </item>
-    <item>
-      <title>OmniKey v1.8.5</title>
-      <link>https://getomnikey.com/changelog#v1.8.5</link>
-      <guid isPermaLink="false">omnikey-v1.8.5</guid>
-      <pubDate>Tue, 22 Sep 2026 00:00:00 +0000</pubDate>
-      <description><![CDATA[<ul><li>Ship CLI 1.8.5 with continuous context checkpoints</li></ul>]]></description>
     </item>
   </channel>
 </rss>
