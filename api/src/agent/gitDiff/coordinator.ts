@@ -778,7 +778,8 @@ async function captureTurnSnapshot(
         coverage.some(
           (c) =>
             comparablePath(canonical) === comparablePath(c.root) ||
-            (c.status === 'complete' && pathIsWithin(canonical, c.root)),
+            // Late describes baseline timing, not missing subtree coverage.
+            ((c.status === 'complete' || c.status === 'late') && pathIsWithin(canonical, c.root)),
         )
       )
         continue;

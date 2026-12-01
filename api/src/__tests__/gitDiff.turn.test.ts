@@ -1334,3 +1334,47 @@ it('does not classify a partial empty capture as an unchanged root', async () =>
   expect(outcome.unchangedRoots ?? []).toEqual([]);
   expect(outcome.candidate?.turn?.coverage?.[0].status).toBe('partial');
 });
+
+it.each(['complete', 'late', 'partial', 'unavailable'] as const)(
+  'preserves %s parent coverage when a tool later visits a nested folder',
+  async (status) => {
+    const sessionId = `fs-nested-${status}`;
+    const child = ROOT + '/apps/lakerunner';
+    const sibling = ROOT + '-other/apps/lakerunner';
+    const coverage = [{ root: ROOT, status, reason: 'Parent capture', suggestedFix: '' }];
+    const client = fakeClient(sessionId, {
+      heads: { [ROOT]: null },
+      final: (req) => ({
+        ...turnReply(filePatch('apps/lakerunner/file.ts'), null)(req),
+        coverage,
+      }),
+    });
+    const run = createGitRunState({
+      sessionId,
+      subscriptionId: 'sub-a',
+      send: client.send,
+      connection: client.connection.signal,
+      turnDiff: true,
+      filesystem: true,
+    });
+    await AgentSession.create({ id: sessionId, subscriptionId: 'sub-a' } as any);
+    run.candidates.add(ROOT, 'project');
+    await captureTurnBaselines(run, [ROOT], 'before_tool', undefined, log);
+    // The native tracker reuses an enclosing Git snapshot instead of enrolling
+    // a second baseline when subsequent tools enter its subdirectories.
+    run.candidates.add(child, 'working_directory');
+    run.candidates.add(sibling, 'working_directory');
+    const summary = await captureSessionDiffBeforeFinal(run, [], undefined, log);
+    expect(summary?.fileCount).toBe(1);
+    expect(summary?.coverage?.find((entry) => entry.root === ROOT)).toEqual(coverage[0]);
+    if (status === 'complete' || status === 'late') {
+      expect(summary?.coverage?.some((entry) => entry.root === child)).toBe(false);
+    } else {
+      expect(summary?.coverage?.find((entry) => entry.root === child)?.status).toBe('unavailable');
+    }
+    // A shared string prefix is not an enclosing folder.
+    expect(summary?.coverage?.find((entry) => entry.root === sibling)?.status).toBe('unavailable');
+    const saved = await loadSessionDiffPayload(sessionId, 'sub-a', summary!.id);
+    expect(saved?.payload.coverage).toEqual(summary?.coverage);
+  },
+);
