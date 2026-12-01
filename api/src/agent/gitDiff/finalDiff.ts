@@ -30,7 +30,12 @@ import {
   type SessionDiffRecoveryProvenance,
   type SessionDiffSummary,
 } from './contracts';
-import { captureSessionDiffCandidate, saveSessionDiff, type GitRunState } from './coordinator';
+import {
+  captureSessionDiffCandidate,
+  saveSessionDiff,
+  saveSessionDiffCandidate,
+  type GitRunState,
+} from './coordinator';
 import { renderAgentPatchSection, type AgentPatchFile, type AgentPatchReport } from './agentPatch';
 
 /** Native sentence for a missing baseline (replaced by our own note). */
@@ -271,7 +276,7 @@ export async function captureFinalSessionDiff(
       // Deterministic filesystem snapshots, including empty/partial roots, are
       // authoritative. Never merge an agent-authored patch into this capture.
       if (candidate?.turn) {
-        return await saveSessionDiff(run, candidate.repositories, candidate.notice, candidate.turn);
+        return await saveSessionDiffCandidate(run, candidate, log);
       }
       const roots = [
         ...new Set([...run.baselines.map((b) => b.root), ...run.candidates.list(32)]),

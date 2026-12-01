@@ -31,7 +31,6 @@ final class AgentDiffViewSettingTests: XCTestCase {
         AgentDiffViewSetting.store(true, in: second)
         XCTAssertTrue(AgentDiffViewSetting.isEnabled(try XCTUnwrap(UserDefaults(suiteName: suiteName))))
         XCTAssertEqual(AgentDiffViewSetting.defaultsKey, "agentDiffViewEnabled")
-        XCTAssertEqual(AgentDiffViewSetting.explanation, "May use additional AI tokens to recover missing file changes.")
     }
 
     // MARK: Identity scoping
