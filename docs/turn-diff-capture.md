@@ -1,0 +1,39 @@
+# Turn diff capture
+
+Live and final views share the native turn tracker. A new user turn starts a new
+tracker; steering retains it. The API no longer enrolls previous-turn checkouts
+as filesystem capture roots. The execution host admits only the current tool's
+working directory, literal directory targets, and explicit `capture_paths`.
+Older messages without directory information can use a single enrolled folder;
+ambiguous multi-root messages cannot claim complete capture.
+Untargeted baseline folders never contribute patches. After a tool exits, its
+checkpoint is used until another tool targets that folder.
+
+Git folders use immutable tree object IDs plus the dirty/untracked contents at
+baseline time. Clean files need no content copy. Comparison enumerates changed
+paths, rather than rereading the entire monorepo until a time/file budget expires.
+A later nested working directory reuses its Git ancestor's baseline; it cannot
+absorb edits already made earlier in the turn. Independently nested repositories
+still receive their own baseline.
+
+HEAD reflog transitions are reconciled in order. Commits and amendments during a
+targeted tool retain the original comparison baseline. Other transitions (pull,
+checkout, reset, etc.) update the baseline to exclude incoming history. When an
+upstream transition touches a previously edited file, a three-way merge applies
+that transition to the baseline, preserving the turn's difference. A conflict or
+unavailable reflog/object produces partial coverage, never an invented patch.
+Git commands use read-only hardening and no repository index, refs or files are
+written by capture. Temporary merge inputs live in a private directory.
+
+Non-Git and unborn repositories retain the filesystem snapshot fallback. Sensitive
+paths, dependency directories, file-content/storage/patch limits and unreadable
+files remain exclusions or partial coverage. Git-backed capture fixes baseline
+scan starvation, not these intentional resource and privacy boundaries. Deleting
+an enrolled folder retains its last tool-boundary patch. Concurrent writers in
+the same targeted working directory during an opaque shell cannot be perfectly
+attributed; separate worktrees remain the isolation boundary.
+
+Regression coverage includes two checkouts, 150 upstream CI edits versus 19 turn
+edits, late nested-directory registration, pre-existing dirty/untracked files,
+multiple commits/amendments, mixed upstream/commit tools, upstream hunks in a
+previously edited file, selected subfolders, exclusions and worktree cleanup.

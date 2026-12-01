@@ -648,7 +648,9 @@ export async function captureTurnStartBaselines(
       commits: [] as GitCommitObservation[],
       candidates: [] as string[],
     }));
-    run.candidates.addAll(previous.candidates, 'previous_run');
+    // Filesystem turns enroll roots explicitly targeted by this turn's tools.
+    // Prior checkouts are provenance, not permission to capture their edits.
+    if (!run.filesystem) run.candidates.addAll(previous.candidates, 'previous_run');
   } catch {
     // Evidence is best-effort; the request below uses whatever is known.
   }
@@ -698,7 +700,7 @@ async function captureTurnSnapshot(
     commits: [] as GitCommitObservation[],
     candidates: [] as string[],
   }));
-  run.candidates.addAll(previous.candidates, 'previous_run');
+  if (!run.filesystem) run.candidates.addAll(previous.candidates, 'previous_run');
   const ordered: string[] = [];
   for (const path of [...run.baselines.map((b) => b.root), ...run.candidates.list()]) {
     if (!ordered.some((p) => comparablePath(p) === comparablePath(path))) ordered.push(path);

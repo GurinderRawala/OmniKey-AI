@@ -691,7 +691,7 @@ final class ChatSessionRunner {
         // input, reused across recursion and steering; never reset or
         // rebased within the run). The next turn gets a fresh store.
         let turnBaselines = GitTurnBaselineStore()
-        let changes = TurnChangeTracker()
+        let changes = TurnChangeTracker(scopeToTools: true)
         @Sendable func publishChanges(_ update: LiveTurnDiff) {
             DispatchQueue.main.async {
                 guard !completion.isFinished else { return }
@@ -943,7 +943,7 @@ final class ChatSessionRunner {
                             if diffViewEnabled && baselineReady {
                                 gitQueue.sync {
                                     guard !completion.isFinished, !handle.isCancelledByUser else { return }
-                                    changes.beginTool()
+                                    changes.beginTool(script: executionScript, workingDirectory: response.workingDirectory, capturePaths: response.gitDiffContext?.capturePaths ?? [])
                                     beganCaptureTool = true
                                     changes.refresh(publish: publishChanges)
                                 }

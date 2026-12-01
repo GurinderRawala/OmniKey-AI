@@ -762,6 +762,32 @@ describe('deterministic filesystem snapshots', () => {
       suggestedFix: 'Fix file permissions before the next run.',
     },
   ];
+  it('does not enroll a previous tool checkout in the next filesystem turn', async () => {
+    queueResults(
+      toolCalls([
+        {
+          id: 'old-tool',
+          name: 'shell_script',
+          arguments: { script: 'pwd', working_directory: OTHER },
+        },
+      ]),
+      finalAnswer('one'),
+    );
+    await turn(
+      'fs-isolated-roots',
+      `Work in ${ROOT}`,
+      { heads: { [ROOT]: null, [OTHER]: null } },
+      { filesystem: true },
+    );
+    queueResults(finalAnswer('two'));
+    const next = await turn(
+      'fs-isolated-roots',
+      'continue',
+      { heads: { [ROOT]: null } },
+      { filesystem: true },
+    );
+    expect(next.requests.flatMap((request) => request.candidate_paths)).not.toContain(OTHER);
+  });
   it('requests content capture, disables agent patches, saves root coverage and renders it', async () => {
     queueResults(finalAnswer('done'));
     const t = await turn(
