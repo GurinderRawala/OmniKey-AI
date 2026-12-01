@@ -326,9 +326,6 @@ struct AgentAccessSettingsView: View {
                     Spacer()
                 }
 
-                Text(AgentDiffViewSetting.explanation)
-                    .font(.system(size: 11))
-                    .foregroundColor(NordTheme.secondaryText(colorScheme))
                 Text("Applies to new agent turns; a turn already running keeps its setting.")
                     .font(.system(size: 11))
                     .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(0.8))
