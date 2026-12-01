@@ -5,6 +5,7 @@
 ### Fixed
 - Keep live and final diffs scoped to the current turn, excluding unrelated checkouts and incoming merge changes while preserving agent edits and conflict resolutions.
 - Capture complete Git baselines in large workspaces and reuse parent coverage for nested folders.
+- Keep fallback-folder checkpoints isolated between tools, avoid duplicate nested Git files, and enforce retained-snapshot size and coverage limits.
 - Preserve the last complete diff with partial coverage when capture fails, and recover on subsequent successful scans.
 - Prevent macOS crashes from accumulated process pipes during repeated Git captures; handle shell launch failures without aborting the app.
 - Remove the obsolete additional-token warning from Diff view settings.

@@ -23,6 +23,7 @@ final class GitTurnSnapshot {
     private var unknown = Set<String>()
     private var retained: (String, TurnRootCoverage)?
     private let identity: TurnFileReader.DirectoryIdentity
+    private let excludedPaths: Set<String>
     private var permitsCommit = false
     private var lastComplete: String?
     private var lastFailure: String?
@@ -35,9 +36,10 @@ final class GitTurnSnapshot {
     private static let logger = Logger(subsystem: "com.omnikey.ai", category: "TurnCapture")
 
 
-    init(root: String, store: TurnSnapshotStore, limits: TurnChangeTracker.Limits, deadline: Date) throws {
+    init(root: String, store: TurnSnapshotStore, limits: TurnChangeTracker.Limits, deadline: Date, excludedPaths: Set<String> = []) throws {
         guard let git = GitCommandRunner() else { throw Failure.unavailable }
         self.root = root; self.git = git; self.store = store; self.limits = limits
+        self.excludedPaths = excludedPaths
         identity = try TurnFileReader(root: root).directoryIdentity
         let result = try git.run(["rev-parse", "--verify", "HEAD"], in: root, maxStdout: 256, deadline: deadline)
         guard result.status == 0, let value = String(data: result.stdout, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -47,6 +49,7 @@ final class GitTurnSnapshot {
         baseline = tree
         let reader = try TurnFileReader(root: root)
         for path in try dirtyPaths(deadline: deadline) where eligible(path) {
+            guard Date() < deadline else { throw GitCommandRunner.Failure.timedOut }
             do { baseline[path] = try readWorking(path, reader: reader, pin: true) }
             catch { unknown.insert(path) }
         }
@@ -63,7 +66,7 @@ final class GitTurnSnapshot {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
     private func eligible(_ path: String) -> Bool {
-        !TurnChangeTracker.sensitive(path) && !path.split(separator: "/").contains(where: {
+        !excludedPaths.contains(path) && !TurnChangeTracker.sensitive(path) && !path.split(separator: "/").contains(where: {
             [".git", "node_modules", ".build", "DerivedData", ".venv", "__pycache__"].contains(String($0))
         })
     }
@@ -94,7 +97,8 @@ final class GitTurnSnapshot {
         do {
             switch try reader.read(path, limit: limits.fileBytes) {
             case .file(let file): return .captured(TurnChangeTracker.Entry(blob: try store.put(file.bytes, pin: pin), mode: file.mode))
-            case .excluded, .directory: throw Failure.unavailable
+            case .directory: return nil
+            case .excluded: throw Failure.unavailable
             }
         } catch TurnFileReader.Failure.absent { return nil }
     }
@@ -118,14 +122,15 @@ final class GitTurnSnapshot {
         // Reflog transitions distinguish commit/amend from pull, checkout and
         // reset even when several operations occur in the same opaque script.
         let log = try run(["reflog", "show", "-n", "128", "--format=%H%x00%gs", "HEAD"], deadline: deadline)
-        var movements: [(oid: String, isCommit: Bool)] = []
+        var movements: [(oid: String, isCommit: Bool, isMerge: Bool)] = []
         var found = false
         for line in String(decoding: log, as: UTF8.self).split(separator: "\n") {
             let fields = line.split(separator: "\0", maxSplits: 1, omittingEmptySubsequences: false)
             guard fields.count == 2 else { throw Failure.unavailable }
             let oid = String(fields[0]), action = fields[1]
             if oid == head { found = true; break }
-            movements.append((oid, action.hasPrefix("commit:") || action.hasPrefix("commit (")))
+            movements.append((oid, action.hasPrefix("commit:") || action.hasPrefix("commit ("),
+                              action.hasPrefix("commit (merge):") || ((action.hasPrefix("merge ") || action.hasPrefix("pull")) && !action.contains("Fast-forward"))))
         }
         guard found, movements.first?.oid == finalHead else { throw Failure.unavailable }
         let savedBaseline = baseline, savedUnknown = unknown, savedTree = tree, savedHead = head
@@ -141,7 +146,7 @@ final class GitTurnSnapshot {
             // are environmental, while the merge's resolution belongs to the tool.
             let parents = String(decoding: try run(["show", "-s", "--format=%P", nextHead], limit: 4096, deadline: deadline), as: UTF8.self)
                 .split(whereSeparator: { $0.isWhitespace }).map(String.init)
-            if permitsCommit, parents.count > 1, parents.first == head {
+            if permitsCommit, movement.isMerge, parents.count > 1, parents.first == head {
                 guard parents.count == 2 else { throw Failure.unavailable }
                 let ancestor = String(decoding: try run(["merge-base", parents[0], parents[1]], limit: 256, deadline: deadline), as: UTF8.self)
                     .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -206,16 +211,29 @@ final class GitTurnSnapshot {
         permitsCommit = false
     }
 
+    private func boundedCheckpoint(_ saved: (String, TurnRootCoverage), root: String, late: Bool,
+                                   budget: Int, prefix: String = "") -> (String, TurnRootCoverage) {
+        guard saved.0.utf8.count <= budget else {
+            return ("", TurnRootCoverage(root: root, status: "partial",
+                reason: prefix + "Retained checkpoint exceeds the remaining patch budget; its files were omitted.",
+                suggestedFix: "Capture fewer folders in a turn."))
+        }
+        let status = saved.1.status == "complete" && late ? "late" : saved.1.status
+        return (saved.0, TurnRootCoverage(root: root, status: status,
+            reason: prefix + saved.1.reason, suggestedFix: saved.1.suggestedFix))
+    }
+
     func capture(displayRoot: String, late: Bool, budget: Int, checkpoint: Bool = false, observe: Bool = true) -> (String, TurnRootCoverage) {
         let deadline = Date().addingTimeInterval(limits.baselineSeconds + limits.patchSeconds)
         guard (try? TurnFileReader(root: root))?.directoryIdentity == identity else {
-            if let retained { return (retained.0, TurnRootCoverage(root: displayRoot, status: "late", reason: "Last tool checkpoint before folder removal or replacement.", suggestedFix: "")) }
+            if let retained {
+                return boundedCheckpoint(retained, root: displayRoot, late: true, budget: budget,
+                    prefix: "Last tool checkpoint before folder removal or replacement. ")
+            }
             return ("", TurnRootCoverage(root: displayRoot, status: "unavailable", reason: "Working folder is no longer available.", suggestedFix: ""))
         }
         if !observe, let retained {
-            let status = retained.1.status == "complete" && late ? "late" : retained.1.status
-            return (retained.0, TurnRootCoverage(root: displayRoot, status: status,
-                reason: retained.1.reason, suggestedFix: retained.1.suggestedFix))
+            return boundedCheckpoint(retained, root: displayRoot, late: late, budget: budget)
         }
         var patch = "", incomplete = !unknown.isEmpty
         var failure = unknown.isEmpty ? "" : "baseline_conflict"

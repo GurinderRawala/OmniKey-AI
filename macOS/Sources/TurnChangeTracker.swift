@@ -273,13 +273,6 @@ final class TurnChangeTracker: @unchecked Sendable {
             // own honest later timing. Even a "complete" enclosing scan may have
             // skipped ignored/excluded subtrees, so it never implies coverage.
             let fairDeadline = Date().addingTimeInterval(max(0, deadline.timeIntervalSinceNow) / Double(candidates.count - index))
-            if gitBacked, !Self.sensitive(root), !rootOrder.contains(where: { $0.hasPrefix(root + "/") }),
-               let snapshot = try? GitTurnSnapshot(root: root, store: store, limits: limits, deadline: fairDeadline) {
-                gitSnapshots[root] = snapshot
-                roots[root] = entry
-                rootOrder.append(root)
-                continue
-            }
             var outerUpdates: [String] = []
             for outer in rootOrder where root.hasPrefix(outer + "/") {
                 guard var enclosing = roots[outer] else { continue }
@@ -308,6 +301,13 @@ final class TurnChangeTracker: @unchecked Sendable {
             for outer in outerUpdates { roots[outer]?.excludedSubroots.insert(root) }
             // Roots already inside this one own their subtrees.
             for inner in rootOrder where inner.hasPrefix(root + "/") { entry.excludedSubroots.insert(inner) }
+            if gitBacked, !Self.sensitive(root), !rootOrder.contains(where: { $0.hasPrefix(root + "/") }),
+               let snapshot = try? GitTurnSnapshot(root: root, store: store, limits: limits, deadline: fairDeadline, excludedPaths: entry.delegatedPaths) {
+                gitSnapshots[root] = snapshot
+                roots[root] = entry
+                rootOrder.append(root)
+                continue
+            }
             let manifest = Self.sensitive(root) ? nil : scan(root, entry: entry, deadline: fairDeadline, baseline: true)
             entry = Root(baseline: baseline, manifest: manifest, identity: identity, excludedSubroots: entry.excludedSubroots,
                          delegatedPaths: entry.delegatedPaths)
@@ -366,9 +366,10 @@ final class TurnChangeTracker: @unchecked Sendable {
             let currentIdentity = (try? TurnFileReader(root: root))?.directoryIdentity
             let removed = entry.identity != nil && currentIdentity == nil && !fm.fileExists(atPath: root)
             let replaced = entry.identity != nil && currentIdentity != entry.identity && !removed
-            let retained = removed || replaced ? checkpoints[root] : nil
+            let useCheckpoint = removed || replaced || (scopesTools && !(toolDepth > 0 && toolRoots.contains(root)))
+            let retained = useCheckpoint ? checkpoints[root] : nil
             let scanStarted = Date()
-            let current = removed || replaced ? retained?.manifest
+            let current = useCheckpoint ? retained?.manifest
                 : scan(root, entry: entry, deadline: scanStarted.addingTimeInterval(scanSecondsRemaining / share),
                        prioritizing: entry.manifest?.files.keys.sorted() ?? [])
             scanSecondsRemaining = max(0, scanSecondsRemaining - Date().timeIntervalSince(scanStarted))
