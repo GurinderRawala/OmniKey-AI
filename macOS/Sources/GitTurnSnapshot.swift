@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 
 /// A read-only Git tree plus the dirty/untracked overlay at turn start. Clean
 /// files retain object IDs, not copies of the entire checkout. Consequently a
@@ -23,6 +24,16 @@ final class GitTurnSnapshot {
     private var retained: (String, TurnRootCoverage)?
     private let identity: TurnFileReader.DirectoryIdentity
     private var permitsCommit = false
+    private var lastComplete: String?
+    private var lastFailure: String?
+    private struct CachedPatch {
+        let old: Value?
+        let new: Value?
+        let patch: String
+    }
+    private var patchCache: [String: CachedPatch] = [:]
+    private static let logger = Logger(subsystem: "com.omnikey.ai", category: "TurnCapture")
+
 
     init(root: String, store: TurnSnapshotStore, limits: TurnChangeTracker.Limits, deadline: Date) throws {
         guard let git = GitCommandRunner() else { throw Failure.unavailable }
@@ -68,9 +79,9 @@ final class GitTurnSnapshot {
         }
         return values
     }
-    private func dirtyPaths(deadline: Date) throws -> Set<String> {
+    private func dirtyPaths(revision: String = "HEAD", deadline: Date) throws -> Set<String> {
         var result = Set<String>()
-        for args in [["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--relative", "--name-only", "-z", "HEAD", "--", "."],
+        for args in [["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--relative", "--name-only", "-z", revision, "--", "."],
                      ["ls-files", "--others", "--exclude-standard", "-z", "--", "."]] {
             for bytes in try run(args, deadline: deadline).split(separator: 0) {
                 guard let path = String(bytes: bytes, encoding: .utf8) else { throw Failure.unavailable }
@@ -125,36 +136,53 @@ final class GitTurnSnapshot {
         for movement in movements.reversed() {
             let nextHead = movement.oid
             let next = try readTree(nextHead, deadline: deadline)
-            if !(permitsCommit && movement.isCommit) {
-                for path in Set(tree.keys).union(next.keys) where tree[path] != next[path] {
-                    if baseline[path] == tree[path] { baseline[path] = next[path]; continue }
-                    do {
-                        let original = try file(tree[path], deadline: deadline)
-                        let before = try file(baseline[path], deadline: deadline)
-                        let incoming = try file(next[path], deadline: deadline)
-                        if before == original { baseline[path] = next[path]; continue }
-                        if incoming == original { continue }
-                        guard let original, let before, let incoming,
-                              original.mode == before.mode, original.mode == incoming.mode,
-                              !original.bytes.contains(0), !before.bytes.contains(0), !incoming.bytes.contains(0) else {
-                            unknown.insert(path); continue
-                        }
-                        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("omnikey-merge-\(UUID().uuidString)")
-                        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-                        defer { try? FileManager.default.removeItem(at: dir) }
-                        let ours = dir.appendingPathComponent("ours"), base = dir.appendingPathComponent("base"), theirs = dir.appendingPathComponent("theirs")
-                        try before.bytes.write(to: ours); try original.bytes.write(to: base); try incoming.bytes.write(to: theirs)
-                        let merged = try git.run(["merge-file", "-p", ours.path, base.path, theirs.path], in: root,
-                                                 maxStdout: limits.fileBytes, deadline: deadline)
-                        guard merged.status == 0 else { unknown.insert(path); continue }
-                        baseline[path] = .captured(TurnChangeTracker.Entry(blob: try store.put(merged.stdout, pin: true), mode: before.mode))
-                    } catch { unknown.insert(path) }
-                }
+            // A conflict resolved with git commit has "commit (merge)" in the
+            // reflog. Inspect parents, not that label: incoming parent changes
+            // are environmental, while the merge's resolution belongs to the tool.
+            let parents = String(decoding: try run(["show", "-s", "--format=%P", nextHead], limit: 4096, deadline: deadline), as: UTF8.self)
+                .split(whereSeparator: { $0.isWhitespace }).map(String.init)
+            if permitsCommit, parents.count > 1, parents.first == head {
+                guard parents.count == 2 else { throw Failure.unavailable }
+                let ancestor = String(decoding: try run(["merge-base", parents[0], parents[1]], limit: 256, deadline: deadline), as: UTF8.self)
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                try incorporateUpstream(originalTree: readTree(ancestor, deadline: deadline),
+                                        incomingTree: readTree(parents[1], deadline: deadline), deadline: deadline)
+            } else if !(permitsCommit && movement.isCommit) {
+                try incorporateUpstream(originalTree: tree, incomingTree: next, deadline: deadline)
             }
             head = nextHead; tree = next
         }
         guard try currentHead(deadline: deadline) == finalHead else { throw Failure.changedDuringRead }
         reconciled = true
+    }
+
+    private func incorporateUpstream(originalTree: [String: Value], incomingTree: [String: Value], deadline: Date) throws {
+        for path in Set(originalTree.keys).union(incomingTree.keys) where originalTree[path] != incomingTree[path] {
+            if baseline[path] == incomingTree[path] { continue }
+            if baseline[path] == originalTree[path] { baseline[path] = incomingTree[path]; continue }
+            do {
+                let original = try file(originalTree[path], deadline: deadline)
+                let before = try file(baseline[path], deadline: deadline)
+                let incoming = try file(incomingTree[path], deadline: deadline)
+                if before == original { baseline[path] = incomingTree[path]; continue }
+                if incoming == original { continue }
+                guard let original, let before, let incoming,
+                      original.mode == before.mode, original.mode == incoming.mode,
+                      !original.bytes.contains(0), !before.bytes.contains(0), !incoming.bytes.contains(0) else {
+                    unknown.insert(path); continue
+                }
+                let dir = FileManager.default.temporaryDirectory.appendingPathComponent("omnikey-merge-\(UUID().uuidString)")
+                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+                defer { try? FileManager.default.removeItem(at: dir) }
+                let ours = dir.appendingPathComponent("ours"), base = dir.appendingPathComponent("base"), theirs = dir.appendingPathComponent("theirs")
+                try before.bytes.write(to: ours); try original.bytes.write(to: base); try incoming.bytes.write(to: theirs)
+                let merged = try git.run(["merge-file", "-p", ours.path, base.path, theirs.path], in: root,
+                                         maxStdout: limits.fileBytes, deadline: deadline)
+                guard merged.status == 0 else { unknown.insert(path); continue }
+                baseline[path] = .captured(TurnChangeTracker.Entry(blob: try store.put(merged.stdout, pin: true), mode: before.mode))
+            } catch let error as GitCommandRunner.Failure { throw error }
+            catch { unknown.insert(path) }
+        }
     }
 
     func owns(directory: String) -> Bool {
@@ -190,26 +218,74 @@ final class GitTurnSnapshot {
                 reason: retained.1.reason, suggestedFix: retained.1.suggestedFix))
         }
         var patch = "", incomplete = !unknown.isEmpty
+        var failure = unknown.isEmpty ? "" : "baseline_conflict"
+        var nextCache: [String: CachedPatch] = [:]
         do {
             try reconcile(deadline: deadline)
+            // A merge may span several tools. Normalize its incoming parent
+            // only for this scan; aborting the merge must restore the old baseline.
+            let savedBaseline = baseline, savedUnknown = unknown
+            defer { baseline = savedBaseline; unknown = savedUnknown }
+            var scanTree = tree
+            var scanRevision = head
+            let merging = try git.run(["rev-parse", "--verify", "-q", "MERGE_HEAD"], in: root, maxStdout: 256, deadline: deadline)
+            if merging.status == 0 {
+                let incoming = String(decoding: merging.stdout, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+                let ancestor = String(decoding: try run(["merge-base", head, incoming], limit: 256, deadline: deadline), as: UTF8.self)
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                try incorporateUpstream(originalTree: readTree(ancestor, deadline: deadline),
+                                        incomingTree: readTree(incoming, deadline: deadline), deadline: deadline)
+                scanTree = try readTree(incoming, deadline: deadline)
+                scanRevision = incoming
+            }
             incomplete = !unknown.isEmpty
-            let dirty = try dirtyPaths(deadline: deadline)
+            let dirty = try dirtyPaths(revision: scanRevision, deadline: deadline)
             let reader = try TurnFileReader(root: root)
             // Object IDs eliminate unchanged source files before reading bytes.
-            let candidates = Set(Set(baseline.keys).union(tree.keys).filter { baseline[$0] != tree[$0] }).union(dirty)
+            let candidates = Set(Set(baseline.keys).union(scanTree.keys).filter { baseline[$0] != scanTree[$0] }).union(dirty)
             for path in candidates.sorted() where eligible(path) && !unknown.contains(path) {
                 do {
-                    guard Date() < deadline else { incomplete = true; break }
-                    let current = dirty.contains(path) ? try readWorking(path, reader: reader) : tree[path]
-                    let old = try file(baseline[path], deadline: deadline), new = try file(current, deadline: deadline)
-                    guard old != new else { continue }
-                    patch += try TurnChangeTracker.patch(path: path, old: old, new: new, budget: max(0, budget - patch.utf8.count), deadline: deadline)
-                } catch { incomplete = true }
+                    guard Date() < deadline else { incomplete = true; failure = "deadline"; break }
+                    let current = dirty.contains(path) ? try readWorking(path, reader: reader) : scanTree[path]
+                    guard baseline[path] != current else { continue }
+                    let section: String
+                    if let cached = patchCache[path], cached.old == baseline[path], cached.new == current {
+                        section = cached.patch
+                    } else {
+                        let old = try file(baseline[path], deadline: deadline), new = try file(current, deadline: deadline)
+                        guard old != new else { continue }
+                        section = try TurnChangeTracker.patch(path: path, old: old, new: new, budget: max(0, budget - patch.utf8.count), deadline: deadline)
+                    }
+                    guard section.utf8.count <= max(0, budget - patch.utf8.count) else {
+                        incomplete = true; failure = "patch_limit"; continue
+                    }
+                    patch += section
+                    nextCache[path] = CachedPatch(old: baseline[path], new: current, patch: section)
+                } catch { incomplete = true; failure = String(describing: type(of: error)) }
             }
-            guard reader.isStillAtRoot(), try currentHead(deadline: deadline) == head else { throw Failure.changedDuringRead }
-        } catch { incomplete = true; patch = "" }
+            // Reserve a separate bounded identity check: exhausting patch work
+            // must not erase already verified sections just because its deadline
+            // also expired before this final Git command could start.
+            guard reader.isStillAtRoot(), try currentHead(deadline: Date().addingTimeInterval(1)) == head else { throw Failure.changedDuringRead }
+            patchCache = nextCache
+        } catch {
+            incomplete = true; patch = ""; failure = String(describing: error)
+        }
+        let usesRetained = incomplete && lastComplete != nil && lastComplete!.utf8.count <= budget
+        if incomplete {
+            if usesRetained { patch = lastComplete! }
+            if lastFailure != failure {
+                Self.logger.warning("Turn capture incomplete; retaining last complete snapshot when available. Cause: \(failure, privacy: .public)")
+            }
+            lastFailure = failure
+        } else {
+            lastComplete = patch
+            patchCache = nextCache
+            lastFailure = nil
+        }
         let coverage = TurnRootCoverage(root: displayRoot, status: incomplete ? "partial" : late ? "late" : "complete",
-            reason: incomplete ? "Some changed files could not be captured or an upstream change conflicted with the turn baseline. This is not a complete diff."
+            reason: incomplete ? (usesRetained ? "Last complete snapshot retained because the latest capture failed. Newer changes may be missing."
+                    : "Some changed files could not be captured or an upstream change conflicted with the turn baseline. This is not a complete diff.")
                 : "Git-backed starting contents compared with this turn's working changes; checkout and pull updates excluded.",
             suggestedFix: incomplete ? "Resolve capture limits or conflicting upstream changes before relying on this snapshot." : "")
         if checkpoint { retained = (patch, coverage) }

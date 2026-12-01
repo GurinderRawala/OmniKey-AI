@@ -91,6 +91,7 @@ import { AgentSessionDiff } from '../models/agentSessionDiff';
 import { runAgentTurn, createAgentRouter } from '../agent/agentServer';
 import {
   captureSessionDiffBeforeFinal,
+  captureSessionDiffCandidate,
   captureTurnBaselines,
   createGitRunState,
   handleGitDiffResponseFrame,
@@ -826,6 +827,41 @@ describe('deterministic filesystem snapshots', () => {
     expect(response.body.html).not.toContain('unborn');
   });
 
+  it('persists the last good patch as partial and logs capture degradation', async () => {
+    queueResults(finalAnswer('done'));
+    const retainedCoverage = [
+      {
+        root: ROOT,
+        status: 'partial',
+        reason:
+          'Last complete snapshot retained because the latest capture failed. Newer changes may be missing.',
+        suggestedFix: '',
+      },
+    ];
+    const t = await turn(
+      'fs-retained',
+      `Fix ${ROOT}`,
+      {
+        heads: { [ROOT]: null },
+        final: (req) => ({
+          ...turnReply(filePatch('retained.ts'), null)(req),
+          coverage: retainedCoverage,
+        }),
+      },
+      { filesystem: true },
+    );
+    const summary = t.frames.find((f) => f.session_diff)!.session_diff!;
+    expect(summary.fileCount).toBe(1);
+    expect(summary.coverage).toEqual(retainedCoverage);
+    const saved = await loadSessionDiffPayload('fs-retained', 'sub-a', summary.id);
+    expect(saved!.payload.coverage).toEqual(retainedCoverage);
+    expect(saved!.payload.repositories[0].patch).toContain('retained.ts');
+    expect(log.warn).toHaveBeenCalledWith(
+      'Saved incomplete filesystem turn snapshot',
+      expect.objectContaining({ sessionId: 'fs-retained', fileCount: 1, partialRootCount: 1 }),
+    );
+  });
+
   it('persists coverage even when no patch could be captured', async () => {
     queueResults(finalAnswer('done'));
     const t = await turn(
@@ -1272,4 +1308,29 @@ it('recovers an unacknowledged turn-start baseline alongside a later child basel
       [first],
     ),
   ).toThrow('baseline changed');
+});
+
+it('does not classify a partial empty capture as an unchanged root', async () => {
+  const client = fakeClient('fs-partial-empty-root', {
+    heads: { [ROOT]: null },
+    final: () => ({
+      status: 'ok',
+      repositories: [],
+      coverage: [{ root: ROOT, status: 'partial', reason: 'Capture deadline', suggestedFix: '' }],
+    }),
+  });
+  const run = createGitRunState({
+    sessionId: 'fs-partial-empty-root',
+    subscriptionId: 'sub-a',
+    send: client.send,
+    connection: client.connection.signal,
+    turnDiff: true,
+    filesystem: true,
+  });
+  await AgentSession.create({ id: 'fs-partial-empty-root', subscriptionId: 'sub-a' } as any);
+  run.candidates.add(ROOT, 'project');
+  await captureTurnBaselines(run, [ROOT], 'turn_start', undefined, log);
+  const outcome = await captureSessionDiffCandidate(run, [], undefined, log);
+  expect(outcome.unchangedRoots ?? []).toEqual([]);
+  expect(outcome.candidate?.turn?.coverage?.[0].status).toBe('partial');
 });

@@ -752,6 +752,14 @@ async function captureTurnSnapshot(
         ...response.repositories.filter((r) => r.scope === 'turn').map((r) => r.root),
       ]
         .filter((root) => !overlapsChanged(root))
+        // A failed/retained filesystem capture cannot establish an empty root.
+        .filter(
+          (root) =>
+            !run.filesystem ||
+            response.coverage?.some(
+              (c) => comparablePath(c.root) === comparablePath(root) && c.status === 'complete',
+            ),
+        )
         .map((root) => [comparablePath(root), root] as const),
     ).values(),
   ];
@@ -828,6 +836,18 @@ export async function saveSessionDiffCandidate(
       ...(candidate.turn ? { baselineCount: candidate.turn.baselines.length } : {}),
     },
   );
+  const incomplete = candidate.turn?.coverage?.filter(
+    (root) => root.status === 'partial' || root.status === 'unavailable',
+  );
+  if (incomplete?.length) {
+    log.warn('Saved incomplete filesystem turn snapshot', {
+      sessionId: run.sessionId,
+      diffId: summary.id,
+      fileCount: summary.fileCount,
+      partialRootCount: incomplete.filter((root) => root.status === 'partial').length,
+      unavailableRootCount: incomplete.filter((root) => root.status === 'unavailable').length,
+    });
+  }
   return summary;
 }
 

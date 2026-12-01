@@ -48,3 +48,24 @@ Process API and reports allocation/launch failures as command errors. The
 registrar is cleared on success and failure. Regression tests count descriptors
 inside one outer pool and exercise resource exhaustion, missing executables, and
 output larger than the pipe buffer.
+
+### Merge attribution and failed scans
+
+Merge parents, rather than the reflog's `commit (merge)` label, identify incoming
+upstream changes. The collector incorporates the incoming parent's changes into
+the comparison baseline, while keeping the turn's edits and merge-resolution
+changes. An unfinished merge uses a temporary normalized baseline; aborting it
+does not alter the turn baseline.
+
+Live and final capture share the same recovery path. A failed scan retains the
+last complete patch when it fits the response budget, with partial coverage
+explicitly identifying it as an older snapshot. It cannot establish that the
+working folder is unchanged. A later complete scan replaces the retained patch,
+including a genuinely empty result after reverting edits. Removed worktrees
+still use tool-boundary checkpoints, not arbitrary mid-cleanup live scans.
+
+Per-file patches are cached by both old and new content identities within the
+patch budget, so unchanged files do not repeatedly launch Git and diff processes.
+Capture failure diagnostics are deduplicated in the native TurnCapture log; the
+backend logs partial/unavailable root counts when saving filesystem snapshots.
+No model calls are involved.
