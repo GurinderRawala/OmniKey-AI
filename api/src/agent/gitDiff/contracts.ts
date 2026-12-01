@@ -333,6 +333,8 @@ export interface GitDiffResponse {
 /** Optional on a shell_script request (server -> client). */
 export interface GitDiffShellContext {
   candidate_paths: string[];
+  /** Explicit folders targeted by this tool, without previous-run candidates. */
+  capture_paths?: string[];
 }
 
 /** Optional on the terminal reply of an outstanding shell_script. */

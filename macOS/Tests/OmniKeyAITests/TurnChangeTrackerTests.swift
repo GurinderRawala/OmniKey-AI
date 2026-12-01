@@ -1,6 +1,8 @@
 import XCTest
 @testable import OmniKeyAI
 
+// Exercises the filesystem fallback, including Git eligibility filtering.
+// Git-backed production captures have their own GitTurnSnapshotTests.
 final class TurnChangeTrackerTests: XCTestCase {
     private func folder() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("turn-files-\(UUID().uuidString)")
@@ -21,7 +23,7 @@ final class TurnChangeTrackerTests: XCTestCase {
     func testWideDirectoryStopsAtEntryBudget() throws {
         let root = try folder()
         for i in 0..<300 { try write(root, "file-\(i)", "original\n") }
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         tracker.limits.files = 3
         _ = begin(tracker, root)
         let diff = tracker.capture(status: "running")
@@ -38,7 +40,7 @@ final class TurnChangeTrackerTests: XCTestCase {
         let parent = try folder()
         let auxiliary = parent.appendingPathComponent("worktree")
         try repo.git("worktree", "add", "--detach", auxiliary.path)
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         tracker.limits.patchBytes = 300
         _ = begin(tracker, URL(fileURLWithPath: repo.root))
         _ = begin(tracker, auxiliary, source: .beforeTool)
@@ -51,7 +53,7 @@ final class TurnChangeTrackerTests: XCTestCase {
         XCTAssertFalse(result.repositories.map(\.patch).joined().contains("deleted file mode"))
         XCTAssertEqual(result.coverage.first(where: { $0.root == auxiliary.path })?.status, "unavailable")
         // The later PR-creation turn begins from the already-edited checkout.
-        let next = TurnChangeTracker()
+        let next = TurnChangeTracker(gitBacked: false)
         _ = begin(next, URL(fileURLWithPath: repo.root))
         try repo.git("worktree", "add", "--detach", auxiliary.path)
         _ = begin(next, auxiliary, source: .beforeTool)
@@ -67,7 +69,7 @@ final class TurnChangeTrackerTests: XCTestCase {
         try repo.git("add", "-f", "dist/tracked.txt")
         _ = try repo.commitAll()
         try repo.write("dist/generated.js", String(repeating: "generated", count: 1000))
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         tracker.limits.rootBytes = 100
         _ = begin(tracker, URL(fileURLWithPath: repo.root))
         try repo.write("package.json", "migrated\n")
@@ -91,7 +93,7 @@ final class TurnChangeTrackerTests: XCTestCase {
         let alias = parent.appendingPathComponent("mixedcaseproject")
         guard FileManager.default.fileExists(atPath: alias.path) else { throw XCTSkip("Case-sensitive filesystem") }
         try write(root, "file", "original\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         let first = begin(tracker, root)
         try write(root, "file", "edited\n")
         let next = begin(tracker, alias, source: .beforeTool)
@@ -105,7 +107,7 @@ final class TurnChangeTrackerTests: XCTestCase {
         let parent = try folder(), root = parent.appendingPathComponent("checkout")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         try write(root, "file", "original\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         _ = begin(tracker, root)
         try FileManager.default.moveItem(at: root, to: parent.appendingPathComponent("original-checkout"))
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
@@ -121,7 +123,7 @@ final class TurnChangeTrackerTests: XCTestCase {
         _ = try repo.commitAll()
         let parent = try folder(), worktree = parent.appendingPathComponent("worker")
         try repo.git("worktree", "add", "--detach", worktree.path)
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         _ = begin(tracker, worktree, source: .beforeTool)
         // Retention needs an explicit tool boundary; live scans alone are not
         // trusted after removal (one may have run mid-cleanup).
@@ -140,13 +142,13 @@ final class TurnChangeTrackerTests: XCTestCase {
     func testNonGitStartingContentsAndNextTurnDoNotLeak() throws {
         let root = try folder()
         try write(root, "file.txt", "preexisting uncommitted content\n")
-        let first = TurnChangeTracker()
+        let first = TurnChangeTracker(gitBacked: false)
         XCTAssertEqual(begin(first, root).status, .ok)
         XCTAssertEqual(patch(first), "")
         try write(root, "file.txt", "new content\n")
         XCTAssertTrue(patch(first).contains("-preexisting uncommitted content"))
         XCTAssertTrue(patch(first).contains("+new content"))
-        let next = TurnChangeTracker()
+        let next = TurnChangeTracker(gitBacked: false)
         _ = begin(next, root)
         XCTAssertEqual(patch(next), "", "The next run starts from actual files, even without a commit")
     }
@@ -154,7 +156,7 @@ final class TurnChangeTrackerTests: XCTestCase {
     func testSteeringAndRepeatedBaselineKeepOriginalInterval() throws {
         let root = try folder()
         try write(root, "file", "original\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         let first = begin(tracker, root)
         try write(root, "file", "before steering\n")
         let repeated = begin(tracker, root, source: .beforeTool)
@@ -173,7 +175,7 @@ final class TurnChangeTrackerTests: XCTestCase {
         try repo.write("file", "committed\n")
         _ = try repo.commitAll("base")
         try repo.write("file", "dirty at start\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         _ = begin(tracker, URL(fileURLWithPath: repo.root))
         XCTAssertEqual(patch(tracker), "")
         try repo.write("file", "first edit\n")
@@ -193,7 +195,7 @@ final class TurnChangeTrackerTests: XCTestCase {
         let root = try folder()
         try write(root, "deleted", "old")
         try write(root, "mode", "same\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         _ = begin(tracker, root)
         try FileManager.default.removeItem(at: root.appendingPathComponent("deleted"))
         try write(root, "new", "new")
@@ -213,7 +215,7 @@ final class TurnChangeTrackerTests: XCTestCase {
         let one = try folder(), two = try folder()
         try write(one, "file", "old\n")
         try write(two, "large", String(repeating: "x", count: 100))
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         tracker.limits.fileBytes = 32
         _ = begin(tracker, one)
         _ = begin(tracker, two, source: .beforeTool)
@@ -229,7 +231,7 @@ final class TurnChangeTrackerTests: XCTestCase {
     func testFailedBaselineNeverBecomesAnInventedNewFile() throws {
         let root = try folder()
         try write(root, "file", String(repeating: "x", count: 100))
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         tracker.limits.fileBytes = 32
         _ = begin(tracker, root)
         try write(root, "file", "short now\n")
@@ -254,7 +256,7 @@ final class TurnChangeTrackerTests: XCTestCase {
     func testLiveTimerPublishesWithoutWaitingForToolCompletionAndStops() throws {
         let root = try folder()
         try write(root, "file", "old\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         _ = begin(tracker, root)
         let queue = DispatchQueue(label: "tracker-test")
         let changed = expectation(description: "live patch while tool still runs")
@@ -272,12 +274,12 @@ extension TurnChangeTrackerTests {
     func testNewDirectoryIsCapturedButRemovedRootIsUnavailable() throws {
         let parent = try folder()
         let root = parent.appendingPathComponent("new-folder")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         _ = begin(tracker, root)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         try write(root, "file", "created\n")
         XCTAssertTrue(patch(tracker).contains("+created"))
-        let deletion = TurnChangeTracker()
+        let deletion = TurnChangeTracker(gitBacked: false)
         _ = begin(deletion, root)
         try FileManager.default.removeItem(at: root)
         let removed = deletion.capture(status: "final")
@@ -290,7 +292,7 @@ extension TurnChangeTrackerTests {
         let alias = parent.appendingPathComponent("alias")
         try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: root)
         try write(root, "file", "before\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         let first = begin(tracker, alias)
         let second = begin(tracker, root, source: .beforeTool)
         XCTAssertEqual(first.baselines, second.baselines)
@@ -302,7 +304,7 @@ extension TurnChangeTrackerTests {
     func testFinalCapturesAcknowledgedRootsWithoutLosingOtherHealthyRoots() throws {
         let one = try folder(), two = try folder()
         try write(one, "file", "before\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         let first = begin(tracker, one)
         _ = begin(tracker, two, source: .beforeTool) // imagine this reply was lost
         try write(one, "file", "after\n")
@@ -317,7 +319,7 @@ extension TurnChangeTrackerTests {
     func testFilesystemEventsInvalidateAnIdleView() throws {
         let root = try folder()
         try write(root, "file", "before\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         _ = begin(tracker, root)
         let queue = DispatchQueue(label: "events-test")
         let initial = expectation(description: "initial empty snapshot")
@@ -341,7 +343,7 @@ extension TurnChangeTrackerTests {
         let root = parent.appendingPathComponent(".aws")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         try write(root, "config", "sensitive-before\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         _ = begin(tracker, root)
         try write(root, "config", "sensitive-after\n")
         let result = tracker.capture(status: "final")
@@ -373,7 +375,7 @@ extension TurnChangeTrackerTests {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         try write(root, "note", "before\n")
         try write(outside, "note", "private must never be read\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         _ = begin(tracker, root)
         try FileManager.default.moveItem(at: root, to: parent.appendingPathComponent("old-workspace"))
         try FileManager.default.createSymbolicLink(at: root, withDestinationURL: outside)
@@ -390,7 +392,7 @@ extension TurnChangeTrackerTests {
 
 extension TurnChangeTrackerTests {
     func testRootLimitIsVisibleInLiveCoverage() throws {
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         var ninth: URL?
         for index in 0..<9 {
             let root = try folder()
@@ -411,7 +413,7 @@ extension TurnChangeTrackerTests {
         for index in 0..<40 { try write(subtree, "file-\(index)", "irrelevant\n") }
         try write(root, "README.md", "original readme\n")
         try write(root, "CONTRIBUTING.md", "original contributing\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         tracker.limits.files = 10
         _ = begin(tracker, root)
         try write(root, "README.md", "updated readme\n")
@@ -431,7 +433,7 @@ extension TurnChangeTrackerTests {
     func testScanDeadlineDoesNotConsumePatchGenerationBudget() throws {
         let root = try folder()
         try write(root, "README.md", "original\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         _ = begin(tracker, root)
         try write(root, "README.md", "changed\n")
         var clockCalls = 0
@@ -449,7 +451,7 @@ extension TurnChangeTrackerTests {
     func testPartialEmptyCaptureExplicitlyDoesNotClaimNoChanges() throws {
         let root = try folder()
         try write(root, "file", String(repeating: "x", count: 100))
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         tracker.limits.fileBytes = 16
         _ = begin(tracker, root)
         try write(root, "file", "short\n")
@@ -466,7 +468,7 @@ extension TurnChangeTrackerTests {
         let subfolder = URL(fileURLWithPath: repo.root).appendingPathComponent("docs")
         try FileManager.default.createDirectory(at: subfolder, withIntermediateDirectories: false)
         try write(subfolder, "README.md", "before\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         let baseline = begin(tracker, subfolder)
         XCTAssertEqual(baseline.baselines?.first?.root, subfolder.path)
         try write(subfolder, "README.md", "after\n")
@@ -486,7 +488,7 @@ extension TurnChangeTrackerTests {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         try write(root, "large.txt", lines(46_000))
         try write(root, "edit.txt", "original\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         _ = begin(tracker, root, source: .beforeTool)
         tracker.beginTool()
         try write(root, "edit.txt", "edited\n")
@@ -515,7 +517,7 @@ extension TurnChangeTrackerTests {
         _ = try repo.commitAll()
         let parent = try folder(), worktree = parent.appendingPathComponent("worker")
         try repo.git("worktree", "add", "--detach", worktree.path)
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         _ = begin(tracker, worktree, source: .beforeTool)
         tracker.beginTool()
         try write(worktree, "edit.txt", "edited\n")
@@ -534,7 +536,7 @@ extension TurnChangeTrackerTests {
         let root = try folder()
         try write(root, "obsolete.txt", lines(500))
         try write(root, "keep.txt", "keep\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         _ = begin(tracker, root)
         tracker.beginTool()
         try FileManager.default.removeItem(at: root.appendingPathComponent("obsolete.txt"))
@@ -549,7 +551,7 @@ extension TurnChangeTrackerTests {
         let parent = try folder(), root = parent.appendingPathComponent("worker")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         try write(root, "file", "original\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         _ = begin(tracker, root, source: .beforeTool)
         try write(root, "file", "edited\n")
         XCTAssertTrue(patch(tracker).contains("+edited"))
@@ -564,7 +566,7 @@ extension TurnChangeTrackerTests {
         let parent = try folder(), root = parent.appendingPathComponent("worker")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         try write(root, "file", "original\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         _ = begin(tracker, root, source: .beforeTool)
         tracker.beginTool()
         try write(root, "file", "edited and removed by one opaque tool\n")
@@ -583,7 +585,7 @@ extension TurnChangeTrackerTests {
         let parent = try folder(), root = parent.appendingPathComponent("checkout")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         try write(root, "file", "original\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         _ = begin(tracker, root)
         tracker.beginTool()
         try write(root, "file", "checkpointed\n")
@@ -603,7 +605,7 @@ extension TurnChangeTrackerTests {
     func testUnbalancedEndToolIsIgnoredAndNestedToolsCheckpointOnce() throws {
         let root = try folder()
         try write(root, "file", "a\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         _ = begin(tracker, root)
         tracker.endTool()
         tracker.beginTool(); tracker.beginTool()
@@ -633,7 +635,7 @@ extension TurnChangeTrackerTests {
 
     func testNestedWorktreeUnderPartialParentIsCapturedIndependently() throws {
         let (repo, child) = try nestedFixture()
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         tracker.limits.rootBytes = 200
         _ = begin(tracker, URL(fileURLWithPath: repo.root))
         let admitted = begin(tracker, child, source: .beforeTool)
@@ -656,7 +658,7 @@ extension TurnChangeTrackerTests {
         try FileManager.default.createDirectory(at: child, withIntermediateDirectories: false)
         try write(child, "a-owned", "parent start\n")
         try write(child, "b-omitted", String(repeating: "o", count: 300) + "\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         tracker.limits.rootBytes = 100
         _ = begin(tracker, parent)
         tracker.limits.rootBytes = 1_000 // the child root has room for what the parent omitted
@@ -680,7 +682,7 @@ extension TurnChangeTrackerTests {
 
     func testChildRegisteredBeforeParentOwnsItsSubtree() throws {
         let (repo, child) = try nestedFixture()
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         _ = begin(tracker, child)
         _ = begin(tracker, URL(fileURLWithPath: repo.root), source: .beforeTool)
         try write(child, "child.txt", "child edited\n")
@@ -700,7 +702,7 @@ extension TurnChangeTrackerTests {
         let child = parent.appendingPathComponent("child")
         try FileManager.default.createDirectory(at: child, withIntermediateDirectories: false)
         try write(child, "file", "start\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         _ = begin(tracker, parent)
         try write(child, "file", "edited before child\n")
         _ = begin(tracker, child, source: .beforeTool)
@@ -739,7 +741,7 @@ extension TurnChangeTrackerTests {
         let zzz = root.appendingPathComponent("zzzz")
         try FileManager.default.createDirectory(at: zzz, withIntermediateDirectories: false)
         try write(zzz, "tail.txt", "dirty tail start\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         let started = Date()
         _ = begin(tracker, root)
         let baselineSeconds = Date().timeIntervalSince(started)
@@ -764,7 +766,7 @@ extension TurnChangeTrackerTests {
         let root = try folder()
         try write(root, "bulk", String(repeating: "line\n", count: 46_000))
         try write(root, "edit", "before\n")
-        let tracker = TurnChangeTracker(); _ = begin(tracker, root)
+        let tracker = TurnChangeTracker(gitBacked: false); _ = begin(tracker, root)
         tracker.beginTool(); try write(root, "edit", "after\n"); tracker.endTool()
         tracker.beginTool()
         try FileManager.default.removeItem(at: root.appendingPathComponent("bulk"))
@@ -785,7 +787,7 @@ extension TurnChangeTrackerTests {
         try FileManager.default.createDirectory(at: child, withIntermediateDirectories: false)
         try write(child, "bulk", String(repeating: "line\n", count: 46_000))
         try write(child, "edit", "before\n")
-        let tracker = TurnChangeTracker(); _ = begin(tracker, parent); _ = begin(tracker, child, source: .beforeTool)
+        let tracker = TurnChangeTracker(gitBacked: false); _ = begin(tracker, parent); _ = begin(tracker, child, source: .beforeTool)
         tracker.beginTool(); try write(child, "edit", "after\n"); tracker.endTool()
         tracker.beginTool()
         try FileManager.default.removeItem(at: child.appendingPathComponent("bulk"))
@@ -805,7 +807,7 @@ extension TurnChangeTrackerTests {
         try FileManager.default.createDirectory(at: child, withIntermediateDirectories: true)
         try write(child, "deleted.txt", "intentional deletion\n")
         try write(child, "kept.txt", "keep\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         _ = begin(tracker, parent)
         _ = begin(tracker, child, source: .beforeTool)
         tracker.beginTool()
@@ -826,7 +828,7 @@ extension TurnChangeTrackerTests {
         let grandchild = child.appendingPathComponent("grandchild")
         try FileManager.default.createDirectory(at: grandchild, withIntermediateDirectories: true)
         try write(grandchild, "file", "original\n")
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         _ = begin(tracker, parent)
         _ = begin(tracker, child, source: .beforeTool)
         try write(grandchild, "file", "before grandchild registration\n")
@@ -845,7 +847,7 @@ extension TurnChangeTrackerTests {
         let parent = try folder()
         let child = parent.appendingPathComponent("child")
         try FileManager.default.createDirectory(at: child, withIntermediateDirectories: true)
-        let tracker = TurnChangeTracker()
+        let tracker = TurnChangeTracker(gitBacked: false)
         _ = begin(tracker, parent)
         try write(child, "new.txt", "added before registration\n")
         XCTAssertTrue(patch(tracker).contains("+added before registration"))

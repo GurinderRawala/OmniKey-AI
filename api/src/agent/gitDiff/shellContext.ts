@@ -97,7 +97,14 @@ export function planShellGitContext(
   return {
     workingDirectory,
     capturePaths,
-    ...(candidatePaths.length ? { context: { candidate_paths: candidatePaths } } : {}),
+    ...(candidatePaths.length
+      ? {
+          context: {
+            candidate_paths: candidatePaths,
+            ...(capturePaths.length ? { capture_paths: capturePaths } : {}),
+          },
+        }
+      : {}),
   };
 }
 

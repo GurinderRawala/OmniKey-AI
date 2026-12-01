@@ -602,6 +602,7 @@ describe('explicit capture root registration', () => {
     const plan = planShellGitContext(run, { capture_paths: ['/Users/dev/task/worktree'] }, script);
     expect(baselinePathsForShell(plan, script)).toEqual(['/Users/dev/task/worktree']);
     expect(plan.context?.candidate_paths[0]).toBe('/Users/dev/task/worktree');
+    expect(plan.context?.capture_paths).toEqual(['/Users/dev/task/worktree']);
     expect(plan.workingDirectory).toBeUndefined();
   });
   it('rejects unsafe or excessive explicit capture roots', () => {

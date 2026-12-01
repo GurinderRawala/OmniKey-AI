@@ -648,7 +648,9 @@ export async function captureTurnStartBaselines(
       commits: [] as GitCommitObservation[],
       candidates: [] as string[],
     }));
-    run.candidates.addAll(previous.candidates, 'previous_run');
+    // Filesystem turns enroll roots explicitly targeted by this turn's tools.
+    // Prior checkouts are provenance, not permission to capture their edits.
+    if (!run.filesystem) run.candidates.addAll(previous.candidates, 'previous_run');
   } catch {
     // Evidence is best-effort; the request below uses whatever is known.
   }
@@ -698,7 +700,7 @@ async function captureTurnSnapshot(
     commits: [] as GitCommitObservation[],
     candidates: [] as string[],
   }));
-  run.candidates.addAll(previous.candidates, 'previous_run');
+  if (!run.filesystem) run.candidates.addAll(previous.candidates, 'previous_run');
   const ordered: string[] = [];
   for (const path of [...run.baselines.map((b) => b.root), ...run.candidates.list()]) {
     if (!ordered.some((p) => comparablePath(p) === comparablePath(path))) ordered.push(path);
@@ -750,6 +752,14 @@ async function captureTurnSnapshot(
         ...response.repositories.filter((r) => r.scope === 'turn').map((r) => r.root),
       ]
         .filter((root) => !overlapsChanged(root))
+        // A failed/retained filesystem capture cannot establish an empty root.
+        .filter(
+          (root) =>
+            !run.filesystem ||
+            response.coverage?.some(
+              (c) => comparablePath(c.root) === comparablePath(root) && c.status === 'complete',
+            ),
+        )
         .map((root) => [comparablePath(root), root] as const),
     ).values(),
   ];
@@ -768,7 +778,8 @@ async function captureTurnSnapshot(
         coverage.some(
           (c) =>
             comparablePath(canonical) === comparablePath(c.root) ||
-            (c.status === 'complete' && pathIsWithin(canonical, c.root)),
+            // Late describes baseline timing, not missing subtree coverage.
+            ((c.status === 'complete' || c.status === 'late') && pathIsWithin(canonical, c.root)),
         )
       )
         continue;
@@ -826,6 +837,18 @@ export async function saveSessionDiffCandidate(
       ...(candidate.turn ? { baselineCount: candidate.turn.baselines.length } : {}),
     },
   );
+  const incomplete = candidate.turn?.coverage?.filter(
+    (root) => root.status === 'partial' || root.status === 'unavailable',
+  );
+  if (incomplete?.length) {
+    log.warn('Saved incomplete filesystem turn snapshot', {
+      sessionId: run.sessionId,
+      diffId: summary.id,
+      fileCount: summary.fileCount,
+      partialRootCount: incomplete.filter((root) => root.status === 'partial').length,
+      unavailableRootCount: incomplete.filter((root) => root.status === 'unavailable').length,
+    });
+  }
   return summary;
 }
 

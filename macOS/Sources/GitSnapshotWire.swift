@@ -307,13 +307,16 @@ struct GitDiffResponsePayload: Codable, Equatable, Sendable {
 
 struct GitDiffContext: Codable, Equatable, Sendable {
     let candidatePaths: [String]
+    let capturePaths: [String]?
 
-    init(candidatePaths: [String]) {
+    init(candidatePaths: [String], capturePaths: [String]? = nil) {
         self.candidatePaths = candidatePaths
+        self.capturePaths = capturePaths
     }
 
     enum CodingKeys: String, CodingKey {
         case candidatePaths = "candidate_paths"
+        case capturePaths = "capture_paths"
     }
 }
 

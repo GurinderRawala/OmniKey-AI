@@ -22,7 +22,6 @@ import Foundation
 /// identity's value whenever a run starts or settings are loaded/saved.
 enum AgentDiffViewSetting {
     static let defaultsKey = "agentDiffViewEnabled"
-    static let explanation = "May use additional AI tokens to recover missing file changes."
 
     /// Prefix of identity-scoped keys; the suffix is a hash, never an ID.
     static let scopedKeyPrefix = "agentDiffViewEnabled.scope."

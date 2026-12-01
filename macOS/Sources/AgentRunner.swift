@@ -325,8 +325,18 @@ final class ClosureBox<T>: @unchecked Sendable { var call: T? }
 ///     `@omniAgent` keyboard flow keeps working unchanged.
 func runShellCommandWithStatus(
     _ command: String,
-    processRegistrar: (@Sendable (Process?) -> Void)? = nil
+    processRegistrar: (@Sendable (Process?) -> Void)? = nil,
+    shellPathOverride: String? = nil,
+    makePipe: () throws -> ProcessPipe = { try ProcessPipe() }
 ) -> (output: String, status: Int32) {
+    autoreleasepool {
+        runShellCommandScoped(command, processRegistrar: processRegistrar,
+                              shellPath: shellPathOverride ?? resolvedLoginShell(), makePipe: makePipe)
+    }
+}
+
+private func runShellCommandScoped(_ command: String, processRegistrar: (@Sendable (Process?) -> Void)?,
+                                   shellPath: String, makePipe: () throws -> ProcessPipe) -> (output: String, status: Int32) {
     let trimmedCommandForLog: String
     if command.count > 2000 {
         let prefix = command.prefix(2000)
@@ -337,11 +347,10 @@ func runShellCommandWithStatus(
 
     print("[AgentRunner] About to run shell command (length: \(command.count)):\n\(trimmedCommandForLog)")
 
-    let shellPath = resolvedLoginShell()
     print("[AgentRunner] Using shell: \(shellPath)")
 
     let process = Process()
-    process.launchPath = shellPath
+    process.executableURL = URL(fileURLWithPath: shellPath)
     process.arguments = ["-l", "-c", command]
 
     // Track the live process so it can be cancelled. Caller-provided
@@ -356,33 +365,30 @@ func runShellCommandWithStatus(
         }
     }
 
-    let pipe = Pipe()
-    process.standardOutput = pipe
-    process.standardError = pipe
-
-    process.launch()
-
-    // Drain the pipe BEFORE calling waitUntilExit. The pipe's internal
-    // buffer is ~64 KB on macOS. If the script produces more output than
-    // that, the child blocks trying to write while the parent is stuck in
-    // waitUntilExit waiting for the child to exit — a deadlock. Reading
-    // first continuously empties the buffer so the child can always write,
-    // and readDataToEndOfFile returns once the child closes the write end
-    // (i.e. exits). waitUntilExit then returns immediately.
-    let data = pipe.fileHandleForReading.readDataToEndOfFile()
-
-    process.waitUntilExit()
-
-    // Clear the tracked process once it has finished, on whichever sink the
-    // caller chose. Cancellation that ran concurrently with the script is
-    // still observable to the caller via its own cancel flag.
-    if let registrar = processRegistrar {
-        registrar(nil)
-    } else {
-        Task {
-            await AgentSessionState.shared.registerShellProcess(nil)
-        }
+    defer {
+        if let registrar = processRegistrar { registrar(nil) }
+        else { Task { await AgentSessionState.shared.registerShellProcess(nil) } }
     }
+    let data: Data
+    do {
+        let pipe = try makePipe()
+        defer { pipe.close() }
+        let input = try ProcessPipe.nullInput()
+        defer { try? input.close() }
+        process.standardInput = input
+        process.standardOutput = pipe.fileHandleForWriting
+        process.standardError = pipe.fileHandleForWriting
+        try process.run()
+        try? pipe.fileHandleForWriting.close()
+        // Drain before waiting so output larger than the pipe buffer cannot
+        // deadlock the child. Explicit closure avoids an outer pool retaining FDs.
+        data = try pipe.fileHandleForReading.readToEnd() ?? Data()
+        process.waitUntilExit()
+    } catch {
+        if process.isRunning { process.terminate(); process.waitUntilExit() }
+        return ("COMMAND ERROR: Could not run shell command: \(error.localizedDescription)\n", -1)
+    }
+
     let output = String(data: data, encoding: .utf8) ?? ""
 
     let outputForLog: String

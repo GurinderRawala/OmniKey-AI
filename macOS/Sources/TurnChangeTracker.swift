@@ -18,7 +18,8 @@ struct LiveTurnDiff: Equatable, Sendable {
 }
 
 /// Owned by one socket run. All methods are called on its serial capture queue.
-/// Manifests hold digests only; contents live in a private per-turn
+/// Git roots retain immutable tree IDs plus dirty-file overlays. Non-Git
+/// manifests hold digests only; captured contents live in a private per-turn
 /// `TurnSnapshotStore` (bounded memory plus bounded owned disk blobs), never in
 /// Git commits/index entries.
 ///
@@ -78,7 +79,14 @@ final class TurnChangeTracker: @unchecked Sendable {
     let turnID = UUID().uuidString
     var limits = Limits()
     var scanNow: () -> Date = Date.init
+    private let gitBacked: Bool
+    init(gitBacked: Bool = true, scopeToTools: Bool = false) { self.gitBacked = gitBacked; self.scopesTools = scopeToTools }
     private var roots: [String: Root] = [:]
+    private var gitSnapshots: [String: GitTurnSnapshot] = [:]
+    private var toolRoots = Set<String>()
+    private var ownedRoots = Set<String>()
+    private var scopesTools = false
+    private var unresolvedToolScope = false
     private var checkpoints: [String: Checkpoint] = [:]
     private var rootOrder: [String] = []
     private var rootAliases: [GitRootAlias] = []
@@ -142,7 +150,23 @@ final class TurnChangeTracker: @unchecked Sendable {
     /// Call on the capture queue immediately before a shell runs. Commits a
     /// retention checkpoint for each surviving root; nested calls are counted
     /// and only the outermost boundary checkpoints.
-    func beginTool() {
+    func beginTool(script: String? = nil, workingDirectory: String? = nil, capturePaths: [String] = []) {
+        if let script {
+            scopesTools = true
+            let analysis = GitShellCommandAnalyzer.analyze(script, initialDirectory: workingDirectory)
+            var paths = ([workingDirectory].compactMap { $0 } + analysis.observedDirectories + capturePaths.prefix(8)).compactMap { TurnFileReader.physicalPath($0) }
+            // Older senders omit cwd. Only a single enrolled folder is
+            // unambiguous; never substitute all candidates in a multi-root run.
+            if paths.isEmpty, rootOrder.count == 1 { paths = rootOrder }
+            if paths.isEmpty { unresolvedToolScope = true }
+            toolRoots = Set(rootOrder.filter { root in paths.contains { $0 == root || $0.hasPrefix(root + "/") } })
+            ownedRoots.formUnion(toolRoots)
+            for root in toolRoots {
+                gitSnapshots[root]?.beginTool(permitsCommit: true)
+            }
+        } else {
+            for snapshot in gitSnapshots.values { snapshot.beginTool(permitsCommit: true) }
+        }
         toolDepth += 1
         if toolDepth == 1 { commitCheckpoints(afterTool: false) }
     }
@@ -152,12 +176,15 @@ final class TurnChangeTracker: @unchecked Sendable {
     func endTool(success: Bool = true) {
         guard toolDepth > 0 else { return }
         toolDepth -= 1
-        if toolDepth == 0, success { commitCheckpoints(afterTool: true) }
+        if toolDepth == 0 {
+            for (root, snapshot) in gitSnapshots where !scopesTools || toolRoots.contains(root) { snapshot.endTool() }
+            if success { commitCheckpoints(afterTool: true) }
+        }
     }
 
     private func commitCheckpoints(afterTool: Bool) {
         var remaining = limits.seconds
-        let active = rootOrder.filter { roots[$0]?.manifest != nil }
+        let active = rootOrder.filter { roots[$0]?.manifest != nil && gitSnapshots[$0] == nil && (!scopesTools || toolRoots.contains($0)) }
         for (index, root) in active.enumerated() {
             guard let entry = roots[root], let identity = entry.identity else { continue }
             let started = Date()
@@ -230,6 +257,9 @@ final class TurnChangeTracker: @unchecked Sendable {
                 }
                 continue
             }
+            // A Git-backed ancestor owns every tracked path, including paths
+            // not yet read. Registering a nested cwd must never rebase its edits.
+            if gitSnapshots.contains(where: { root.hasPrefix($0.key + "/") && $0.value.owns(directory: root) }) { continue }
             let reported = Self.reportedRoot(root, candidates: request.candidatePaths)
             if roots.count >= 8 {
                 if omittedRoots.count < 32 { omittedRoots.insert(reported) }
@@ -271,6 +301,13 @@ final class TurnChangeTracker: @unchecked Sendable {
             for outer in outerUpdates { roots[outer]?.excludedSubroots.insert(root) }
             // Roots already inside this one own their subtrees.
             for inner in rootOrder where inner.hasPrefix(root + "/") { entry.excludedSubroots.insert(inner) }
+            if gitBacked, !Self.sensitive(root), !rootOrder.contains(where: { $0.hasPrefix(root + "/") }),
+               let snapshot = try? GitTurnSnapshot(root: root, store: store, limits: limits, deadline: fairDeadline, excludedPaths: entry.delegatedPaths) {
+                gitSnapshots[root] = snapshot
+                roots[root] = entry
+                rootOrder.append(root)
+                continue
+            }
             let manifest = Self.sensitive(root) ? nil : scan(root, entry: entry, deadline: fairDeadline, baseline: true)
             entry = Root(baseline: baseline, manifest: manifest, identity: identity, excludedSubroots: entry.excludedSubroots,
                          delegatedPaths: entry.delegatedPaths)
@@ -309,21 +346,30 @@ final class TurnChangeTracker: @unchecked Sendable {
         // share of the remaining scan/patch budgets (unused shares carry over).
         let orderedRoots = (rootOrder.filter { roots[$0]?.baseline.source == .turnStart }
             + rootOrder.filter { roots[$0]?.baseline.source != .turnStart })
-            .filter { acceptedRoots == nil || acceptedRoots!.contains(Self.comparable(roots[$0]!.baseline.root)) }
+            .filter { (!scopesTools || ownedRoots.contains($0)) && (acceptedRoots == nil || acceptedRoots!.contains(Self.comparable(roots[$0]!.baseline.root))) }
         for (index, root) in orderedRoots.enumerated() {
             let entry = roots[root]!
             let share = Double(orderedRoots.count - index)
             let displayRoot = entry.baseline.root
             let late = entry.baseline.source == .beforeTool
+            if let snapshot = gitSnapshots[root] {
+                let (patch, state) = snapshot.capture(displayRoot: displayRoot, late: late, budget: budget,
+                    observe: !scopesTools || (toolDepth > 0 && toolRoots.contains(root)))
+                coverage.append(state)
+                if !patch.isEmpty { repositories.append(GitDiffRepositoryPatch(root: displayRoot, patch: patch, baseline: entry.baseline, head: nil)) }
+                budget = max(0, budget - patch.utf8.count)
+                continue
+            }
             // A missing or replaced folder is shown from its last tool-boundary
             // checkpoint, never from a live scan that may have run mid-cleanup,
             // and never against an imaginary empty directory or a replacement.
             let currentIdentity = (try? TurnFileReader(root: root))?.directoryIdentity
             let removed = entry.identity != nil && currentIdentity == nil && !fm.fileExists(atPath: root)
             let replaced = entry.identity != nil && currentIdentity != entry.identity && !removed
-            let retained = removed || replaced ? checkpoints[root] : nil
+            let useCheckpoint = removed || replaced || (scopesTools && !(toolDepth > 0 && toolRoots.contains(root)))
+            let retained = useCheckpoint ? checkpoints[root] : nil
             let scanStarted = Date()
-            let current = removed || replaced ? retained?.manifest
+            let current = useCheckpoint ? retained?.manifest
                 : scan(root, entry: entry, deadline: scanStarted.addingTimeInterval(scanSecondsRemaining / share),
                        prioritizing: entry.manifest?.files.keys.sorted() ?? [])
             scanSecondsRemaining = max(0, scanSecondsRemaining - Date().timeIntervalSince(scanStarted))
@@ -392,6 +438,13 @@ final class TurnChangeTracker: @unchecked Sendable {
         if acceptedRoots == nil {
             coverage += omittedRoots.sorted().map {
                 TurnRootCoverage(root: $0, status: "unavailable", reason: "The eight-root capture limit was reached.", suggestedFix: "Start a separate turn with this folder selected to capture its starting contents.")
+            }
+        }
+        if scopesTools {
+            coverage += rootOrder.filter { !ownedRoots.contains($0) && (acceptedRoots == nil || acceptedRoots!.contains(Self.comparable(roots[$0]!.baseline.root))) }.map { root in
+                TurnRootCoverage(root: roots[root]!.baseline.root, status: unresolvedToolScope ? "unavailable" : "complete",
+                    reason: unresolvedToolScope ? "A tool did not identify its working folder; changes cannot be safely attributed."
+                        : "No tool in this turn targeted this folder; unrelated filesystem changes are excluded.", suggestedFix: "")
             }
         }
         // Revisions advance only for a changed view, so idle scans do not reload UI.

@@ -63,6 +63,13 @@ struct GitCommandRunner: Sendable {
         maxStderr: Int = 16 * 1024,
         deadline: Date
     ) throws -> Result {
+        try autoreleasepool {
+            try runScoped(arguments, in: directory, maxStdout: maxStdout, maxStderr: maxStderr, deadline: deadline)
+        }
+    }
+
+    private func runScoped(_ arguments: [String], in directory: String, maxStdout: Int,
+                           maxStderr: Int, deadline: Date) throws -> Result {
         let remaining = deadline.timeIntervalSinceNow
         guard remaining > 0 else { throw Failure.timedOut }
 
@@ -79,12 +86,22 @@ struct GitCommandRunner: Sendable {
         environment["LC_ALL"] = "C"
         environment["GIT_CONFIG_NOSYSTEM"] = "1"
         process.environment = environment
-        process.standardInput = FileHandle.nullDevice
+        let input = try ProcessPipe.nullInput()
+        defer { try? input.close() }
+        process.standardInput = input
 
-        let outPipe = Pipe()
-        let errPipe = Pipe()
-        process.standardOutput = outPipe
-        process.standardError = errPipe
+        let outPipe = try ProcessPipe()
+        let errPipe: ProcessPipe
+        do { errPipe = try ProcessPipe() }
+        catch { outPipe.close(); throw error }
+        var drainsStarted = false
+        defer {
+            try? outPipe.fileHandleForWriting.close()
+            try? errPipe.fileHandleForWriting.close()
+            if !drainsStarted { outPipe.close(); errPipe.close() }
+        }
+        process.standardOutput = outPipe.fileHandleForWriting
+        process.standardError = errPipe.fileHandleForWriting
 
         let out = BoundedBuffer(limit: maxStdout)
         let err = BoundedBuffer(limit: maxStderr)
@@ -94,7 +111,7 @@ struct GitCommandRunner: Sendable {
         func drain(_ handle: FileHandle, into buffer: BoundedBuffer) {
             drained.enter()
             DispatchQueue.global(qos: .userInitiated).async {
-                defer { drained.leave() }
+                defer { try? handle.close(); drained.leave() }
                 while true {
                     let chunk = handle.availableData
                     if chunk.isEmpty { break }
@@ -112,6 +129,11 @@ struct GitCommandRunner: Sendable {
         } catch {
             throw Failure.launchFailed
         }
+        // The child has duplicated these handles; retaining parent writers
+        // delays EOF and retaining readers exhausts FDs during live capture.
+        try? outPipe.fileHandleForWriting.close()
+        try? errPipe.fileHandleForWriting.close()
+        drainsStarted = true
         drain(outPipe.fileHandleForReading, into: out)
         drain(errPipe.fileHandleForReading, into: err)
 

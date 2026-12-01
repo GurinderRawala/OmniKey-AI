@@ -91,6 +91,7 @@ import { AgentSessionDiff } from '../models/agentSessionDiff';
 import { runAgentTurn, createAgentRouter } from '../agent/agentServer';
 import {
   captureSessionDiffBeforeFinal,
+  captureSessionDiffCandidate,
   captureTurnBaselines,
   createGitRunState,
   handleGitDiffResponseFrame,
@@ -762,6 +763,32 @@ describe('deterministic filesystem snapshots', () => {
       suggestedFix: 'Fix file permissions before the next run.',
     },
   ];
+  it('does not enroll a previous tool checkout in the next filesystem turn', async () => {
+    queueResults(
+      toolCalls([
+        {
+          id: 'old-tool',
+          name: 'shell_script',
+          arguments: { script: 'pwd', working_directory: OTHER },
+        },
+      ]),
+      finalAnswer('one'),
+    );
+    await turn(
+      'fs-isolated-roots',
+      `Work in ${ROOT}`,
+      { heads: { [ROOT]: null, [OTHER]: null } },
+      { filesystem: true },
+    );
+    queueResults(finalAnswer('two'));
+    const next = await turn(
+      'fs-isolated-roots',
+      'continue',
+      { heads: { [ROOT]: null } },
+      { filesystem: true },
+    );
+    expect(next.requests.flatMap((request) => request.candidate_paths)).not.toContain(OTHER);
+  });
   it('requests content capture, disables agent patches, saves root coverage and renders it', async () => {
     queueResults(finalAnswer('done'));
     const t = await turn(
@@ -798,6 +825,41 @@ describe('deterministic filesystem snapshots', () => {
     expect(response.body.html).toContain('data-file-key');
     expect(response.body.html).not.toContain('captured starting contents');
     expect(response.body.html).not.toContain('unborn');
+  });
+
+  it('persists the last good patch as partial and logs capture degradation', async () => {
+    queueResults(finalAnswer('done'));
+    const retainedCoverage = [
+      {
+        root: ROOT,
+        status: 'partial',
+        reason:
+          'Last complete snapshot retained because the latest capture failed. Newer changes may be missing.',
+        suggestedFix: '',
+      },
+    ];
+    const t = await turn(
+      'fs-retained',
+      `Fix ${ROOT}`,
+      {
+        heads: { [ROOT]: null },
+        final: (req) => ({
+          ...turnReply(filePatch('retained.ts'), null)(req),
+          coverage: retainedCoverage,
+        }),
+      },
+      { filesystem: true },
+    );
+    const summary = t.frames.find((f) => f.session_diff)!.session_diff!;
+    expect(summary.fileCount).toBe(1);
+    expect(summary.coverage).toEqual(retainedCoverage);
+    const saved = await loadSessionDiffPayload('fs-retained', 'sub-a', summary.id);
+    expect(saved!.payload.coverage).toEqual(retainedCoverage);
+    expect(saved!.payload.repositories[0].patch).toContain('retained.ts');
+    expect(log.warn).toHaveBeenCalledWith(
+      'Saved incomplete filesystem turn snapshot',
+      expect.objectContaining({ sessionId: 'fs-retained', fileCount: 1, partialRootCount: 1 }),
+    );
   });
 
   it('persists coverage even when no patch could be captured', async () => {
@@ -1247,3 +1309,72 @@ it('recovers an unacknowledged turn-start baseline alongside a later child basel
     ),
   ).toThrow('baseline changed');
 });
+
+it('does not classify a partial empty capture as an unchanged root', async () => {
+  const client = fakeClient('fs-partial-empty-root', {
+    heads: { [ROOT]: null },
+    final: () => ({
+      status: 'ok',
+      repositories: [],
+      coverage: [{ root: ROOT, status: 'partial', reason: 'Capture deadline', suggestedFix: '' }],
+    }),
+  });
+  const run = createGitRunState({
+    sessionId: 'fs-partial-empty-root',
+    subscriptionId: 'sub-a',
+    send: client.send,
+    connection: client.connection.signal,
+    turnDiff: true,
+    filesystem: true,
+  });
+  await AgentSession.create({ id: 'fs-partial-empty-root', subscriptionId: 'sub-a' } as any);
+  run.candidates.add(ROOT, 'project');
+  await captureTurnBaselines(run, [ROOT], 'turn_start', undefined, log);
+  const outcome = await captureSessionDiffCandidate(run, [], undefined, log);
+  expect(outcome.unchangedRoots ?? []).toEqual([]);
+  expect(outcome.candidate?.turn?.coverage?.[0].status).toBe('partial');
+});
+
+it.each(['complete', 'late', 'partial', 'unavailable'] as const)(
+  'preserves %s parent coverage when a tool later visits a nested folder',
+  async (status) => {
+    const sessionId = `fs-nested-${status}`;
+    const child = ROOT + '/apps/lakerunner';
+    const sibling = ROOT + '-other/apps/lakerunner';
+    const coverage = [{ root: ROOT, status, reason: 'Parent capture', suggestedFix: '' }];
+    const client = fakeClient(sessionId, {
+      heads: { [ROOT]: null },
+      final: (req) => ({
+        ...turnReply(filePatch('apps/lakerunner/file.ts'), null)(req),
+        coverage,
+      }),
+    });
+    const run = createGitRunState({
+      sessionId,
+      subscriptionId: 'sub-a',
+      send: client.send,
+      connection: client.connection.signal,
+      turnDiff: true,
+      filesystem: true,
+    });
+    await AgentSession.create({ id: sessionId, subscriptionId: 'sub-a' } as any);
+    run.candidates.add(ROOT, 'project');
+    await captureTurnBaselines(run, [ROOT], 'before_tool', undefined, log);
+    // The native tracker reuses an enclosing Git snapshot instead of enrolling
+    // a second baseline when subsequent tools enter its subdirectories.
+    run.candidates.add(child, 'working_directory');
+    run.candidates.add(sibling, 'working_directory');
+    const summary = await captureSessionDiffBeforeFinal(run, [], undefined, log);
+    expect(summary?.fileCount).toBe(1);
+    expect(summary?.coverage?.find((entry) => entry.root === ROOT)).toEqual(coverage[0]);
+    if (status === 'complete' || status === 'late') {
+      expect(summary?.coverage?.some((entry) => entry.root === child)).toBe(false);
+    } else {
+      expect(summary?.coverage?.find((entry) => entry.root === child)?.status).toBe('unavailable');
+    }
+    // A shared string prefix is not an enclosing folder.
+    expect(summary?.coverage?.find((entry) => entry.root === sibling)?.status).toBe('unavailable');
+    const saved = await loadSessionDiffPayload(sessionId, 'sub-a', summary!.id);
+    expect(saved?.payload.coverage).toEqual(summary?.coverage);
+  },
+);
