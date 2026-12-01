@@ -37,3 +37,14 @@ Regression coverage includes two checkouts, 150 upstream CI edits versus 19 turn
 edits, late nested-directory registration, pre-existing dirty/untracked files,
 multiple commits/amendments, mixed upstream/commit tools, upstream hunks in a
 previously edited file, selected subfolders, exclusions and worktree cleanup.
+
+## Process resource lifetime
+
+Each Git invocation runs inside a local autorelease pool and explicitly closes
+its pipes. Foundation can otherwise retain the stdout/stderr read handles on the
+capture queue across repeated invocations, exhausting descriptors during live
+capture. Pipe allocation is checked before launch; shell launch uses the throwing
+Process API and reports allocation/launch failures as command errors. The
+registrar is cleared on success and failure. Regression tests count descriptors
+inside one outer pool and exercise resource exhaustion, missing executables, and
+output larger than the pipe buffer.
