@@ -94,6 +94,10 @@ final class GitTurnSnapshot {
         return result
     }
     private func readWorking(_ path: String, reader: TurnFileReader, pin: Bool = false) throws -> Value? {
+        try autoreleasepool { try readWorkingImpl(path, reader: reader, pin: pin) }
+    }
+
+    private func readWorkingImpl(_ path: String, reader: TurnFileReader, pin: Bool) throws -> Value? {
         do {
             switch try reader.read(path, limit: limits.fileBytes) {
             case .file(let file): return .captured(TurnChangeTracker.Entry(blob: try store.put(file.bytes, pin: pin), mode: file.mode))
@@ -262,24 +266,26 @@ final class GitTurnSnapshot {
             // Object IDs eliminate unchanged source files before reading bytes.
             let candidates = Set(Set(baseline.keys).union(scanTree.keys).filter { baseline[$0] != scanTree[$0] }).union(dirty)
             for path in candidates.sorted() where eligible(path) && !unknown.contains(path) {
-                do {
-                    guard Date() < deadline else { incomplete = true; failure = "deadline"; break }
-                    let current = dirty.contains(path) ? try readWorking(path, reader: reader) : scanTree[path]
-                    guard baseline[path] != current else { continue }
-                    let section: String
-                    if let cached = patchCache[path], cached.old == baseline[path], cached.new == current {
-                        section = cached.patch
-                    } else {
-                        let old = try file(baseline[path], deadline: deadline), new = try file(current, deadline: deadline)
-                        guard old != new else { continue }
-                        section = try TurnChangeTracker.patch(path: path, old: old, new: new, budget: max(0, budget - patch.utf8.count), deadline: deadline)
-                    }
-                    guard section.utf8.count <= max(0, budget - patch.utf8.count) else {
-                        incomplete = true; failure = "patch_limit"; continue
-                    }
-                    patch += section
-                    nextCache[path] = CachedPatch(old: baseline[path], new: current, patch: section)
-                } catch { incomplete = true; failure = String(describing: type(of: error)) }
+                guard Date() < deadline else { incomplete = true; failure = "deadline"; break }
+                autoreleasepool {
+                    do {
+                        let current = dirty.contains(path) ? try readWorking(path, reader: reader) : scanTree[path]
+                        guard baseline[path] != current else { return }
+                        let section: String
+                        if let cached = patchCache[path], cached.old == baseline[path], cached.new == current {
+                            section = cached.patch
+                        } else {
+                            let old = try file(baseline[path], deadline: deadline), new = try file(current, deadline: deadline)
+                            guard old != new else { return }
+                            section = try TurnChangeTracker.patch(path: path, old: old, new: new, budget: max(0, budget - patch.utf8.count), deadline: deadline)
+                        }
+                        guard section.utf8.count <= max(0, budget - patch.utf8.count) else {
+                            incomplete = true; failure = "patch_limit"; return
+                        }
+                        patch += section
+                        nextCache[path] = CachedPatch(old: baseline[path], new: current, patch: section)
+                    } catch { incomplete = true; failure = String(describing: type(of: error)) }
+                }
             }
             // Reserve a separate bounded identity check: exhausting patch work
             // must not erase already verified sections just because its deadline

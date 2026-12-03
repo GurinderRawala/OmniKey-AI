@@ -682,7 +682,7 @@ final class ChatSessionRunner {
         // Live-only Skills feedback, deduplicated for this turn alone.
         let skillNotices = SkillStatusTracker()
         // Git snapshot work runs serially off the receive/main paths.
-        let gitQueue = DispatchQueue(label: "ChatSessionRunner.git-snapshot", qos: .userInitiated)
+        let gitQueue = DispatchQueue(label: "ChatSessionRunner.git-snapshot", qos: .userInitiated, autoreleaseFrequency: .workItem)
         let gitRequests = GitDiffRequestLedger()
         // Even if the server's baseline deadline expires, a queued shell must
         // not overtake a still-running local before-tool snapshot.

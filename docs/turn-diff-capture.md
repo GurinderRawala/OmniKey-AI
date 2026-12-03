@@ -69,3 +69,37 @@ patch budget, so unchanged files do not repeatedly launch Git and diff processes
 Capture failure diagnostics are deduplicated in the native TurnCapture log; the
 backend logs partial/unavailable root counts when saving filesystem snapshots.
 No model calls are involved.
+
+### Large-folder capture memory
+
+Filesystem fallback enumeration uses `readdir` against the pinned root descriptor,
+with at most 256 plain filenames in a sorting batch. It does not materialize a
+whole wide directory of Foundation URLs or extract path components in the sort
+comparator. Pending directories are bounded by the existing entry limit; processed
+path storage is released. Each entry and each rendered file has a local
+allocation pool, and each complete capture operation drains its own pool.
+
+One process-wide permit bounds simultaneous transient capture work across chat
+sessions. Live refreshes retry on a later tick when busy; baseline, final and tool
+checkpoint operations wait for the permit. Waiting happens before their capture
+deadline begins, and the existing per-turn queue still orders baselines before
+shell execution. Idle reconciliation is timed from scan completion to avoid
+immediately repeating a slow scan. Inline snapshot caches share a 64 MiB budget;
+additional blobs spill to the existing bounded disk store without changing their
+content identities or coverage.
+
+The batch size is not a file-diff display limit. All eligible entries inside the
+existing time, file, content and patch budgets are processed, including later
+batches and nested folders. Selected roots are not silently narrowed or excluded
+because they are archive directories. Unknown/unvisited paths still produce
+partial coverage, never fabricated additions/deletions or a complete empty diff.
+Arbitrarily large or changing non-Git trees cannot be guaranteed complete under
+finite capture budgets; this change does not pretend otherwise.
+
+`TurnCaptureMemoryTests` checks live/final coverage of 302 changed files in a
+4,096-file directory, exact batch-boundary cutoffs, queued subdirectories,
+symlink replacement, capture backpressure, disk fallback across concurrent stores,
+and physical-footprint growth over 24 repeated 2,048-file scans inside one outer
+autorelease pool. The memory regression fails early at 64 MiB of growth to avoid
+exhausting the test host. It measures steady-state growth, not total app memory or
+a claimed reproduction of every allocation in the December 3 system incident.
