@@ -192,7 +192,7 @@ namespace OmniKey.Windows.ViewModels
         public string CurrentVersion { get; } = UpdateChecker.CurrentVersion.ToString(3);
         public bool CanRun => !IsBusy;
         public bool CanSaveProvider => !IsBusy && SelectedProvider is not null && !string.IsNullOrWhiteSpace(ApiKeyInput);
-        public bool CanActivateProvider => !IsBusy && SelectedProvider is { IsConfigured: true } && SelectedProvider.Provider != ActiveProvider;
+        public bool CanActivateProvider => !IsBusy && SelectedProvider is { IsConfigured: true } && (SelectedProvider.Provider != ActiveProvider || (RuntimeProvider is not null && SelectedProvider.Provider != RuntimeProvider));
         public bool CanDeleteProvider => !IsBusy && SelectedProvider is { IsConfigured: true } && SelectedProvider.Provider != ActiveProvider;
         public bool CanSaveModel => !IsBusy && ModelDirty;
 
@@ -355,14 +355,7 @@ namespace OmniKey.Windows.ViewModels
         {
             await RunAsync(async () =>
             {
-                var providers = await _api.FetchAIProvidersAsync();
-                Providers.Clear();
-                foreach (var dto in providers.Providers)
-                    Providers.Add(new AIProviderItem(dto));
-                ActiveProvider = providers.ActiveProvider;
-                RuntimeProvider = providers.RuntimeProvider;
-                foreach (var p in Providers) p.IsActive = p.Provider == ActiveProvider;
-                SelectedProvider ??= Providers.FirstOrDefault(p => p.Provider == ActiveProvider) ?? Providers.FirstOrDefault();
+                ApplyProviders(await _api.FetchAIProvidersAsync());
 
                 var settings = await _api.FetchAppSettingsAsync();
                 loadedDiffViewEnabled = PendingDiffViewEnabled = settings.DiffViewEnabled;
@@ -405,22 +398,45 @@ namespace OmniKey.Windows.ViewModels
             }, "Failed to load settings");
         }
 
+        private void ApplyProviders(AIProviderListResponse providers)
+        {
+            var selected = SelectedProvider?.Provider;
+            Providers.Clear();
+            foreach (var dto in providers.Providers)
+                Providers.Add(new AIProviderItem(dto));
+            ActiveProvider = providers.ActiveProvider;
+            RuntimeProvider = providers.RuntimeProvider;
+            foreach (var p in Providers) p.IsActive = p.Provider == ActiveProvider;
+            SelectedProvider = Providers.FirstOrDefault(p => p.Provider == selected)
+                ?? Providers.FirstOrDefault(p => p.Provider == ActiveProvider) ?? Providers.FirstOrDefault();
+        }
+
         [RelayCommand(CanExecute = nameof(CanSaveProvider))]
         private async Task SaveProviderAsync()
         {
             if (SelectedProvider is null) return;
             await RunAsync(async () =>
             {
-                var responsesApiEnabled = SelectedProvider.SupportsResponsesApiToggle
+                SetStatus("Saving provider configuration…", StatusKind.Neutral);
+                var item = SelectedProvider;
+                var responsesApiEnabled = item.SupportsResponsesApiToggle
                     ? ResponsesApiEnabledInput
                     : (bool?)null;
                 var result = await _api.SaveAIProviderKeyAsync(
-                    SelectedProvider.Provider,
+                    item.Provider,
                     ApiKeyInput.Trim(),
                     BaseUrlInput.Trim(),
                     responsesApiEnabled);
-                SetStatus(result.Message ?? $"Saved {SelectedProvider.DisplayName} API key.", StatusKind.Positive);
-                await LoadAsync();
+                var dto = item.Dto;
+                dto.IsConfigured = result.IsConfigured ?? true;
+                dto.ApiKeyMasked = result.ApiKeyMasked;
+                dto.BaseUrl = result.BaseUrl;
+                dto.ResponsesApiEnabled = result.ResponsesApiEnabled;
+                item.Replace(dto);
+                if (SelectedProvider == item) ApiKeyInput = string.Empty;
+                SetStatus(result.RestartScheduled == true
+                    ? "Key saved. The daemon is restarting to use it."
+                    : $"Saved {item.DisplayName} API key.", StatusKind.Positive);
             }, "Failed to save provider");
         }
 
@@ -430,10 +446,14 @@ namespace OmniKey.Windows.ViewModels
             if (SelectedProvider is null) return;
             await RunAsync(async () =>
             {
-                var result = await _api.ActivateAIProviderAsync(SelectedProvider.Provider);
-                ActiveProvider = result.ActiveProvider ?? SelectedProvider.Provider;
-                SetStatus(result.Message ?? $"Activated {SelectedProvider.DisplayName}. Restart scheduled.", StatusKind.Positive);
-                await LoadAsync();
+                var provider = SelectedProvider;
+                SetStatus($"Activating {provider.DisplayName}…", StatusKind.Neutral);
+                await _api.ActivateAIProviderAsync(provider.Provider);
+                SetStatus("Waiting for the daemon to apply the provider change…", StatusKind.Neutral);
+                var state = await _api.WaitForRuntimeProviderAsync(provider.Provider);
+                ApplyProviders(state);
+                ChatModel.Shared.ApplyAgentProvider(state);
+                SetStatus($"{provider.DisplayName} is active.", StatusKind.Positive);
             }, "Failed to activate provider");
         }
 
@@ -445,7 +465,7 @@ namespace OmniKey.Windows.ViewModels
             {
                 await _api.DeleteAIProviderKeyAsync(SelectedProvider.Provider);
                 SetStatus($"Removed {SelectedProvider.DisplayName} API key.", StatusKind.Positive);
-                await LoadAsync();
+                ApplyProviders(await _api.FetchAIProvidersAsync());
             }, "Failed to remove provider");
         }
 
@@ -457,7 +477,7 @@ namespace OmniKey.Windows.ViewModels
             {
                 var result = await _api.UpdateProviderModelAsync(SelectedProvider.Provider, OpenAiModelInput.Trim());
                 SetStatus(result.Message ?? "OpenAI model updated. Restart scheduled.", StatusKind.Positive);
-                await LoadAsync();
+                ApplyProviders(await _api.FetchAIProvidersAsync());
             }, "Failed to update model");
         }
 
@@ -513,7 +533,7 @@ namespace OmniKey.Windows.ViewModels
                     }
                 }
 
-                await LoadAsync();
+                ApplyProviders(await _api.FetchAIProvidersAsync());
             }, "Failed to save agent access");
         }
 
@@ -534,6 +554,7 @@ namespace OmniKey.Windows.ViewModels
 
         private async Task RunAsync(Func<Task> action, string errorPrefix)
         {
+            if (IsBusy) return;
             IsBusy = true;
             try { await action(); }
             catch (Exception ex) { SetStatus($"{errorPrefix}: {ex.Message}", StatusKind.Negative); }

@@ -44,10 +44,11 @@ program
   .command('daemon')
   .description('Start the Omnikey API backend as a daemon on a specified port')
   .option('--port <port>', 'Port to run the backend on', '7071')
+  .option('--non-interactive', 'Install Windows service dependencies without prompting')
   .option('--telegram', 'Also install and start the Telegram bot daemon')
   .action(async (options) => {
     const port = Number(options.port) || 7071;
-    await startDaemon(port);
+    await startDaemon(port, options.nonInteractive);
     if (options.telegram) {
       await startTelegramDaemon();
     }

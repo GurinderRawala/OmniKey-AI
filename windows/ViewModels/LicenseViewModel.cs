@@ -69,6 +69,7 @@ namespace OmniKey.Windows.ViewModels
         private bool showElevatedTerminalFallback;
 
         private int? windowsDaemonPort;
+        private bool CanOpenAdminTerminal() => !IsStartingDaemon && windowsDaemonPort.HasValue;
 
         public bool CanActivate => !IsActivating && !string.IsNullOrWhiteSpace(SubscriptionKey);
         public bool CanInstallCli => !IsStartingDaemon && !IsInstallingCli;
@@ -76,8 +77,8 @@ namespace OmniKey.Windows.ViewModels
         public bool CanStartDaemon =>
             !IsStartingDaemon &&
             !IsInstallingCli &&
-            SelectedProvider is not null &&
-            !string.IsNullOrWhiteSpace(ApiKeyInput);
+            (ShowWindowsDaemonInstructions || (SelectedProvider is not null &&
+            !string.IsNullOrWhiteSpace(ApiKeyInput)));
         public string InstallCliButtonText => IsInstallingCli ? "Checking omnikey-cli..." : "Install omnikey-cli";
         public string StartDaemonButtonText => ShowWindowsDaemonInstructions ? "Check Daemon" : "Start Daemon";
 
@@ -120,12 +121,14 @@ namespace OmniKey.Windows.ViewModels
             OnPropertyChanged(nameof(ShowOpenModelBaseUrl));
             OnPropertyChanged(nameof(ShowOpenModelResponsesApi));
             StartDaemonCommand.NotifyCanExecuteChanged();
+            OpenAdminTerminalCommand.NotifyCanExecuteChanged();
         }
 
         partial void OnApiKeyInputChanged(string value)
         {
             ClearWindowsDaemonInstructions();
             StartDaemonCommand.NotifyCanExecuteChanged();
+            OpenAdminTerminalCommand.NotifyCanExecuteChanged();
         }
 
         partial void OnBaseUrlInputChanged(string value) => ClearWindowsDaemonInstructions();
@@ -137,6 +140,7 @@ namespace OmniKey.Windows.ViewModels
             NextSetupCommand.NotifyCanExecuteChanged();
             BackSetupCommand.NotifyCanExecuteChanged();
             StartDaemonCommand.NotifyCanExecuteChanged();
+            OpenAdminTerminalCommand.NotifyCanExecuteChanged();
         }
 
         partial void OnIsInstallingCliChanged(bool value)
@@ -146,12 +150,14 @@ namespace OmniKey.Windows.ViewModels
             NextSetupCommand.NotifyCanExecuteChanged();
             BackSetupCommand.NotifyCanExecuteChanged();
             StartDaemonCommand.NotifyCanExecuteChanged();
+            OpenAdminTerminalCommand.NotifyCanExecuteChanged();
         }
 
         partial void OnShowWindowsDaemonInstructionsChanged(bool value)
         {
             OnPropertyChanged(nameof(StartDaemonButtonText));
             StartDaemonCommand.NotifyCanExecuteChanged();
+            OpenAdminTerminalCommand.NotifyCanExecuteChanged();
         }
 
         [RelayCommand]
@@ -160,9 +166,22 @@ namespace OmniKey.Windows.ViewModels
             IsCheckingSetup = true;
             try
             {
-                ShowOnboarding = await SelfHostedBootstrap.ShouldShowFirstRunOnboardingAsync();
-                if (ShowOnboarding)
-                    SetStatus("Choose Self-hosted to run OmniKey free on this machine.", StatusKind.Neutral);
+                ApiClient.ReloadRuntimeConfiguration();
+                if (SelfHostedBootstrap.ConfiguredDaemonPort() is int port)
+                {
+                    ShowOnboarding = true;
+                    SetupStep = 1;
+                    windowsDaemonPort = port;
+                    WindowsDaemonCommand = $"omnikey daemon --port {port}";
+                    RevealManualDaemonFallback();
+                    await CheckManualDaemonAsync(port);
+                }
+                else
+                {
+                    ShowOnboarding = !SubscriptionManager.Instance.HasStoredKey;
+                    if (ShowOnboarding)
+                        SetStatus("Choose Self-hosted to run OmniKey free on this machine.", StatusKind.Neutral);
+                }
             }
             catch (Exception ex)
             {
@@ -322,7 +341,7 @@ namespace OmniKey.Windows.ViewModels
         /// UAC prompt — re-prompting the instant someone clicks "No" is how
         /// users learn to reflexively dismiss consent dialogs.
         /// </summary>
-        [RelayCommand]
+        [RelayCommand(CanExecute = nameof(CanOpenAdminTerminal))]
         private async Task OpenAdminTerminalAsync()
         {
             if (windowsDaemonPort is not int port) return;
@@ -396,7 +415,7 @@ namespace OmniKey.Windows.ViewModels
             }
             else
             {
-                SetStatus("Daemon is running, but local sign-in failed. Try Start Daemon again.", StatusKind.Negative);
+                SetStatus("Daemon is running, but local sign-in failed. Click Check Daemon to retry sign-in.", StatusKind.Negative);
             }
         }
 

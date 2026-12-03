@@ -19,7 +19,7 @@ import {
  * On Windows: installs an NSSM Windows service for boot-time persistence.
  * @param port The port to run the backend on
  */
-export async function startDaemon(port: number = 7071) {
+export async function startDaemon(port: number = 7071, nonInteractive = false) {
   const backendPath = path.resolve(__dirname, '../backend-dist/index.js');
 
   const configDir = getConfigDir();
@@ -39,14 +39,17 @@ export async function startDaemon(port: number = 7071) {
   const errorLogPath = path.join(configDir, 'daemon-error.log');
 
   if (isWindows) {
-    await startDaemonWindows({
-      configDir,
-      runtimeEnv: buildDaemonRuntimeEnv({ configDir, configPath, port, platform: 'windows' }),
-      nodePath,
-      backendPath,
-      logPath,
-      errorLogPath,
-    });
+    await startDaemonWindows(
+      {
+        configDir,
+        runtimeEnv: buildDaemonRuntimeEnv({ configDir, configPath, port, platform: 'windows' }),
+        nodePath,
+        backendPath,
+        logPath,
+        errorLogPath,
+      },
+      nonInteractive,
+    );
   } else {
     await startDaemonMacOS({
       configDir,
@@ -147,26 +150,31 @@ function resolveNssm(): string | null {
   try {
     return execSync('where nssm', { stdio: 'pipe' }).toString().trim().split('\n')[0].trim();
   } catch {
-    return null;
+    const links = [process.env.LOCALAPPDATA, process.env.ProgramFiles]
+      .filter((dir): dir is string => Boolean(dir))
+      .map((dir) => path.join(dir, 'Microsoft', 'WinGet', 'Links', 'nssm.exe'));
+    return links.find((candidate) => fs.existsSync(candidate)) ?? null;
   }
 }
 
-async function startDaemonWindows(opts: DaemonOptions) {
+async function startDaemonWindows(opts: DaemonOptions, nonInteractive: boolean) {
   const { configDir, runtimeEnv, nodePath, backendPath, logPath, errorLogPath } = opts;
   const serviceName = 'OmnikeyDaemon';
 
   let nssmPath = resolveNssm();
   if (!nssmPath) {
-    const { install } = await (
-      await loadInquirer()
-    ).prompt<{ install: boolean }>([
-      {
-        type: 'confirm',
-        name: 'install',
-        message: 'NSSM is required but not found. Install it now via winget?',
-        default: true,
-      },
-    ]);
+    const { install } = nonInteractive
+      ? { install: true }
+      : await (
+          await loadInquirer()
+        ).prompt<{ install: boolean }>([
+          {
+            type: 'confirm',
+            name: 'install',
+            message: 'NSSM is required but not found. Install it now via winget?',
+            default: true,
+          },
+        ]);
 
     if (!install) {
       console.log(
@@ -177,27 +185,21 @@ async function startDaemonWindows(opts: DaemonOptions) {
 
     console.log('Installing NSSM via winget...');
     try {
-      execSync('winget install nssm --accept-package-agreements --accept-source-agreements', {
-        stdio: 'inherit',
-      });
+      execSync(
+        `winget install --id NSSM.NSSM --exact --accept-package-agreements --accept-source-agreements${nonInteractive ? ' --disable-interactivity' : ''}`,
+        {
+          stdio: 'inherit',
+        },
+      );
     } catch (e) {
       console.error('winget install failed:', (e as any)?.message ?? e);
       console.log('Try manually: scoop install nssm  or  choco install nssm');
       return;
     }
 
-    // winget updates the machine PATH in the registry but the current process
-    // won't see it — spawn a fresh cmd to resolve the new location.
-    try {
-      nssmPath = execSync('cmd /c where nssm', { stdio: 'pipe' })
-        .toString()
-        .trim()
-        .split('\n')[0]
-        .trim();
-    } catch {
-      nssmPath = null;
-    }
-
+    // Newly installed winget packages expose their command through Links,
+    // which may not be on the current elevated process's PATH yet.
+    nssmPath = resolveNssm();
     if (!nssmPath) {
       console.log('NSSM installed successfully.');
       console.log('Please open a new elevated (Administrator) terminal and re-run this command.');

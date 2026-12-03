@@ -107,8 +107,9 @@ namespace OmniKey.Windows
                 // ready yet — the agent will retry on first use).
                 UpdateStatus("Activating\u2026 (self-hosted)");
                 bool ok = await SubscriptionManager.Instance.ActivateStoredKeyAsync();
-                _isAuthorized = true;
-                UpdateStatus(ok ? "Active (self-hosted)" : "Active (self-hosted)");
+                _isAuthorized = ok;
+                UpdateStatus(ok ? "Active (self-hosted)" : "Local sign-in required");
+                if (!ok) Program.ShowMainWindow<LicensePage>();
                 return;
             }
 
@@ -378,7 +379,16 @@ namespace OmniKey.Windows
                 string result;
                 try
                 {
-                    result = await _apiClient.SendAsync(normalized, command);
+                    try
+                    {
+                        result = await _apiClient.SendAsync(normalized, command);
+                    }
+                    catch (ApiException ex) when (command == EnhanceCommand.Task && ex.StatusCode == 404 &&
+                        (ex.Code == "DEFAULT_TASK_INSTRUCTIONS_REQUIRED" || ex.Message == "No system prompt found for command: task"))
+                    {
+                        if (Program.PromptForDefaultTaskInstructions() is null) return;
+                        result = await _apiClient.SendAsync(normalized, command);
+                    }
                 }
                 catch (Exception ex)
                 {

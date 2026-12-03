@@ -539,9 +539,9 @@ namespace OmniKey.Windows.ViewModels
         }
 
         [RelayCommand(CanExecute = nameof(CanSend))]
-        private void Send()
+        private async Task SendAsync()
         {
-            _model.SendCurrentInput();
+            await _model.SendCurrentInputAsync();
             OnPropertyChanged(nameof(InputText));
         }
 

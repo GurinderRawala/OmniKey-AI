@@ -105,13 +105,8 @@ namespace OmniKey.Windows
 
         public static async Task<bool> ShouldShowFirstRunOnboardingAsync()
         {
-            if (!ConfigExists()) return true;
-
-            int? port = ConfiguredDaemonPort();
-            if (port is null) return true;
-
-            bool configuredDaemonRunning = await ProbeHealthAsync(port.Value, milliseconds: 1000);
-            return !configuredDaemonRunning;
+            return ConfiguredDaemonPort() is not int port ||
+                !await WaitForDaemonAsync(port, TimeSpan.FromSeconds(6));
         }
 
         public static int? ConfiguredDaemonPort() => ConfiguredPort();
@@ -126,14 +121,14 @@ namespace OmniKey.Windows
 
                 if (portEl.ValueKind == JsonValueKind.Number &&
                     portEl.TryGetInt32(out int numericPort) &&
-                    numericPort > 0)
+                    numericPort is > 0 and <= 65535)
                 {
                     return numericPort;
                 }
 
                 if (portEl.ValueKind == JsonValueKind.String &&
                     int.TryParse(portEl.GetString(), out int stringPort) &&
-                    stringPort > 0)
+                    stringPort is > 0 and <= 65535)
                 {
                     return stringPort;
                 }
@@ -342,34 +337,31 @@ Write-Output ""OMNIKEY_INSTALL_VERSION=$refreshed""
 
         public static async Task<bool> WaitForDaemonAsync(int port, TimeSpan timeout)
         {
-            var deadline = DateTimeOffset.UtcNow + timeout;
-            while (DateTimeOffset.UtcNow < deadline)
-            {
-                if (await ProbeHealthAsync(port, milliseconds: 1000))
-                    return true;
-
-                await Task.Delay(1000);
-            }
-
-            return false;
-        }
-
-        private static async Task<bool> ProbeHealthAsync(int port, int milliseconds)
-        {
+            using var deadline = new System.Threading.CancellationTokenSource(timeout);
             try
             {
-                using var client = new HttpClient
+                while (true)
                 {
-                    Timeout = TimeSpan.FromMilliseconds(milliseconds)
-                };
-                using var response = await client.GetAsync($"http://127.0.0.1:{port}/health");
-                return response.IsSuccessStatusCode;
+                    using var attempt = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);
+                    attempt.CancelAfter(TimeSpan.FromSeconds(1));
+                    try
+                    {
+                        using var response = await HealthClient.GetAsync($"http://127.0.0.1:{port}/health", attempt.Token);
+                        if (response.IsSuccessStatusCode)
+                        {
+                            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(attempt.Token));
+                            if (body.RootElement.ValueKind == JsonValueKind.Object &&
+                                body.RootElement.TryGetProperty("status", out var status) && status.ValueKind == JsonValueKind.String && status.GetString() == "ok") return true;
+                        }
+                    }
+                    catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException) { }
+                    await Task.Delay(500, deadline.Token);
+                }
             }
-            catch
-            {
-                return false;
-            }
+            catch (OperationCanceledException) { return false; }
         }
+
+        private static readonly HttpClient HealthClient = new(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false });
 
         // ─── Elevated daemon launch ───────────────────────────────────
 
@@ -412,7 +404,7 @@ Write-Output ""OMNIKEY_INSTALL_VERSION=$refreshed""
         private static ElevatedLaunchResult LaunchElevated(int port, bool hidden)
         {
             string shell = ResolvePowerShell();
-            string command = BuildDaemonCommand(port);
+            string command = BuildDaemonCommand(port) + (hidden ? " --non-interactive" : "");
 
             // -NoProfile so a user's profile script can't interfere with, or
             // slow down, an elevated launch they can't see.

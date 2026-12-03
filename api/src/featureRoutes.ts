@@ -96,15 +96,16 @@ export async function getPromptForCommand(
 
     if (template) {
       const decompressed = decompressString(template.instructions);
-      if (decompressed) {
+      if (decompressed?.trim()) {
         return decompressed;
       }
     }
   } catch (err) {
-    logger.error('Error loading subscription task template; falling back to legacy instructions.', {
+    logger.error('Error loading subscription task template.', {
       error: err,
       subscriptionId: subscription.id,
     });
+    throw err;
   }
 
   return '';
@@ -246,7 +247,11 @@ export async function runEnhancementModel(
 
   if (!prompt) {
     logger.error(`No system prompt found for command: ${cmd}`);
-    return new OmniKeyError(`No system prompt found for command: ${cmd}`, 404);
+    return new OmniKeyError(
+      `No system prompt found for command: ${cmd}`,
+      404,
+      'DEFAULT_TASK_INSTRUCTIONS_REQUIRED',
+    );
   }
 
   const model = await getModelForCommand(cmd);
@@ -439,7 +444,7 @@ async function streamEnhanceResponse(
       });
 
       if (!headersSent) {
-        res.status(result.statusCode ?? 500).json({ error: result.message });
+        res.status(result.statusCode ?? 500).json({ error: result.message, code: result.code });
       } else {
         try {
           res.end();
@@ -504,7 +509,9 @@ function makeEnhanceHandler(cmd: EnhanceCommand) {
           error: result,
           command: cmd,
         });
-        return res.status(result.statusCode ?? 500).json({ error: result.message });
+        return res
+          .status(result.statusCode ?? 500)
+          .json({ error: result.message, code: result.code });
       }
 
       return res.json({ result });

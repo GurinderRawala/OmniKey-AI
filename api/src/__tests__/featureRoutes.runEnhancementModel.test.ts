@@ -94,6 +94,24 @@ beforeEach(() => {
   mocks.findOne.mockResolvedValue({ instructions: 'You are a helpful task assistant.' });
 });
 
+describe('default task instructions prerequisite', () => {
+  it.each([null, { instructions: '  \n ' }])('does not run a task with %j', async (template) => {
+    mocks.findOne.mockResolvedValue(template);
+    await expect(
+      runEnhancementModel(makeLogger(), 'original selection', 'task', fakeSubscription),
+    ).resolves.toMatchObject({ statusCode: 404, code: 'DEFAULT_TASK_INSTRUCTIONS_REQUIRED' });
+    expect(mocks.streamComplete).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes a failed lookup from missing instructions', async () => {
+    mocks.findOne.mockRejectedValue(new Error('Template store unavailable'));
+    await expect(
+      runEnhancementModel(makeLogger(), 'original selection', 'task', fakeSubscription),
+    ).rejects.toThrow('Template store unavailable');
+    expect(mocks.streamComplete).not.toHaveBeenCalled();
+  });
+});
+
 describe('runEnhancementModel — temperature per command', () => {
   it("passes temperature: 0.3 for cmd='enhance'", async () => {
     const result = await runEnhancementModel(

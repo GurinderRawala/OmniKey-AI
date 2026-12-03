@@ -245,22 +245,7 @@ namespace OmniKey.Windows
             try
             {
                 var response = await _apiClient.FetchAIProvidersAsync();
-                RunOnUi(() =>
-                {
-                    string provider = string.IsNullOrEmpty(response.ActiveProvider)
-                        ? ActiveAIProvider
-                        : response.ActiveProvider;
-                    var options = response.ModelOptions.Count > 0
-                        ? response.ModelOptions
-                        : FallbackAgentModelOptions(provider);
-
-                    ActiveAIProvider = provider;
-                    ActiveAgentModelOptions = options;
-                    ActiveAgentModel = !string.IsNullOrEmpty(response.ActiveModel)
-                        ? response.ActiveModel!
-                        : (options.Count > 0 ? options[0].Id : ActiveAgentModel);
-                    NotifyStateChanged();
-                });
+                ApplyAgentProvider(response);
             }
             catch
             {
@@ -272,6 +257,24 @@ namespace OmniKey.Windows
         /// <summary>Persist a new model for the active provider. Optimistically
         /// updates the pill, then rolls back and surfaces an error if the PATCH
         /// fails — mirrors macOS setAgentModel(_:).</summary>
+        internal void ApplyAgentProvider(AIProviderListResponse response)
+        {
+            RunOnUi(() =>
+            {
+                string provider = response.RuntimeProvider ?? response.ActiveProvider;
+                if (string.IsNullOrEmpty(provider)) return;
+                bool matchesPersisted = provider == response.ActiveProvider;
+                if (!matchesPersisted && provider == ActiveAIProvider) return;
+                var options = matchesPersisted && response.ModelOptions.Count > 0
+                    ? response.ModelOptions : FallbackAgentModelOptions(provider);
+                ActiveAIProvider = provider;
+                ActiveAgentModelOptions = options;
+                ActiveAgentModel = (matchesPersisted ? response.ActiveModel : null)
+                    ?? (options.Count > 0 ? options[0].Id : "");
+                NotifyStateChanged();
+            });
+        }
+
         public void SetAgentModel(string modelId)
         {
             if (string.IsNullOrWhiteSpace(modelId)) return;
@@ -651,11 +654,52 @@ namespace OmniKey.Windows
             _ = DeleteSessionAsync(session);
         }
 
-        public void SendCurrentInput()
+        private bool _resolvingSessionInstructions;
+
+        public async Task SendCurrentInputAsync()
         {
+            if (_resolvingSessionInstructions) return;
             string text = InputText.Trim();
-            if (text.Length == 0)
-                return;
+            if (text.Length == 0) return;
+
+            if (OmniSessionCommand.TryParse(text, out var request))
+            {
+                if (request.Length == 0)
+                {
+                    LastErrorMessage = "Enter a request after /OmniSession.";
+                    return;
+                }
+                if (ActiveSessionId is not null || sessionState(activeStateKey).IsRunning)
+                {
+                    LastErrorMessage = "Open a new chat to start an /OmniSession.";
+                    return;
+                }
+
+                _resolvingSessionInstructions = true;
+                var group = _selectedGroup;
+                try
+                {
+                    if (!await EnsureSubscriptionReadyAsync())
+                    {
+                        LastErrorMessage = "Sign in before starting an /OmniSession.";
+                        return;
+                    }
+                    var templates = await _apiClient.FetchTaskTemplatesAsync();
+                    if (ActiveSessionId is not null || !ReferenceEquals(group, _selectedGroup) || InputText.Trim() != text)
+                        return;
+                    DefaultTaskTemplate = templates.FirstOrDefault(t => t.IsDefault && !string.IsNullOrWhiteSpace(t.Instructions))
+                        ?? Program.PromptForDefaultTaskInstructions();
+                    if (DefaultTaskTemplate is null || ActiveSessionId is not null ||
+                        !ReferenceEquals(group, _selectedGroup) || InputText.Trim() != text) return;
+                    text = request;
+                }
+                catch (Exception)
+                {
+                    LastErrorMessage = "Couldn't load or save default task instructions. Check the daemon connection and try again.";
+                    return;
+                }
+                finally { _resolvingSessionInstructions = false; }
+            }
 
             var currentState = sessionState(activeStateKey);
             InputText = "";
