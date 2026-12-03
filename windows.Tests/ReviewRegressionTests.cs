@@ -73,6 +73,17 @@ public sealed class ReviewRegressionTests
         Assert.InRange(status - retry, 1, 300);
     }
     [Fact]
+    public void ReviewFollowupsPreserveRetryAndFailureState()
+    {
+        string license = File.ReadAllText(Path.Combine(Root(), "windows", "ViewModels", "LicenseViewModel.cs"));
+        Assert.Contains("FinishLocalSignInAsync(int port)", license);
+        Assert.Contains("windowsDaemonPort = port", license);
+        Assert.Contains("if (IsStartingDaemon) return", license);
+        string settings = File.ReadAllText(Path.Combine(Root(), "windows", "ViewModels", "SettingsViewModel.cs"));
+        Assert.Contains("var state = await _api.FetchAIProvidersAsync();", settings);
+        Assert.Contains("Agent access was saved, but reloading it failed", settings);
+    }
+    [Fact]
     public void MetadataUpdatesAreGuardedAndFocusIsVisible()
     {
         string model = File.ReadAllText(Path.Combine(Root(),"windows","ChatModel.cs"));

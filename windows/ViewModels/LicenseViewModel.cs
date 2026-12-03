@@ -117,6 +117,7 @@ namespace OmniKey.Windows.ViewModels
 
         partial void OnSelectedProviderChanged(SelfHostedProviderOption value)
         {
+            if (IsStartingDaemon) return;
             ClearWindowsDaemonInstructions();
             OnPropertyChanged(nameof(ShowOpenModelBaseUrl));
             OnPropertyChanged(nameof(ShowOpenModelResponsesApi));
@@ -126,13 +127,20 @@ namespace OmniKey.Windows.ViewModels
 
         partial void OnApiKeyInputChanged(string value)
         {
+            if (IsStartingDaemon) return;
             ClearWindowsDaemonInstructions();
             StartDaemonCommand.NotifyCanExecuteChanged();
             OpenAdminTerminalCommand.NotifyCanExecuteChanged();
         }
 
-        partial void OnBaseUrlInputChanged(string value) => ClearWindowsDaemonInstructions();
-        partial void OnResponsesApiEnabledInputChanged(bool value) => ClearWindowsDaemonInstructions();
+        partial void OnBaseUrlInputChanged(string value)
+        {
+            if (!IsStartingDaemon) ClearWindowsDaemonInstructions();
+        }
+        partial void OnResponsesApiEnabledInputChanged(bool value)
+        {
+            if (!IsStartingDaemon) ClearWindowsDaemonInstructions();
+        }
 
         partial void OnIsStartingDaemonChanged(bool value)
         {
@@ -313,7 +321,7 @@ namespace OmniKey.Windows.ViewModels
                 SetStatus($"Starting the local daemon on port {port}...", StatusKind.Neutral);
                 if (await SelfHostedBootstrap.WaitForDaemonAsync(port, TimeSpan.FromSeconds(30)))
                 {
-                    await FinishLocalSignInAsync();
+                    await FinishLocalSignInAsync(port);
                     IsStartingDaemon = false;
                     return;
                 }
@@ -363,7 +371,7 @@ namespace OmniKey.Windows.ViewModels
             SetStatus($"Waiting for the daemon to answer on port {port}...", StatusKind.Neutral);
             if (await SelfHostedBootstrap.WaitForDaemonAsync(port, TimeSpan.FromSeconds(30)))
             {
-                await FinishLocalSignInAsync();
+                await FinishLocalSignInAsync(port);
                 IsStartingDaemon = false;
                 return;
             }
@@ -393,7 +401,7 @@ namespace OmniKey.Windows.ViewModels
                 return;
             }
 
-            await FinishLocalSignInAsync();
+            await FinishLocalSignInAsync(port);
             IsStartingDaemon = false;
         }
 
@@ -401,8 +409,9 @@ namespace OmniKey.Windows.ViewModels
         /// Shared tail of every path that gets the daemon running: activate
         /// the stored key and hand the user off to the chat page.
         /// </summary>
-        private async Task FinishLocalSignInAsync()
+        private async Task FinishLocalSignInAsync(int port)
         {
+            windowsDaemonPort = port;
             SetStatus("Daemon is ready. Finishing local sign-in...", StatusKind.Positive);
             bool activated = await SubscriptionManager.Instance.ActivateStoredKeyAsync();
 

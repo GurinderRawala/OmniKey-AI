@@ -450,10 +450,11 @@ namespace OmniKey.Windows.ViewModels
         [RelayCommand(CanExecute = nameof(CanActivateProvider))]
         private async Task ActivateProviderAsync()
         {
-            if (SelectedProvider is null) return;
-            await RunAsync(async () =>
+            if (SelectedProvider is null || IsBusy) return;
+            IsBusy = true;
+            var provider = SelectedProvider;
+            try
             {
-                var provider = SelectedProvider;
                 SetStatus($"Activating {provider.DisplayName}…", StatusKind.Neutral);
                 await _api.ActivateAIProviderAsync(provider.Provider);
                 SetStatus("Waiting for the daemon to apply the provider change…", StatusKind.Neutral);
@@ -461,7 +462,19 @@ namespace OmniKey.Windows.ViewModels
                 ApplyProviders(state);
                 ChatModel.Shared.ApplyAgentProvider(state);
                 SetStatus($"{provider.DisplayName} is active.", StatusKind.Positive);
-            }, "Failed to activate provider");
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    var state = await _api.FetchAIProvidersAsync();
+                    ApplyProviders(state);
+                    ChatModel.Shared.ApplyAgentProvider(state);
+                }
+                catch { }
+                SetStatus($"Failed to activate provider: {ex.Message}", StatusKind.Negative);
+            }
+            finally { IsBusy = false; }
         }
 
         [RelayCommand(CanExecute = nameof(CanDeleteProvider))]
@@ -540,7 +553,15 @@ namespace OmniKey.Windows.ViewModels
                     }
                 }
 
-                await RefreshPersistedAgentAccessAsync();
+                try
+                {
+                    await RefreshPersistedAgentAccessAsync();
+                }
+                catch (Exception ex)
+                {
+                    SetStatus($"Agent access was saved, but reloading it failed: {ex.Message}", StatusKind.Negative);
+                    return;
+                }
                 ApplyProviders(await _api.FetchAIProvidersAsync());
             }, "Failed to save agent access");
         }

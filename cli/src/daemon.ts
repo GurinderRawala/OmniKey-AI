@@ -147,19 +147,35 @@ export function buildLaunchAgentPlist(params: {
 }
 
 function resolveNssm(): string | null {
+  const machineLink = process.env.ProgramFiles
+    ? path.join(process.env.ProgramFiles, 'WinGet', 'Links', 'nssm.exe')
+    : null;
+  const candidates: string[] = [];
   try {
-    return execSync('where nssm', { stdio: 'pipe' }).toString().trim().split('\n')[0].trim();
+    candidates.push(
+      ...execSync('where nssm', { stdio: 'pipe' })
+        .toString()
+        .split(/\r?\n/)
+        .map((candidate) => candidate.trim())
+        .filter(Boolean),
+    );
   } catch {
-    const links = [
-      process.env.LOCALAPPDATA
-        ? path.join(process.env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links', 'nssm.exe')
-        : null,
-      process.env.ProgramFiles
-        ? path.join(process.env.ProgramFiles, 'WinGet', 'Links', 'nssm.exe')
-        : null,
-    ].filter((candidate): candidate is string => Boolean(candidate));
-    return links.find((candidate) => fs.existsSync(candidate)) ?? null;
+    // Fall through to the machine-scope WinGet link.
   }
+  if (machineLink) candidates.push(machineLink);
+
+  const programFiles = [process.env.ProgramFiles, process.env['ProgramFiles(x86)']]
+    .filter((dir): dir is string => Boolean(dir))
+    .map((dir) => path.resolve(dir).toLowerCase());
+  return (
+    candidates.find((candidate) => {
+      const resolved = path.resolve(candidate).toLowerCase();
+      return (
+        fs.existsSync(candidate) &&
+        programFiles.some((root) => resolved.startsWith(root + path.sep))
+      );
+    }) ?? null
+  );
 }
 
 async function startDaemonWindows(opts: DaemonOptions, nonInteractive: boolean) {
