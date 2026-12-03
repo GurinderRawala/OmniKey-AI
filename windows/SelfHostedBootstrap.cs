@@ -335,31 +335,8 @@ Write-Output ""OMNIKEY_INSTALL_VERSION=$refreshed""
             };
         }
 
-        public static async Task<bool> WaitForDaemonAsync(int port, TimeSpan timeout)
-        {
-            using var deadline = new System.Threading.CancellationTokenSource(timeout);
-            try
-            {
-                while (true)
-                {
-                    using var attempt = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);
-                    attempt.CancelAfter(TimeSpan.FromSeconds(1));
-                    try
-                    {
-                        using var response = await HealthClient.GetAsync($"http://127.0.0.1:{port}/health", attempt.Token);
-                        if (response.IsSuccessStatusCode)
-                        {
-                            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(attempt.Token));
-                            if (body.RootElement.ValueKind == JsonValueKind.Object &&
-                                body.RootElement.TryGetProperty("status", out var status) && status.ValueKind == JsonValueKind.String && status.GetString() == "ok") return true;
-                        }
-                    }
-                    catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException) { }
-                    await Task.Delay(500, deadline.Token);
-                }
-            }
-            catch (OperationCanceledException) { return false; }
-        }
+        public static Task<bool> WaitForDaemonAsync(int port, TimeSpan timeout) =>
+            DaemonReadiness.WaitAsync(HealthClient, new Uri($"http://127.0.0.1:{port}/health"), timeout, TimeSpan.FromMilliseconds(500));
 
         private static readonly HttpClient HealthClient = new(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false });
 
