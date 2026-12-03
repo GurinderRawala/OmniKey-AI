@@ -1,5 +1,20 @@
 # Changelog
 
+## macOS 1.9.27 (build 89) · CLI/API 1.8.27 — 2026-12-03
+
+### Fixed
+- Bound temporary memory during live and final diff capture of large folders by streaming directory entries in small batches and releasing per-file allocations promptly.
+- Preserve changes across all scan batches instead of introducing a first-N file-diff cutoff; report incomplete coverage when existing capture limits are reached.
+
+### Improved
+- Coordinate capture work across sessions: busy live refreshes retry while baselines, tool checkpoints and final snapshots remain ordered.
+- Share a 64 MiB inline snapshot cache across turns, spilling additional content to the existing disk store without discarding captured bytes.
+- Add large-folder, memory-growth, capture-backpressure and live/final coverage regression tests.
+
+### Release
+- Universal, signed and notarized macOS 1.9.27 with matching build 89 update-feed metadata.
+- CLI/API patch versions 1.8.27. Windows remains 1.22.0.
+
 ## macOS 1.9.26 (build 88) · CLI/API 1.8.26 — 2026-12-01
 
 ### Fixed

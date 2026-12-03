@@ -40,17 +40,21 @@ final class TurnSnapshotStore {
     private var leaseFD: Int32 = -1
     private static let marker = ".omnikey-turn-store-v1"
     /// Also bound aggregate spilled bytes across concurrent turns in this process.
-    private final class DiskBudget: @unchecked Sendable {
+    private final class ByteBudget: @unchecked Sendable {
         let lock = NSLock()
         var used = 0
+        let limit: Int
+        init(limit: Int) { self.limit = limit }
         func reserve(_ count: Int) -> Bool {
             lock.lock(); defer { lock.unlock() }
-            guard count <= 1024 * 1_048_576 - used else { return false }
+            guard count <= limit - used else { return false }
             used += count; return true
         }
         func release(_ count: Int) { lock.lock(); used = max(0, used - count); lock.unlock() }
     }
-    private static let budget = DiskBudget()
+    private static let budget = ByteBudget(limit: 1024 * 1_048_576)
+    // Concurrent turns spill to disk instead of multiplying the inline cache.
+    private static let inlineBudget = ByteBudget(limit: 64 * 1_048_576)
     private static let startupSweep: Void = sweepAbandoned(in: FileManager.default.temporaryDirectory)
     private var directoryFailed = false
     private(set) var directory: URL?
@@ -69,7 +73,8 @@ final class TurnSnapshotStore {
         if pin { pinned.insert(digest) }
         if disk[digest] != nil { return Blob(digest: digest, size: data.count, inline: nil) }
         if let cached = inlineBlobs[digest] { return Blob(digest: digest, size: cached.count, inline: cached) }
-        if data.count <= limits.inlineFileBytes, inlineUsed + data.count <= limits.inlineBytes {
+        if data.count <= limits.inlineFileBytes, inlineUsed + data.count <= limits.inlineBytes,
+           Self.inlineBudget.reserve(data.count) {
             inlineBlobs[digest] = data
             inlineUsed += data.count
             return Blob(digest: digest, size: data.count, inline: data)
@@ -96,6 +101,7 @@ final class TurnSnapshotStore {
     /// Releases unpinned spilled blobs not referenced by `keeping`.
     func prune(keeping: Set<String>) {
         for (digest, bytes) in inlineBlobs where !pinned.contains(digest) && !keeping.contains(digest) {
+            Self.inlineBudget.release(bytes.count)
             inlineUsed -= bytes.count
             inlineBlobs.removeValue(forKey: digest)
         }
@@ -112,6 +118,7 @@ final class TurnSnapshotStore {
     /// Safe to call repeatedly. Already rendered patches are plain strings and
     /// are unaffected.
     func removeAll() {
+        Self.inlineBudget.release(inlineUsed)
         inlineBlobs.removeAll(); inlineUsed = 0; pinned.removeAll()
         guard directoryFD >= 0 else { return }
         for digest in disk.keys { _ = unlinkat(directoryFD, digest, 0) }
