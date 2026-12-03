@@ -74,6 +74,43 @@ final class TurnFileReader {
         return fstat(current, &info) == 0 && info.st_dev == identity.st_dev && info.st_ino == identity.st_ino
     }
 
+    /// Stream names from a pinned directory descriptor. Foundation's URL
+    /// enumerator and URL sorting can create large autoreleased object graphs;
+    /// neither is needed to enumerate names. Only one directory is open at once.
+    final class Directory {
+        private let stream: UnsafeMutablePointer<DIR>
+
+        fileprivate init(descriptor: Int32) throws {
+            guard let stream = fdopendir(descriptor) else {
+                close(descriptor)
+                throw Failure.unavailable
+            }
+            self.stream = stream
+        }
+        deinit { closedir(stream) }
+
+        func next() throws -> String? {
+            while true {
+                errno = 0
+                guard let entry = readdir(stream) else {
+                    guard errno == 0 else { throw Failure.unavailable }
+                    return nil
+                }
+                let name = withUnsafePointer(to: &entry.pointee.d_name) {
+                    $0.withMemoryRebound(to: CChar.self, capacity: Int(entry.pointee.d_namlen) + 1) {
+                        String(validatingCString: $0)
+                    }
+                }
+                guard let name else { throw Failure.unavailable }
+                if name != "." && name != ".." { return name }
+            }
+        }
+    }
+
+    func directory(_ relative: String) throws -> Directory {
+        try Directory(descriptor: Self.openDirectory(relative, from: descriptor))
+    }
+
     func read(_ relative: String, limit: Int) throws -> Entry {
         guard !relative.hasPrefix("/"), !relative.isEmpty,
               !relative.split(separator: "/").contains(where: { $0 == "." || $0 == ".." }) else { throw Failure.unavailable }

@@ -42,6 +42,10 @@ final class TurnChangeTracker: @unchecked Sendable {
         var patchSeconds: TimeInterval = 4
         var store = TurnSnapshotStore.Limits()
     }
+    static let directoryBatchSize = 256
+    /// High-water mark for capture diagnostics and resource regression tests.
+    private(set) var peakDirectoryBatchEntries = 0
+
     struct File: Equatable {
         let bytes: Data
         let mode: String
@@ -141,9 +145,9 @@ final class TurnChangeTracker: @unchecked Sendable {
         // Reconcile periodically even if the OS drops/coalesces an event.
         // If FSEvents cannot start, retain the bounded polling fallback.
         guard force || observer == nil || needsScan || Date().timeIntervalSince(lastScan) >= 5 else { return }
+        guard let update = TurnCaptureWork.tryPerform({ captureImpl(status: "running", acceptedRoots: nil) }) else { return }
         needsScan = false
         lastScan = Date()
-        let update = capture(status: "running")
         if update != previous { previous = update; publish(update) }
     }
 
@@ -151,6 +155,10 @@ final class TurnChangeTracker: @unchecked Sendable {
     /// retention checkpoint for each surviving root; nested calls are counted
     /// and only the outermost boundary checkpoints.
     func beginTool(script: String? = nil, workingDirectory: String? = nil, capturePaths: [String] = []) {
+        TurnCaptureWork.perform { beginToolImpl(script: script, workingDirectory: workingDirectory, capturePaths: capturePaths) }
+    }
+
+    private func beginToolImpl(script: String? = nil, workingDirectory: String? = nil, capturePaths: [String] = []) {
         if let script {
             scopesTools = true
             let analysis = GitShellCommandAnalyzer.analyze(script, initialDirectory: workingDirectory)
@@ -174,6 +182,10 @@ final class TurnChangeTracker: @unchecked Sendable {
     /// Call on the capture queue after the shell exits, fails or is cancelled.
     /// Roots removed/replaced during the tool keep their pre-tool checkpoint.
     func endTool(success: Bool = true) {
+        TurnCaptureWork.perform { endToolImpl(success: success) }
+    }
+
+    private func endToolImpl(success: Bool = true) {
         guard toolDepth > 0 else { return }
         toolDepth -= 1
         if toolDepth == 0 {
@@ -235,6 +247,10 @@ final class TurnChangeTracker: @unchecked Sendable {
     deinit { timer?.cancel(); storage?.removeAll() }
 
     func baseline(_ request: GitDiffRequestPayload) -> GitDiffResponsePayload {
+        TurnCaptureWork.perform { baselineImpl(request) }
+    }
+
+    private func baselineImpl(_ request: GitDiffRequestPayload) -> GitDiffResponsePayload {
         let deadline = Date().addingTimeInterval(max(limits.seconds, limits.baselineSeconds))
         let candidates = Array(request.candidatePaths.prefix(8))
         for (index, candidate) in candidates.enumerated() {
@@ -336,6 +352,10 @@ final class TurnChangeTracker: @unchecked Sendable {
     }
 
     func capture(status: String, acceptedRoots: Set<String>? = nil) -> LiveTurnDiff {
+        TurnCaptureWork.perform { captureImpl(status: status, acceptedRoots: acceptedRoots) }
+    }
+
+    private func captureImpl(status: String, acceptedRoots: Set<String>? = nil) -> LiveTurnDiff {
         defer { pruneStore() }
         var repositories: [GitDiffRepositoryPatch] = []
         var coverage: [TurnRootCoverage] = []
@@ -401,17 +421,19 @@ final class TurnChangeTracker: @unchecked Sendable {
                 guard Date() < patchDeadline else { incomplete = true; limitsReached.insert("Patch generation time limit reached."); break }
                 // Lazily load only changed files. A failed load is unknown,
                 // never fabricated empty contents.
-                let oldFile: File?, newFile: File?
-                do {
-                    oldFile = try old.map { File(bytes: try store.data($0.blob), mode: $0.mode) }
-                    newFile = try new.map { File(bytes: try store.data($0.blob), mode: $0.mode) }
-                } catch { incomplete = true; unreadable += 1; continue }
-                do {
-                    let section = try Self.patch(path: path, old: oldFile, new: newFile, budget: rootBudgetLeft, deadline: patchDeadline)
-                    guard section.utf8.count <= rootBudgetLeft else { incomplete = true; limitsReached.insert("Patch size limit reached."); continue }
-                    patch += section
-                    rootBudgetLeft -= section.utf8.count
-                } catch { incomplete = true; limitsReached.insert("A changed file exceeded the patch size/time limit or could not be rendered.") }
+                autoreleasepool {
+                    let oldFile: File?, newFile: File?
+                    do {
+                        oldFile = try old.map { File(bytes: try store.data($0.blob), mode: $0.mode) }
+                        newFile = try new.map { File(bytes: try store.data($0.blob), mode: $0.mode) }
+                    } catch { incomplete = true; unreadable += 1; return }
+                    do {
+                        let section = try Self.patch(path: path, old: oldFile, new: newFile, budget: rootBudgetLeft, deadline: patchDeadline)
+                        guard section.utf8.count <= rootBudgetLeft else { incomplete = true; limitsReached.insert("Patch size limit reached."); return }
+                        patch += section
+                        rootBudgetLeft -= section.utf8.count
+                    } catch { incomplete = true; limitsReached.insert("A changed file exceeded the patch size/time limit or could not be rendered.") }
+                }
             }
             budget -= rootBudget - rootBudgetLeft
             patchSecondsRemaining = max(0, patchSecondsRemaining - Date().timeIntervalSince(patchStarted))
@@ -608,9 +630,11 @@ final class TurnChangeTracker: @unchecked Sendable {
                 result.limitsReached.insert("Git file enumeration exceeded its bounds or was unavailable.")
             }
         }
-        // Breadth-first, lexical traversal captures root files before descending
-        // into a large subtree. Foundation's depth-first order is unspecified.
-        var directories = [URL(fileURLWithPath: root)], nextDirectory = 0
+        // Breadth-first traversal, with bounded batches of plain names. Do not
+        // build/sort whole directories of URLs: path-component extraction in a
+        // sort comparator allocates O(n log n) temporary Foundation objects.
+        // Keep the entry cap unchanged; batching is not a first-N diff cutoff.
+        var directories = [""], nextDirectory = 0
         traversal: while nextDirectory < directories.count {
             guard scanNow() < deadline else {
                 result.enumerated = false
@@ -618,47 +642,59 @@ final class TurnChangeTracker: @unchecked Sendable {
                 break
             }
             let directory = directories[nextDirectory]
+            directories[nextDirectory] = "" // release processed path storage
             nextDirectory += 1
-            // Collect at most the remaining entry budget, checking time before
-            // each lazy read. Never allocate/sort a whole wide directory.
-            guard let entries = fm.enumerator(at: directory, includingPropertiesForKeys: nil,
-                options: [.skipsSubdirectoryDescendants], errorHandler: { _, _ in
-                    result.enumerated = false
-                    result.limitsReached.insert("Some directories could not be enumerated.")
-                    return false
-                }) else {
+            do {
+                let entries = try reader.directory(directory)
+                var finished = false
+                while !finished {
+                    var names: [String] = []
+                    while names.count < Self.directoryBatchSize, scanNow() < deadline {
+                        guard let name = try entries.next() else { finished = true; break }
+                        guard count < limits.files else {
+                            result.enumerated = false
+                            result.limitsReached.insert("Filesystem entry limit reached (\(limits.files) entries).")
+                            finished = true
+                            break
+                        }
+                        count += 1
+                        names.append(name)
+                    }
+                    peakDirectoryBatchEntries = max(peakDirectoryBatchEntries, names.count)
+                    for name in names.sorted() {
+                        guard scanNow() < deadline else {
+                            result.enumerated = false
+                            result.limitsReached.insert("Filesystem scan time limit reached (\(limits.seconds) seconds).")
+                            break traversal
+                        }
+                        // Include path handling, policy checks and directory
+                        // reads in the pool, not only file-content reads.
+                        autoreleasepool {
+                            let relative = directory.isEmpty ? name : directory + "/" + name
+                            let absolute = root + "/" + relative
+                            if entry.excludedSubroots.contains(where: { Self.comparable($0) == Self.comparable(absolute) })
+                                || Self.sensitive(relative) || skippedDirectories.contains(name) {
+                                result.excluded += 1
+                            } else if !known.contains(relative), !entry.delegatedPaths.contains(relative), read(relative) {
+                                directories.append(relative)
+                            }
+                        }
+                    }
+                    if count >= limits.files {
+                        var hasRemaining = nextDirectory < directories.count
+                        if !finished, try entries.next() != nil { hasRemaining = true }
+                        if hasRemaining {
+                            result.enumerated = false
+                            result.limitsReached.insert("Filesystem entry limit reached (\(limits.files) entries).")
+                        }
+                        break traversal
+                    }
+                    if scanNow() >= deadline { break traversal }
+                }
+            } catch {
                 result.enumerated = false
-                continue
+                result.limitsReached.insert("Some directories could not be enumerated.")
             }
-            var children: [URL] = []
-            var reachedLimit = false
-            while scanNow() < deadline {
-                guard let url = entries.nextObject() as? URL else { break }
-                guard count < limits.files else {
-                    result.enumerated = false
-                    result.limitsReached.insert("Filesystem entry limit reached (\(limits.files) entries).")
-                    reachedLimit = true
-                    break
-                }
-                count += 1
-                children.append(url)
-            }
-            for url in children.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-                if scanNow() >= deadline {
-                    result.enumerated = false
-                    result.limitsReached.insert("Filesystem scan time limit reached (\(limits.seconds) seconds).")
-                    break traversal
-                }
-                let itemPath = Self.comparable(url.path), rootPath = Self.comparable(root)
-                guard itemPath.hasPrefix(rootPath + "/") else { result.enumerated = false; continue }
-                let relative = String(itemPath.dropFirst(rootPath.count + 1))
-                if entry.excludedSubroots.contains(where: { Self.comparable($0) == itemPath }) || Self.sensitive(relative) || skippedDirectories.contains(url.lastPathComponent) {
-                    result.excluded += 1; continue
-                }
-                if known.contains(relative) || entry.delegatedPaths.contains(relative) { continue }
-                if read(relative) { directories.append(url) }
-            }
-            if reachedLimit { break }
         }
         if scanNow() >= deadline {
             result.enumerated = false
