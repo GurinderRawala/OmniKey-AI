@@ -415,6 +415,7 @@ namespace OmniKey.Windows.ViewModels
             }
             else
             {
+                ShowWindowsDaemonInstructions = true;
                 SetStatus("Daemon is running, but local sign-in failed. Click Check Daemon to retry sign-in.", StatusKind.Negative);
             }
         }

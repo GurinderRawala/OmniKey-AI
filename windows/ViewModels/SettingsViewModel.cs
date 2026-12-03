@@ -181,7 +181,8 @@ namespace OmniKey.Windows.ViewModels
         /// now serves them out of the <c>agent_settings</c> table instead of
         /// environment variables, so edits apply on the next agent turn with no
         /// restart. Shown as a footnote on the Agent Access pane.</summary>
-        [ObservableProperty] private string settingsSourceSummary =
+        [ObservableProperty]
+        private string settingsSourceSummary =
             "Settings are stored in the agent database and apply on the next turn.";
 
         // Status / busy --------------------------------------------------------
@@ -357,45 +358,51 @@ namespace OmniKey.Windows.ViewModels
             {
                 ApplyProviders(await _api.FetchAIProvidersAsync());
 
-                var settings = await _api.FetchAppSettingsAsync();
-                loadedDiffViewEnabled = PendingDiffViewEnabled = settings.DiffViewEnabled;
-                OmniKey.Windows.Diffs.DiffViewPreference.Apply(settings.DiffViewEnabled);
-                TerminalAccess = settings.TerminalAccess;
-                WebSearchEnabled = settings.WebSearchEnabled;
-                BrowserAccessEnabled = settings.BrowserAccessEnabled;
-                UsageRecordingEnabled = settings.UsageRecordingEnabled;
-                GrammarEnhancementModel = settings.GrammarEnhancementModel?.Trim() ?? string.Empty;
-                // Reset the pending values to whatever's persisted so the
-                // Save button only lights up after the user actually changes
-                // something.
-                PendingTerminalAccess = TerminalAccess;
-                PendingWebSearchEnabled = WebSearchEnabled;
-                PendingBrowserAccessEnabled = BrowserAccessEnabled;
-                PendingUsageRecordingEnabled = UsageRecordingEnabled;
-                PendingGrammarEnhancementModel = GrammarEnhancementModel;
-                if (!string.IsNullOrWhiteSpace(settings.BrowserDebugBrowserName)
-                    && InstalledBrowserOptions.Contains(settings.BrowserDebugBrowserName, StringComparer.OrdinalIgnoreCase))
-                {
-                    SelectedBrowserName = settings.BrowserDebugBrowserName;
-                }
-                BrowserProfileName = BrowserProfileLabel(settings.BrowserDebugUserDataDir, SelectedBrowserName);
-                loadedBrowserName = SelectedBrowserName;
-                loadedBrowserProfileName = BrowserProfileName;
-                RefreshAgentAccessDirty();
-                // The backend reports "database" now that agent_settings backs
-                // these values; older daemons omit the field entirely.
-                SettingsSourceSummary = string.Equals(settings.Source, "database", StringComparison.OrdinalIgnoreCase)
-                    ? "Stored in the agent database — changes apply on the next agent turn, no restart needed."
-                    : "Stored by the agent daemon — update the daemon to get database-backed settings.";
-                BrowserAccessSummary = settings.BrowserAccessEnabled
-                    ? settings.BrowserAccessMethod == "javascript-events"
-                        ? "JavaScript Events: " + (settings.BrowserJavascriptEventBrowsers.Count > 0
-                            ? string.Join(", ", settings.BrowserJavascriptEventBrowsers)
-                            : "configured browser")
-                        : $"Debug profile: {settings.BrowserDebugBrowserName ?? "browser"}" + (settings.BrowserDebugPort is int port ? $" • port {port}" : string.Empty)
-                    : "Disabled";
+                await RefreshPersistedAgentAccessAsync();
                 SetStatus("Settings loaded.", StatusKind.Positive);
             }, "Failed to load settings");
+        }
+
+        private async Task RefreshPersistedAgentAccessAsync()
+        {
+            var settings = await _api.FetchAppSettingsAsync();
+            loadedDiffViewEnabled = PendingDiffViewEnabled = settings.DiffViewEnabled;
+            OmniKey.Windows.Diffs.DiffViewPreference.Apply(settings.DiffViewEnabled);
+            TerminalAccess = settings.TerminalAccess;
+            WebSearchEnabled = settings.WebSearchEnabled;
+            BrowserAccessEnabled = settings.BrowserAccessEnabled;
+            UsageRecordingEnabled = settings.UsageRecordingEnabled;
+            GrammarEnhancementModel = settings.GrammarEnhancementModel?.Trim() ?? string.Empty;
+            // Reset the pending values to whatever's persisted so the
+            // Save button only lights up after the user actually changes
+            // something.
+            PendingTerminalAccess = TerminalAccess;
+            PendingWebSearchEnabled = WebSearchEnabled;
+            PendingBrowserAccessEnabled = BrowserAccessEnabled;
+            PendingUsageRecordingEnabled = UsageRecordingEnabled;
+            PendingGrammarEnhancementModel = GrammarEnhancementModel;
+            if (!string.IsNullOrWhiteSpace(settings.BrowserDebugBrowserName)
+                && InstalledBrowserOptions.Contains(settings.BrowserDebugBrowserName, StringComparer.OrdinalIgnoreCase))
+            {
+                SelectedBrowserName = settings.BrowserDebugBrowserName;
+            }
+            BrowserProfileName = BrowserProfileLabel(settings.BrowserDebugUserDataDir, SelectedBrowserName);
+            loadedBrowserName = SelectedBrowserName;
+            loadedBrowserProfileName = BrowserProfileName;
+            RefreshAgentAccessDirty();
+            // The backend reports "database" now that agent_settings backs
+            // these values; older daemons omit the field entirely.
+            SettingsSourceSummary = string.Equals(settings.Source, "database", StringComparison.OrdinalIgnoreCase)
+                ? "Stored in the agent database — changes apply on the next agent turn, no restart needed."
+                : "Stored by the agent daemon — update the daemon to get database-backed settings.";
+            BrowserAccessSummary = settings.BrowserAccessEnabled
+                ? settings.BrowserAccessMethod == "javascript-events"
+                    ? "JavaScript Events: " + (settings.BrowserJavascriptEventBrowsers.Count > 0
+                        ? string.Join(", ", settings.BrowserJavascriptEventBrowsers)
+                        : "configured browser")
+                    : $"Debug profile: {settings.BrowserDebugBrowserName ?? "browser"}" + (settings.BrowserDebugPort is int port ? $" • port {port}" : string.Empty)
+                : "Disabled";
+            RefreshAgentAccessDirty();
         }
 
         private void ApplyProviders(AIProviderListResponse providers)
@@ -533,6 +540,7 @@ namespace OmniKey.Windows.ViewModels
                     }
                 }
 
+                await RefreshPersistedAgentAccessAsync();
                 ApplyProviders(await _api.FetchAIProvidersAsync());
             }, "Failed to save agent access");
         }

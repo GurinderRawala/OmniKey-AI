@@ -75,6 +75,14 @@ export async function omniKeyDirectiveMiddleware(
   await handleOmniKeyDirectiveRequest(req, res, directive);
 }
 
+class TaskTemplateLookupError extends Error {
+  constructor(cause: unknown) {
+    super('Failed to load default task instructions.');
+    this.name = 'TaskTemplateLookupError';
+    (this as Error & { cause?: unknown }).cause = cause;
+  }
+}
+
 export async function getPromptForCommand(
   logger: Logger,
   cmd: EnhanceCommand,
@@ -105,7 +113,7 @@ export async function getPromptForCommand(
       error: err,
       subscriptionId: subscription.id,
     });
-    throw err;
+    throw new TaskTemplateLookupError(err);
   }
 
   return '';
@@ -275,7 +283,7 @@ export async function runEnhancementModel(
   return { rawResponse, usage: result.usage, model };
 }
 
-async function enhanceText(
+export async function enhanceText(
   logger: Logger,
   text: string,
   cmd: EnhanceCommand,
@@ -304,7 +312,10 @@ async function enhanceText(
 
     return parseImprovedTextResponse(logger, enhanced);
   } catch (err) {
-    logger.error(`Error calling OpenAI: ${err instanceof Error ? err.message : String(err)}`);
+    logger.error(
+      `Error calling enhancement model: ${err instanceof Error ? err.message : String(err)}`,
+    );
+    if (err instanceof TaskTemplateLookupError) throw err;
     return trimmed;
   }
 }

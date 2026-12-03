@@ -229,8 +229,8 @@ namespace OmniKey.Windows
             if (model.StartsWith("gpt-", StringComparison.Ordinal))
                 return model.Replace("gpt-", "GPT ", StringComparison.Ordinal);
             if (model.StartsWith("nvidia/", StringComparison.Ordinal)) return model;
-            if (model.Contains("opus",   StringComparison.Ordinal)) return "Opus";
-            if (model.Contains("fable",  StringComparison.Ordinal)) return "Fable";
+            if (model.Contains("opus", StringComparison.Ordinal)) return "Opus";
+            if (model.Contains("fable", StringComparison.Ordinal)) return "Fable";
             if (model.Contains("sonnet", StringComparison.Ordinal)) return "Sonnet";
             return model;
         }
@@ -264,7 +264,7 @@ namespace OmniKey.Windows
                 string provider = response.RuntimeProvider ?? response.ActiveProvider;
                 if (string.IsNullOrEmpty(provider)) return;
                 bool matchesPersisted = provider == response.ActiveProvider;
-                if (!matchesPersisted && provider == ActiveAIProvider) return;
+                if (!matchesPersisted && provider == ActiveAIProvider && ActiveAgentModelOptions.Count > 0) return;
                 var options = matchesPersisted && response.ModelOptions.Count > 0
                     ? response.ModelOptions : FallbackAgentModelOptions(provider);
                 ActiveAIProvider = provider;
@@ -299,6 +299,11 @@ namespace OmniKey.Windows
                 RunOnUi(() =>
                 {
                     IsUpdatingAgentModel = false;
+                    if (!string.Equals(ActiveAIProvider, provider, StringComparison.Ordinal))
+                    {
+                        NotifyStateChanged();
+                        return;
+                    }
                     ActiveAgentModel = response.ActiveModel ?? response.Model ?? modelId;
                     // Null means "server didn't report options" — keep the current
                     // list rather than emptying the picker.
@@ -312,6 +317,11 @@ namespace OmniKey.Windows
                 RunOnUi(() =>
                 {
                     IsUpdatingAgentModel = false;
+                    if (!string.Equals(ActiveAIProvider, provider, StringComparison.Ordinal))
+                    {
+                        NotifyStateChanged();
+                        return;
+                    }
                     ActiveAgentModel = previousModel;
                     LastErrorMessage = $"Failed to change model: {ex.Message}";
                     NotifyStateChanged();
@@ -938,18 +948,18 @@ namespace OmniKey.Windows
                     break;
 
                 case SteeringOutcomeKind.CreateContinuation when outcome.Entry is { } applied:
-                {
-                    SteeringBubbleTransition.ApplyAck(findMessage(sessionSt, applied.UserMessageId), outcome.Kind);
-                    int userIndex = sessionSt.Messages.FindIndex(m => m.Id == applied.UserMessageId);
-                    var continuation = ChatMessage.Assistant();
-                    sessionSt.Messages.Insert(
-                        userIndex >= 0 ? userIndex + 1 : sessionSt.Messages.Count,
-                        continuation);
-                    sessionSt.Steering.AttachContinuation(applied, continuation.Id);
-                    clearResolvedUnconfirmedBanner(sessionSt);
-                    publishSteering(sessionSt);
-                    break;
-                }
+                    {
+                        SteeringBubbleTransition.ApplyAck(findMessage(sessionSt, applied.UserMessageId), outcome.Kind);
+                        int userIndex = sessionSt.Messages.FindIndex(m => m.Id == applied.UserMessageId);
+                        var continuation = ChatMessage.Assistant();
+                        sessionSt.Messages.Insert(
+                            userIndex >= 0 ? userIndex + 1 : sessionSt.Messages.Count,
+                            continuation);
+                        sessionSt.Steering.AttachContinuation(applied, continuation.Id);
+                        clearResolvedUnconfirmedBanner(sessionSt);
+                        publishSteering(sessionSt);
+                        break;
+                    }
 
                 case SteeringOutcomeKind.Rejected when outcome.Entry is { } rejected:
                     rejectSteering(sessionSt, rejected, outcome.Reason);

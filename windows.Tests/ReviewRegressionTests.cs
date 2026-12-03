@@ -49,6 +49,30 @@ public sealed class ReviewRegressionTests
         Assert.Contains("row.IsToolActivity || !string.IsNullOrWhiteSpace(row.ReasoningText)", source);
     }
     [Fact]
+    public void ProviderRefreshAndModelUpdatesGuardAgainstStaleState()
+    {
+        string model = File.ReadAllText(Path.Combine(Root(), "windows", "ChatModel.cs"));
+        Assert.Contains("provider == ActiveAIProvider && ActiveAgentModelOptions.Count > 0", model);
+        Assert.Equal(2, model.Split("if (!string.Equals(ActiveAIProvider, provider, StringComparison.Ordinal))").Length - 1);
+    }
+    [Fact]
+    public void SuccessfulAgentAccessSaveRefreshesPersistedBaseline()
+    {
+        string settings = File.ReadAllText(Path.Combine(Root(), "windows", "ViewModels", "SettingsViewModel.cs"));
+        Assert.Equal(2, settings.Split("await RefreshPersistedAgentAccessAsync();").Length - 1);
+        Assert.Contains("TerminalAccess = settings.TerminalAccess", settings);
+        Assert.Contains("loadedBrowserName = SelectedBrowserName", settings);
+    }
+    [Fact]
+    public void SignInFailureExposesCheckDaemonRetry()
+    {
+        string license = File.ReadAllText(Path.Combine(Root(), "windows", "ViewModels", "LicenseViewModel.cs"));
+        string failure = "Daemon is running, but local sign-in failed.";
+        int status = license.IndexOf(failure, StringComparison.Ordinal);
+        int retry = license.LastIndexOf("ShowWindowsDaemonInstructions = true", status, StringComparison.Ordinal);
+        Assert.InRange(status - retry, 1, 300);
+    }
+    [Fact]
     public void MetadataUpdatesAreGuardedAndFocusIsVisible()
     {
         string model = File.ReadAllText(Path.Combine(Root(),"windows","ChatModel.cs"));

@@ -150,9 +150,14 @@ function resolveNssm(): string | null {
   try {
     return execSync('where nssm', { stdio: 'pipe' }).toString().trim().split('\n')[0].trim();
   } catch {
-    const links = [process.env.LOCALAPPDATA, process.env.ProgramFiles]
-      .filter((dir): dir is string => Boolean(dir))
-      .map((dir) => path.join(dir, 'Microsoft', 'WinGet', 'Links', 'nssm.exe'));
+    const links = [
+      process.env.LOCALAPPDATA
+        ? path.join(process.env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links', 'nssm.exe')
+        : null,
+      process.env.ProgramFiles
+        ? path.join(process.env.ProgramFiles, 'WinGet', 'Links', 'nssm.exe')
+        : null,
+    ].filter((candidate): candidate is string => Boolean(candidate));
     return links.find((candidate) => fs.existsSync(candidate)) ?? null;
   }
 }

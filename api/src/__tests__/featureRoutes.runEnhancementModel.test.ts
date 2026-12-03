@@ -46,6 +46,7 @@ vi.mock('../agentSettingsStore', () => ({
 
 import {
   createOmniKeyDirectiveMessages,
+  enhanceText,
   runEnhancementModel,
   runOmniKeyDirectiveModel,
 } from '../featureRoutes';
@@ -107,7 +108,7 @@ describe('default task instructions prerequisite', () => {
     mocks.findOne.mockRejectedValue(new Error('Template store unavailable'));
     await expect(
       runEnhancementModel(makeLogger(), 'original selection', 'task', fakeSubscription),
-    ).rejects.toThrow('Template store unavailable');
+    ).rejects.toThrow('Failed to load default task instructions.');
     expect(mocks.streamComplete).not.toHaveBeenCalled();
   });
 });
@@ -248,5 +249,16 @@ describe('@omnikeyai directive model', () => {
     expect(model).toBe('stored-openai-agent-model');
     expect(options).toEqual({});
     expect(messages[0].content).not.toContain('prompt editor');
+  });
+});
+
+describe('enhancement dependency failures', () => {
+  it('propagates a default-template lookup failure instead of returning the original text', async () => {
+    mocks.findOne.mockRejectedValue(new Error('Template store unavailable'));
+
+    await expect(
+      enhanceText(makeLogger(), 'original selection', 'task', fakeSubscription),
+    ).rejects.toThrow('Failed to load default task instructions.');
+    expect(mocks.streamComplete).not.toHaveBeenCalled();
   });
 });
