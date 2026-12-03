@@ -34,6 +34,13 @@
       <description>Five example workflows using OmniAgent with terminal access, authenticated browser sessions, and MCP integrations, plus permission and safety guidance.</description>
     </item>
     <item>
+      <title>OmniKey v1.8.27</title>
+      <link>https://getomnikey.com/changelog#v1.8.27</link>
+      <guid isPermaLink="false">omnikey-v1.8.27</guid>
+      <pubDate>Thu, 03 Dec 2026 00:00:00 +0000</pubDate>
+      <description><![CDATA[<ul><li>Ship macOS 1.9.27 and CLI/API 1.8.27</li><li>Bound turn diff scanner memory without truncating changed files</li></ul>]]></description>
+    </item>
+    <item>
       <title>OmniKey v1.8.26</title>
       <link>https://getomnikey.com/changelog#v1.8.26</link>
       <guid isPermaLink="false">omnikey-v1.8.26</guid>
@@ -165,13 +172,6 @@
       <guid isPermaLink="false">omnikey-v1.8.7</guid>
       <pubDate>Sat, 26 Sep 2026 00:00:00 +0000</pubDate>
       <description><![CDATA[<ul><li>Publish macOS 1.9.6 and Windows 1.21.1 bundles</li><li>Prepare CLI 1.8.7 and desktop patch updates</li></ul>]]></description>
-    </item>
-    <item>
-      <title>OmniKey v1.8.6</title>
-      <link>https://getomnikey.com/changelog#v1.8.6</link>
-      <guid isPermaLink="false">omnikey-v1.8.6</guid>
-      <pubDate>Tue, 22 Sep 2026 00:00:00 +0000</pubDate>
-      <description><![CDATA[<ul><li>Ship CLI 1.8.6 and macOS 1.9.5</li></ul>]]></description>
     </item>
   </channel>
 </rss>
