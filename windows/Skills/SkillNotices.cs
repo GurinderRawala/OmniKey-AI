@@ -31,16 +31,6 @@ namespace OmniKey.Windows.Skills
     internal readonly record struct SkillNoticeClassification(SkillNoticeClass Kind, SkillStatus? Status = null);
 
     /// <summary>
-    /// Optional sink for live Skills notices. <see cref="AgentRunner"/> uses it
-    /// when the session implements it and falls back to the ordinary
-    /// agent-message callback otherwise. Text is literal plain text.
-    /// </summary>
-    internal interface ISkillNoticeSink
-    {
-        void AppendSkillNotice(string text);
-    }
-
-    /// <summary>
     /// Per-turn dedup of notices by input id + status. Created fresh for every
     /// run, so nothing survives a new turn, completion, stop or disconnect.
     /// </summary>

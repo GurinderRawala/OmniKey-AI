@@ -164,6 +164,17 @@ function readActiveProvider(cfg: Record<string, any>): AIProviderType {
  * cli/dist/, so path.resolve(__dirname, '../dist/index.js') is always valid.
  */
 function scheduleDaemonRestart(reason: string): void {
+  if (
+    process.platform === 'win32' &&
+    process.env.OMNIKEY_CONFIG_PATH &&
+    process.env.TERMINAL_PLATFORM === 'windows'
+  ) {
+    // NSSM already supervises this process. Reinstalling the running service
+    // from its own child can terminate that child before it restarts anything.
+    setTimeout(() => process.emit('SIGTERM'), 500);
+    return;
+  }
+
   setTimeout(() => {
     const port = config.port;
     const logFile = path.join(process.env.HOME || os.homedir(), '.omnikey', 'restart-daemon.log');
@@ -265,10 +276,10 @@ export function aiProviderRouter(): express.Router {
         restartScheduled,
       });
     } catch (err: any) {
-      reqLogger.error('Error storing provider key.', { error: err });
       if (err instanceof zod.ZodError) {
         return res.status(400).json({ error: 'Invalid provider data.' });
       }
+      reqLogger.error('Error storing provider key.');
       res.status(500).json({ error: 'Failed to store provider key.' });
     }
   });

@@ -38,7 +38,9 @@ internal static class Program
             Console.WriteLine("Initial page rendered.");
             ExerciseSend(page, window);
             ExerciseProjection(page, window);
+            ExerciseCollapsedGroups(page);
             ExerciseRunningSidebarStream(page);
+            ExerciseHotkeyDraft(page);
             Console.WriteLine("PASS: send, running tools, resize and completion render without dispatcher errors.");
             return 0;
         }
@@ -65,6 +67,39 @@ internal static class Program
     private static object CreateRow(object message, bool streaming) => Type("ViewModels.ChatMessageRow")
         .GetMethod("Create", BindingFlags.Static | BindingFlags.Public)!.Invoke(null, new[] { message, streaming })!;
     private static void Set(object instance, string name, object value) => instance.GetType().GetProperty(name, All)!.SetValue(instance, value);
+
+    private static void ExerciseHotkeyDraft(ChatPage page)
+    {
+        var model = ChatModel.Shared;
+        var composer = (OmniKey.Windows.Controls.MarkdownInput)page.FindName("ComposerInput");
+        var previousChat = model.Sessions.First(session => session.Id == model.ActiveSessionId);
+        var states = (IDictionary)typeof(ChatModel).GetField("_states", All)!.GetValue(model)!;
+        Set(states[previousChat.Id]!, "IsRunning", true);
+        model.InputText = "existing chat draft";
+
+        const string selection = "@OmNiAgEnT review this\r\nKeep both lines.";
+        model.PrepareHotkeyDraft(selection);
+        Pump();
+        if (model.ActiveSessionId != null || model.IsRunning || model.Messages.Count != 0 ||
+            model.InputText != selection || composer.Source != selection)
+            throw new InvalidOperationException("Ctrl+T must prefill a fresh chat without sending.");
+
+        model.OpenSession(previousChat);
+        Pump();
+        if (composer.Source != "existing chat draft" || !model.IsSessionRunning(previousChat.Id))
+            throw new InvalidOperationException("Ctrl+T disturbed the previous chat's draft or running turn.");
+
+        model.StartNewChat();
+        model.InputText = "unsent new chat draft";
+        model.PrepareHotkeyDraft(selection);
+        model.PrepareHotkeyDraft(selection);
+        model.StartNewChat();
+        Pump();
+        if (composer.Source != "unsent new chat draft")
+            throw new InvalidOperationException("Ctrl+T did not preserve the unsent new chat draft.");
+
+        Console.WriteLine("PASS: Ctrl+T prefills a new Agent Chat without sending and preserves existing drafts.");
+    }
 
     private static void ExerciseSend(ChatPage page, Window window)
     {
@@ -144,6 +179,34 @@ internal static class Program
         }
     }
 
+    private static void ExerciseCollapsedGroups(ChatPage page)
+    {
+        var vm = page.DataContext;
+        var rows = (IList)vm.GetType().GetProperty("SessionRows")!.GetValue(vm)!;
+        var headers = rows.Cast<object>().Where(row => row.GetType().Name == "SessionGroupHeaderRow").ToList();
+        if (headers.Count == 0 || headers.Any(row => !(bool)row.GetType().GetProperty("IsCollapsed")!.GetValue(row)!))
+            throw new InvalidOperationException("New sidebar groups must start collapsed.");
+        if (rows.Cast<object>().Any(row => row.GetType().Name == "AgentSessionInfo"))
+            throw new InvalidOperationException("Collapsed groups must hide their session rows.");
+        var model = Type("ChatModel").GetField("Shared", BindingFlags.Static | BindingFlags.Public)!.GetValue(null)!;
+        var activeId = model.GetType().GetProperty("ActiveSessionId")!.GetValue(model);
+        var messages = model.GetType().GetProperty("Messages")!.GetValue(model);
+        var header = headers[0];
+        var toggle = (System.Windows.Input.ICommand)header.GetType().GetProperty("ToggleCommand")!.GetValue(header)!;
+        toggle.Execute(null);
+        vm.GetType().GetMethod("ProjectFromModel", All)!.Invoke(vm, null);
+        if ((bool)header.GetType().GetProperty("IsCollapsed")!.GetValue(header)!)
+            throw new InvalidOperationException("Manual group expansion must survive refresh.");
+        toggle.Execute(null);
+        vm.GetType().GetMethod("ProjectFromModel", All)!.Invoke(vm, null);
+        if (!(bool)header.GetType().GetProperty("IsCollapsed")!.GetValue(header)!)
+            throw new InvalidOperationException("Manual group collapse must survive refresh.");
+        if (!Equals(activeId, model.GetType().GetProperty("ActiveSessionId")!.GetValue(model)) ||
+            !ReferenceEquals(messages, model.GetType().GetProperty("Messages")!.GetValue(model)))
+            throw new InvalidOperationException("Group toggles must leave the open conversation untouched.");
+        Console.WriteLine("PASS: sidebar groups default collapsed, preserve toggles and keep the active chat open.");
+    }
+
     /// <summary>
     /// The sidebar renders a running-session heartbeat whose storyboard starts
     /// while the virtualized session list is being measured. A throw there
@@ -188,6 +251,14 @@ internal static class Program
         var kindType = Type("ChatBlockKind");
         string[] kinds = { "AgentReasoning", "ShellCommand", "TerminalOutput" };
         project.Invoke(vm, null);
+        Pump();
+        // The heartbeat fixture explicitly opens its group now that groups default closed.
+        var sidebarRows = (IList)vm.GetType().GetProperty("SessionRows")!.GetValue(vm)!;
+        var heartbeatGroup = sidebarRows.Cast<object>().Single(row => row.GetType().Name == "SessionGroupHeaderRow" &&
+            (string)row.GetType().GetProperty("GroupName")!.GetValue(row)! == "Heartbeat project");
+        if (!(bool)heartbeatGroup.GetType().GetProperty("IsCollapsed")!.GetValue(heartbeatGroup)!)
+            throw new InvalidOperationException("A newly discovered running group must also default collapsed.");
+        ((System.Windows.Input.ICommand)heartbeatGroup.GetType().GetProperty("ToggleCommand")!.GetValue(heartbeatGroup)!).Execute(null);
         Pump();
         // The sidebar is realized once; every tick afterwards must keep the
         // very same heartbeat elements. A new element means the rows were

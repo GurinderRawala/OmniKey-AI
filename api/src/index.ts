@@ -208,7 +208,7 @@ app.get('/macos/appcast', (req, res) => {
 // ── Windows distribution endpoints ───────────────────────────────────────────
 // These should match the values in windows/OmniKey.Windows.csproj
 // <Version> and windows/build_release_zip.ps1 $APP_VERSION.
-const WIN_VERSION = '1.22.0';
+const WIN_VERSION = '1.22.1';
 const WIN_ZIP_FILENAME = 'OmniKeyAI-windows-win-x64.zip';
 const WIN_ZIP_PATH = path.join(process.cwd(), 'windows', WIN_ZIP_FILENAME);
 
@@ -261,13 +261,19 @@ app.get('/windows/update', (req, res) => {
     releaseNotes: [
       `What's new in ${WIN_VERSION}`,
       ``,
-      `Fixes`,
-      `- Windows chat has a resizable right-hand diff panel with file search and expand/collapse-all.`,
-      `- Completed-turn changes remain accessible; select a Changes card to open the viewer.`,
+      `Onboarding and reliability`,
+      `- Wait for a healthy local daemon during onboarding instead of treating slow startup as a failed installation.`,
+      `- Reuse the configured daemon and retry local sign-in with Check Daemon without duplicate services or losing the selected port.`,
+      `- Install NSSM non-interactively in machine scope and show actionable elevated-terminal recovery instructions.`,
+      `- Keep successful sign-in active when an older startup activation finishes later.`,
+      `- Align provider settings and model choices with the running daemon; ignore stale responses and distinguish saved settings from reload failures.`,
+      `- Prompt for missing default task instructions, then resume Ctrl+T or /OmniSession requests; reject blank instructions and surface lookup failures.`,
+      `- Keep pending /OmniSession work isolated to its originating chat without blocking sends in other chats.`,
       ``,
-      `Improvements`,
-      `- Shared backend rendering supports unified and split diffs in light and dark themes.`,
-      `- Consistent prompt editors, in-card copy actions, grouped session paging, and stable chat layout.`,
+      `Agent Chat and usability`,
+      `- Open a fresh Agent Chat draft for Ctrl+T with @omniAgent without submitting it or overwriting existing drafts.`,
+      `- Start sidebar groups collapsed, preserve manual expansion choices, and keep the active conversation open.`,
+      `- Improve session-history and tool-activity handling, Markdown editor binding, and task-instruction error recovery.`,
     ].join('\n'),
   });
 });

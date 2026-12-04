@@ -75,6 +75,14 @@ export async function omniKeyDirectiveMiddleware(
   await handleOmniKeyDirectiveRequest(req, res, directive);
 }
 
+class TaskTemplateLookupError extends Error {
+  constructor(cause: unknown) {
+    super('Failed to load default task instructions.');
+    this.name = 'TaskTemplateLookupError';
+    (this as Error & { cause?: unknown }).cause = cause;
+  }
+}
+
 export async function getPromptForCommand(
   logger: Logger,
   cmd: EnhanceCommand,
@@ -96,15 +104,16 @@ export async function getPromptForCommand(
 
     if (template) {
       const decompressed = decompressString(template.instructions);
-      if (decompressed) {
+      if (decompressed?.trim()) {
         return decompressed;
       }
     }
   } catch (err) {
-    logger.error('Error loading subscription task template; falling back to legacy instructions.', {
+    logger.error('Error loading subscription task template.', {
       error: err,
       subscriptionId: subscription.id,
     });
+    throw new TaskTemplateLookupError(err);
   }
 
   return '';
@@ -246,7 +255,11 @@ export async function runEnhancementModel(
 
   if (!prompt) {
     logger.error(`No system prompt found for command: ${cmd}`);
-    return new OmniKeyError(`No system prompt found for command: ${cmd}`, 404);
+    return new OmniKeyError(
+      `No system prompt found for command: ${cmd}`,
+      404,
+      'DEFAULT_TASK_INSTRUCTIONS_REQUIRED',
+    );
   }
 
   const model = await getModelForCommand(cmd);
@@ -270,7 +283,7 @@ export async function runEnhancementModel(
   return { rawResponse, usage: result.usage, model };
 }
 
-async function enhanceText(
+export async function enhanceText(
   logger: Logger,
   text: string,
   cmd: EnhanceCommand,
@@ -299,7 +312,10 @@ async function enhanceText(
 
     return parseImprovedTextResponse(logger, enhanced);
   } catch (err) {
-    logger.error(`Error calling OpenAI: ${err instanceof Error ? err.message : String(err)}`);
+    logger.error(
+      `Error calling enhancement model: ${err instanceof Error ? err.message : String(err)}`,
+    );
+    if (err instanceof TaskTemplateLookupError) throw err;
     return trimmed;
   }
 }
@@ -439,7 +455,7 @@ async function streamEnhanceResponse(
       });
 
       if (!headersSent) {
-        res.status(result.statusCode ?? 500).json({ error: result.message });
+        res.status(result.statusCode ?? 500).json({ error: result.message, code: result.code });
       } else {
         try {
           res.end();
@@ -504,7 +520,9 @@ function makeEnhanceHandler(cmd: EnhanceCommand) {
           error: result,
           command: cmd,
         });
-        return res.status(result.statusCode ?? 500).json({ error: result.message });
+        return res
+          .status(result.statusCode ?? 500)
+          .json({ error: result.message, code: result.code });
       }
 
       return res.json({ result });

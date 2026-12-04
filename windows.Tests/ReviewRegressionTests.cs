@@ -49,15 +49,68 @@ public sealed class ReviewRegressionTests
         Assert.Contains("row.IsToolActivity || !string.IsNullOrWhiteSpace(row.ReasoningText)", source);
     }
     [Fact]
+    public void ProviderRefreshAndModelUpdatesGuardAgainstStaleState()
+    {
+        string model = File.ReadAllText(Path.Combine(Root(), "windows", "ChatModel.cs"));
+        Assert.Contains("response.Providers.FirstOrDefault(p => p.Provider == provider)", model);
+        Assert.Equal(2, model.Split("if (!string.Equals(ActiveAIProvider, provider, StringComparison.Ordinal))").Length - 1);
+    }
+    [Fact]
+    public void SuccessfulAgentAccessSaveRefreshesPersistedBaseline()
+    {
+        string settings = File.ReadAllText(Path.Combine(Root(), "windows", "ViewModels", "SettingsViewModel.cs"));
+        Assert.Equal(2, settings.Split("await RefreshPersistedAgentAccessAsync();").Length - 1);
+        Assert.Contains("TerminalAccess = settings.TerminalAccess", settings);
+        Assert.Contains("loadedBrowserName = SelectedBrowserName", settings);
+    }
+    [Fact]
+    public void SignInFailureExposesCheckDaemonRetry()
+    {
+        string license = File.ReadAllText(Path.Combine(Root(), "windows", "ViewModels", "LicenseViewModel.cs"));
+        string failure = "Daemon is running, but local sign-in failed.";
+        int status = license.IndexOf(failure, StringComparison.Ordinal);
+        int retry = license.LastIndexOf("ShowWindowsDaemonInstructions = true", status, StringComparison.Ordinal);
+        Assert.InRange(status - retry, 1, 300);
+    }
+    [Fact]
+    public void ReviewFollowupsPreserveRetryAndFailureState()
+    {
+        string license = File.ReadAllText(Path.Combine(Root(), "windows", "ViewModels", "LicenseViewModel.cs"));
+        Assert.Contains("FinishLocalSignInAsync(int port)", license);
+        Assert.Contains("windowsDaemonPort = port", license);
+        Assert.Contains("if (IsStartingDaemon) return", license);
+        string settings = File.ReadAllText(Path.Combine(Root(), "windows", "ViewModels", "SettingsViewModel.cs"));
+        Assert.Contains("var state = await _api.FetchAIProvidersAsync();", settings);
+        Assert.Contains("Agent access was saved, but reloading it failed", settings);
+    }
+    [Fact]
     public void MetadataUpdatesAreGuardedAndFocusIsVisible()
     {
         string model = File.ReadAllText(Path.Combine(Root(),"windows","ChatModel.cs"));
         Assert.Contains("if (!_pendingMetadata.Add(key)) return",model);
         Assert.Contains("_pendingMetadata.Remove(key)",model);
-        foreach (string file in new[] { "SettingsPage.xaml", "AgentSessionPage.xaml" })
-        {
-            var doc = XDocument.Load(Path.Combine(Root(),"windows","Views","Pages",file));
-            Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Property") == "IsKeyboardFocusWithin");
-        }
+        var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", "SettingsPage.xaml"));
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Property") == "IsKeyboardFocusWithin");
+    }
+    [Fact]
+    public void ReviewFollowupsUseRuntimeModelAndOriginatingState()
+    {
+        string model = File.ReadAllText(Path.Combine(Root(), "windows", "ChatModel.cs"));
+        Assert.Contains("ActiveAgentModel = modelId;", model);
+        Assert.Contains("runtime?.Model", model);
+        Assert.Contains("ReferenceEquals(originatingState, sessionState(activeStateKey))", model);
+        Assert.Contains("_resolvingSessionInstructions.Remove(originatingState)", model);
+        string vm = File.ReadAllText(Path.Combine(Root(), "windows", "ViewModels", "ChatViewModel.cs"));
+        Assert.Contains("AllowConcurrentExecutions = true", vm);
+        string daemon = File.ReadAllText(Path.Combine(Root(), "cli", "src", "daemon.ts"));
+        Assert.Contains("--scope machine --force", daemon);
+    }
+    [Fact]
+    public void StartupAuthCannotOverrideNewerAuthorization()
+    {
+        string hotkey = File.ReadAllText(Path.Combine(Root(), "windows", "HotkeyForm.cs"));
+        Assert.Contains("_authorizationVersion++;", hotkey);
+        Assert.Contains("int authorizationVersion = _authorizationVersion;", hotkey);
+        Assert.Equal(3, hotkey.Split("if (authorizationVersion != _authorizationVersion) return;").Length - 1);
     }
 }

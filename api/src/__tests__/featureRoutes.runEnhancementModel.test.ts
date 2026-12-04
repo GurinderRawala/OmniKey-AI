@@ -46,6 +46,7 @@ vi.mock('../agentSettingsStore', () => ({
 
 import {
   createOmniKeyDirectiveMessages,
+  enhanceText,
   runEnhancementModel,
   runOmniKeyDirectiveModel,
 } from '../featureRoutes';
@@ -92,6 +93,24 @@ beforeEach(() => {
   // so `getPromptForCommand('task', ...)` returns a non-empty prompt and the
   // streamComplete path is reached.
   mocks.findOne.mockResolvedValue({ instructions: 'You are a helpful task assistant.' });
+});
+
+describe('default task instructions prerequisite', () => {
+  it.each([null, { instructions: '  \n ' }])('does not run a task with %j', async (template) => {
+    mocks.findOne.mockResolvedValue(template);
+    await expect(
+      runEnhancementModel(makeLogger(), 'original selection', 'task', fakeSubscription),
+    ).resolves.toMatchObject({ statusCode: 404, code: 'DEFAULT_TASK_INSTRUCTIONS_REQUIRED' });
+    expect(mocks.streamComplete).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes a failed lookup from missing instructions', async () => {
+    mocks.findOne.mockRejectedValue(new Error('Template store unavailable'));
+    await expect(
+      runEnhancementModel(makeLogger(), 'original selection', 'task', fakeSubscription),
+    ).rejects.toThrow('Failed to load default task instructions.');
+    expect(mocks.streamComplete).not.toHaveBeenCalled();
+  });
 });
 
 describe('runEnhancementModel — temperature per command', () => {
@@ -230,5 +249,16 @@ describe('@omnikeyai directive model', () => {
     expect(model).toBe('stored-openai-agent-model');
     expect(options).toEqual({});
     expect(messages[0].content).not.toContain('prompt editor');
+  });
+});
+
+describe('enhancement dependency failures', () => {
+  it('propagates a default-template lookup failure instead of returning the original text', async () => {
+    mocks.findOne.mockRejectedValue(new Error('Template store unavailable'));
+
+    await expect(
+      enhanceText(makeLogger(), 'original selection', 'task', fakeSubscription),
+    ).rejects.toThrow('Failed to load default task instructions.');
+    expect(mocks.streamComplete).not.toHaveBeenCalled();
   });
 });

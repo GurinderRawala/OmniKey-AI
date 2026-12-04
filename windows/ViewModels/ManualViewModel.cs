@@ -105,11 +105,11 @@ namespace OmniKey.Windows.ViewModels
                 "• Type \"@omniAgent\" followed by clear instructions for what you want done.\n" +
                 "    Example: \"@omniAgent Set up a new README section describing the API routes.\"\n" +
                 "• Select the text containing your @omniAgent instructions.\n" +
-                "• Press Ctrl+T to trigger the agent.\n\n" +
+                "• Press Ctrl+T to open a new Agent Chat with the selected text in the composer. Edit it or send it when ready.\n\n" +
                 "What the agent can do:\n" +
                 "• Run terminal commands to gather context (e.g. read files, check git status, run tests).\n" +
                 "• Search the web for real-time information using your configured search provider.\n" +
-                "• Combine results from both sources to produce a final answer, which is pasted back in place.\n\n" +
+                "• Combine results into a final answer in Agent Chat.\n\n" +
                 "If you have Task Instructions configured, the agent combines those with your @omniAgent " +
                 "instructions to tailor its behavior to your role and preferences.\n\n" +
                 "Note: The agent runs with the same permissions as your Windows user account. It cannot " +
@@ -120,19 +120,8 @@ namespace OmniKey.Windows.ViewModels
                 "OmniAgent sessions",
                 "Each @omniAgent run belongs to a session. Sessions let the agent remember prior " +
                 "context across multiple runs — useful for long-running or iterative tasks.\n\n" +
-                "Choosing a session when you run @omniAgent:\n" +
-                "• If no default is set, a picker dialog appears before each run.\n" +
-                "• Select \"Start a new session\" to begin fresh every time.\n" +
-                "• Select \"Resume an existing session\" and pick one from the list to continue where you left off.\n" +
-                "• Check \"Remember this as default and skip this picker next time\" to save your choice " +
-                "so the dialog is skipped automatically on future runs.\n\n" +
-                "Managing your default session:\n" +
-                "• Use the History button (bottom-left of the OmniAgent window) at any time to open the " +
-                "session settings and change your default.\n" +
-                "• You can also open \"OmniAgent Session\" from the tray menu to do the same.\n" +
-                "• Click \"Clear Default\" inside the session settings to go back to always being asked.\n\n" +
-                "The session list shows each session's name, number of turns, and remaining context tokens, " +
-                "so you can choose the right one for your task.",
+                "Ctrl+T with @omniAgent prepares a new Agent Chat. Review the draft and use Send to start it. " +
+                "Use Stop to cancel a running request. Ctrl+T without @omniAgent applies the default Task Instructions and pastes the result back into your editor.",
                 "History24"),
 
             new ManualSection(

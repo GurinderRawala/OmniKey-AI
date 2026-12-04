@@ -250,6 +250,7 @@ describe('aiProviderRouter', () => {
 
     expect(listRes.status).toBe(200);
     expect(listRes.body.activeProvider).toBe('anthropic');
+    expect(listRes.body.runtimeProvider).toBe('openai');
     expect(listRes.body.providers).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
