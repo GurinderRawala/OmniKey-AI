@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Page Include="../windows/Themes/NordTheme.xaml" Link="Themes/NordTheme.xaml" />
+    <Page Include="../windows/Themes/BrandAccent.xaml" Link="Themes/BrandAccent.xaml" />
     <ProjectReference Include="../windows/OmniKey.Windows.csproj" />
   </ItemGroup>
 </Project>

@@ -142,11 +142,11 @@ public sealed class MarkdownEditorBindingTests
         }
     }
     [Fact]
-    public void SharedDisclosureStyleUsesWhiteForegroundAndFocusState()
+    public void SharedDisclosureStyleUsesThemeForegroundAndFocusState()
     {
         var app = XDocument.Load(Path.Combine(Root(), "windows", "App.xaml"));
         var style = app.Descendants().Single(e => e.Name.LocalName == "Style" && (string?)e.Attribute(X + "Key") == "OK.DisclosureButtonStyle");
-        Assert.Contains(style.Descendants(), e => e.Name.LocalName == "Setter" && (string?)e.Attribute("Property") == "Foreground" && ((string?)e.Attribute("Value"))?.Contains("OK.DisclosureForegroundBrush") == true);
+        Assert.Contains(style.Descendants(), e => e.Name.LocalName == "Setter" && (string?)e.Attribute("Property") == "Foreground" && ((string?)e.Attribute("Value"))?.Contains("Nord.PrimaryTextBrush") == true);
         Assert.Contains(style.Descendants(), e => e.Name.LocalName == "Trigger" && (string?)e.Attribute("Property") == "IsKeyboardFocused");
         foreach (string page in new[] { "ChatPage.xaml", "SettingsPage.xaml" })
         {

@@ -1,5 +1,14 @@
 # Changelog
 
+## Windows 1.22.2 - 2026-12-04
+
+### Added
+- Choose Light or Dark in Settings > Appearance. The theme applies immediately and is remembered across restarts.
+
+### Fixed
+- Improve readability on the MCP Servers page and across Windows controls in both themes.
+- Respect active Windows contrast themes regardless of the app theme preference.
+
 ## Windows 1.22.1 · CLI/API 1.8.28 - 2026-12-04
 
 ### Fixed

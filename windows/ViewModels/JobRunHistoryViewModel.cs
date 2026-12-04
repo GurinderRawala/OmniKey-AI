@@ -121,7 +121,7 @@ namespace OmniKey.Windows.ViewModels
         public Brush StatusBrush => StatusKind switch
         {
             StatusKind.Positive => (Brush)System.Windows.Application.Current.Resources["Nord.AccentGreenBrush"],
-            StatusKind.Negative => new SolidColorBrush(Color.FromRgb(252, 100, 100)),
+            StatusKind.Negative => (Brush)System.Windows.Application.Current.Resources["Nord.ErrorBrush"],
             _ => (Brush)System.Windows.Application.Current.Resources["Nord.SecondaryTextBrush"],
         };
 
@@ -261,7 +261,7 @@ namespace OmniKey.Windows.ViewModels
                 {
                     Header = "Error",
                     HeaderSymbol = "ErrorCircle24",
-                    HeaderBrush = new SolidColorBrush(Color.FromRgb(252, 100, 100)),
+                    HeaderBrush = (Brush)System.Windows.Application.Current.Resources["Nord.ErrorBrush"],
                     Body = ex.Message,
                 });
             }

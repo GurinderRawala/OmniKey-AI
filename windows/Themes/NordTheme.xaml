@@ -31,14 +31,16 @@
 
     <!-- Text -->
     <Color x:Key="Nord.PrimaryText.Dark">#FFDCDCE0</Color>
-    <Color x:Key="Nord.SecondaryText.Dark">#D8989899</Color>
+    <Color x:Key="Nord.SecondaryText.Dark">#FFAEAEAF</Color>
     <Color x:Key="Nord.PrimaryText.Light">#FF0F1535</Color>
-    <Color x:Key="Nord.SecondaryText.Light">#D84A5578</Color>
+    <Color x:Key="Nord.SecondaryText.Light">#FF4A5578</Color>
 
     <!-- Accents -->
-    <Color x:Key="Nord.Accent.Dark">#FF5E8CD2</Color>
+    <Color x:Key="Nord.OnAccent.Dark">#FF151020</Color>
+    <Color x:Key="Nord.OnAccent.Light">#FFFFFFFF</Color>
+    <Color x:Key="Nord.Accent.Dark">#FF82ADEB</Color>
     <Color x:Key="Nord.AccentPurple.Dark">#FFAA8CDC</Color>
-    <Color x:Key="Nord.AccentBlue.Dark">#FF5E8CD2</Color>
+    <Color x:Key="Nord.AccentBlue.Dark">#FF82ADEB</Color>
     <Color x:Key="Nord.AccentGreen.Dark">#FF6EC88C</Color>
     <!--
         Was a warm sandy amber (#FFE6C86E) — clashed with the cool
@@ -54,10 +56,14 @@
     <Color x:Key="Nord.Accent.Light">#FF4F46E5</Color>
     <Color x:Key="Nord.AccentPurple.Light">#FF7C3AED</Color>
     <Color x:Key="Nord.AccentBlue.Light">#FF2563EB</Color>
-    <Color x:Key="Nord.AccentGreen.Light">#FF059669</Color>
-    <Color x:Key="Nord.AccentAmber.Light">#FFD97706</Color>
+    <Color x:Key="Nord.AccentGreen.Light">#FF087552</Color>
+    <Color x:Key="Nord.AccentAmber.Light">#FF935000</Color>
 
-    <!-- Brushes (Dark active) -->
+    <Color x:Key="Nord.Error.Dark">#FFFC6464</Color>
+    <Color x:Key="Nord.Error.Light">#FFB42332</Color>
+    <SolidColorBrush x:Key="Nord.ErrorBrush" Color="{StaticResource Nord.Error.Dark}" />
+
+    <!-- Shared brushes update in place so existing documents and bindings stay themed. -->
     <LinearGradientBrush x:Key="Nord.WindowBackgroundBrush" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Color="{StaticResource Nord.WindowBackgroundTop.Dark}" Offset="0" />
         <GradientStop Color="{StaticResource Nord.WindowBackgroundBottom.Dark}" Offset="1" />
@@ -80,12 +86,24 @@
         future re-theming painful. Promoted here so all pages stay in
         visual lockstep.
     -->
-    <SolidColorBrush x:Key="Nord.HoverBrush"            Color="#1AFFFFFF" />
-    <SolidColorBrush x:Key="Nord.PressBrush"            Color="#26FFFFFF" />
-    <SolidColorBrush x:Key="Nord.CodeBackgroundBrush"   Color="#FF101012" />
-    <SolidColorBrush x:Key="Nord.UserBubbleBrush"       Color="#FF36363B" />
-    <SolidColorBrush x:Key="Nord.AssistantTextBrush"    Color="#FFE6E6EA" />
-    <SolidColorBrush x:Key="Nord.DangerSoftBrush"       Color="#33FC6464" />
+    <Color x:Key="Nord.Hover.Dark">#1AFFFFFF</Color>
+    <Color x:Key="Nord.Hover.Light">#140F1535</Color>
+    <SolidColorBrush x:Key="Nord.HoverBrush" Color="{StaticResource Nord.Hover.Dark}" />
+    <Color x:Key="Nord.Press.Dark">#26FFFFFF</Color>
+    <Color x:Key="Nord.Press.Light">#240F1535</Color>
+    <SolidColorBrush x:Key="Nord.PressBrush" Color="{StaticResource Nord.Press.Dark}" />
+    <Color x:Key="Nord.CodeBackground.Dark">#FF101012</Color>
+    <Color x:Key="Nord.CodeBackground.Light">#FFE8EDF8</Color>
+    <SolidColorBrush x:Key="Nord.CodeBackgroundBrush" Color="{StaticResource Nord.CodeBackground.Dark}" />
+    <Color x:Key="Nord.UserBubble.Dark">#FF36363B</Color>
+    <Color x:Key="Nord.UserBubble.Light">#FFE1E8FF</Color>
+    <SolidColorBrush x:Key="Nord.UserBubbleBrush" Color="{StaticResource Nord.UserBubble.Dark}" />
+    <Color x:Key="Nord.AssistantText.Dark">#FFE6E6EA</Color>
+    <Color x:Key="Nord.AssistantText.Light">#FF182348</Color>
+    <SolidColorBrush x:Key="Nord.AssistantTextBrush" Color="{StaticResource Nord.AssistantText.Dark}" />
+    <Color x:Key="Nord.DangerSoft.Dark">#33FC6464</Color>
+    <Color x:Key="Nord.DangerSoft.Light">#20B42332</Color>
+    <SolidColorBrush x:Key="Nord.DangerSoftBrush" Color="{StaticResource Nord.DangerSoft.Dark}" />
 
     <!--
         "Paper" surface used by the assistant's Final Answer card. Mirrors
@@ -93,14 +111,18 @@
         background (#323236 @ 85%) so the answer reads as its own
         container without ever feeling bright against the dark chat.
     -->
-    <SolidColorBrush x:Key="Nord.FinalAnswerSurfaceBrush" Color="#D9323236" />
+    <Color x:Key="Nord.FinalAnswerSurface.Dark">#D9323236</Color>
+    <Color x:Key="Nord.FinalAnswerSurface.Light">#FFF0F3FC</Color>
+    <SolidColorBrush x:Key="Nord.FinalAnswerSurfaceBrush" Color="{StaticResource Nord.FinalAnswerSurface.Dark}" />
 
     <!--
         Compact pill background used by chips inside markdown chrome
         (inline code, code-block header, copy button hover target).
         Sits a touch below the panel so it reads as inset.
     -->
-    <SolidColorBrush x:Key="Nord.BadgeFillBrush"          Color="#26FFFFFF" />
+    <Color x:Key="Nord.BadgeFill.Dark">#26FFFFFF</Color>
+    <Color x:Key="Nord.BadgeFill.Light">#180F1535</Color>
+    <SolidColorBrush x:Key="Nord.BadgeFillBrush" Color="{StaticResource Nord.BadgeFill.Dark}" />
 
     <!--
         Section card fill/border tints. Mirror NordColors.{Blue|Purple|Amber|Green}{SectionFill|SectionBorder}
@@ -110,17 +132,33 @@
         border ≈ accent @ 25% over WindowBackground (pre-blended dark
         values from NordColors.cs).
     -->
-    <SolidColorBrush x:Key="Nord.BlueSectionFillBrush"     Color="#FF22242B" />
-    <SolidColorBrush x:Key="Nord.PurpleSectionFillBrush"   Color="#FF26242B" />
+    <Color x:Key="Nord.BlueSectionFill.Dark">#FF22242B</Color>
+    <Color x:Key="Nord.BlueSectionFill.Light">#FFECF2FF</Color>
+    <SolidColorBrush x:Key="Nord.BlueSectionFillBrush" Color="{StaticResource Nord.BlueSectionFill.Dark}" />
+    <Color x:Key="Nord.PurpleSectionFill.Dark">#FF26242B</Color>
+    <Color x:Key="Nord.PurpleSectionFill.Light">#FFF3EDFF</Color>
+    <SolidColorBrush x:Key="Nord.PurpleSectionFillBrush" Color="{StaticResource Nord.PurpleSectionFill.Dark}" />
     <!-- Cyan ≈ AccentAmber.Dark blended @ 7% over WindowBackground. -->
-    <SolidColorBrush x:Key="Nord.AmberSectionFillBrush"    Color="#FF23292C" />
-    <SolidColorBrush x:Key="Nord.GreenSectionFillBrush"    Color="#FF222826" />
+    <Color x:Key="Nord.AmberSectionFill.Dark">#FF23292C</Color>
+    <Color x:Key="Nord.AmberSectionFill.Light">#FFFFF4DC</Color>
+    <SolidColorBrush x:Key="Nord.AmberSectionFillBrush" Color="{StaticResource Nord.AmberSectionFill.Dark}" />
+    <Color x:Key="Nord.GreenSectionFill.Dark">#FF222826</Color>
+    <Color x:Key="Nord.GreenSectionFill.Light">#FFE9F6EE</Color>
+    <SolidColorBrush x:Key="Nord.GreenSectionFillBrush" Color="{StaticResource Nord.GreenSectionFill.Dark}" />
 
-    <SolidColorBrush x:Key="Nord.BlueSectionBorderBrush"   Color="#FF2D384B" />
-    <SolidColorBrush x:Key="Nord.PurpleSectionBorderBrush" Color="#FF40384E" />
+    <Color x:Key="Nord.BlueSectionBorder.Dark">#FF2D384B</Color>
+    <Color x:Key="Nord.BlueSectionBorder.Light">#FFADBFED</Color>
+    <SolidColorBrush x:Key="Nord.BlueSectionBorderBrush" Color="{StaticResource Nord.BlueSectionBorder.Dark}" />
+    <Color x:Key="Nord.PurpleSectionBorder.Dark">#FF40384E</Color>
+    <Color x:Key="Nord.PurpleSectionBorder.Light">#FFCEB9E9</Color>
+    <SolidColorBrush x:Key="Nord.PurpleSectionBorderBrush" Color="{StaticResource Nord.PurpleSectionBorder.Dark}" />
     <!-- Cyan ≈ AccentAmber.Dark blended @ 25% over WindowBackground. -->
-    <SolidColorBrush x:Key="Nord.AmberSectionBorderBrush"  Color="#FF354B52" />
-    <SolidColorBrush x:Key="Nord.GreenSectionBorderBrush"  Color="#FF31473A" />
+    <Color x:Key="Nord.AmberSectionBorder.Dark">#FF354B52</Color>
+    <Color x:Key="Nord.AmberSectionBorder.Light">#FFDBBE87</Color>
+    <SolidColorBrush x:Key="Nord.AmberSectionBorderBrush" Color="{StaticResource Nord.AmberSectionBorder.Dark}" />
+    <Color x:Key="Nord.GreenSectionBorder.Dark">#FF31473A</Color>
+    <Color x:Key="Nord.GreenSectionBorder.Light">#FFA4CEB4</Color>
+    <SolidColorBrush x:Key="Nord.GreenSectionBorderBrush" Color="{StaticResource Nord.GreenSectionBorder.Dark}" />
 
     <!--
         Typography sizes mirror macOS/Sources/Typography.swift exactly so

@@ -78,7 +78,7 @@ namespace OmniKey.Windows.Controls
 
             // Background full-circle ring.
             var trackPen = new Pen(TrackBrush, thickness);
-            trackPen.Freeze();
+            if (trackPen.CanFreeze) trackPen.Freeze();
             dc.DrawEllipse(null, trackPen, center, r, r);
 
             double clamped = Math.Min(1.0, Math.Max(0.0, Fraction));
@@ -89,7 +89,7 @@ namespace OmniKey.Windows.Controls
                 StartLineCap = PenLineCap.Round,
                 EndLineCap = PenLineCap.Round,
             };
-            foregroundPen.Freeze();
+            if (foregroundPen.CanFreeze) foregroundPen.Freeze();
 
             // Full circle — just stroke the ellipse and skip the arc maths.
             if (clamped >= 0.999)

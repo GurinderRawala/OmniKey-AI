@@ -2,6 +2,10 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Wpf.Ui.Appearance;
 using System.Reflection;
 using System.Threading;
 using System.Windows;
@@ -21,7 +25,8 @@ internal static class Program
     {
         // The app's production handler swallows dispatcher errors; tests must not.
         using var watchdog = new Timer(_ => Environment.FailFast("Chat layout stalled for 45 seconds."), null, 45000, Timeout.Infinite);
-        var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        var themePath = Path.Combine(Path.GetTempPath(), $"omnikey-theme-{Guid.NewGuid():N}.txt");
+        var app = new App(themePath) { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.DispatcherUnhandledException += (_, e) => { Errors.Add(e.Exception); e.Handled = true; };
         Window? window = null;
         try
@@ -36,6 +41,7 @@ internal static class Program
             window.Show();
             Pump();
             Console.WriteLine("Initial page rendered.");
+            ExerciseTheme(app, themePath);
             ExerciseSend(page, window);
             ExerciseProjection(page, window);
             ExerciseCollapsedGroups(page);
@@ -50,7 +56,82 @@ internal static class Program
             foreach (var pending in Errors) Console.Error.WriteLine(pending);
             return 1;
         }
-        finally { window?.Close(); app.Shutdown(); }
+        finally { window?.Close(); app.Shutdown(); File.Delete(themePath); }
+    }
+
+    private static void ExerciseTheme(App app, string path)
+    {
+        var mcp = new MCPServersPage();
+        var vm = (OmniKey.Windows.ViewModels.MCPServersViewModel)mcp.DataContext;
+        vm.AddServerCommand.Execute(null);
+        vm.EditArgs = "--port 8080";
+        var settings = new SettingsPage();
+        ((OmniKey.Windows.ViewModels.SettingsViewModel)settings.DataContext).SelectedSection = OmniKey.Windows.ViewModels.SettingsSection.Appearance;
+        var selector = (ComboBox)settings.FindName("AppThemeSelector");
+        var mcpWindow = new Window { Width = 1050, Height = 740, Content = mcp };
+        var settingsWindow = new Window { Width = 900, Height = 680, Content = settings };
+        mcpWindow.SetResourceReference(Window.BackgroundProperty, "Nord.WindowBackgroundBrush");
+        settingsWindow.SetResourceReference(Window.BackgroundProperty, "Nord.WindowBackgroundBrush");
+        try
+        {
+            mcpWindow.Show();
+            settingsWindow.Show();
+            Pump();
+            vm.AddServerCommand.Execute(null);
+            vm.EditArgs = "--port 8080";
+            Pump();
+            var editor = Descendants(mcp).OfType<OmniKey.Windows.Controls.MarkdownInput>().First(e => e.IsVisible);
+            if (app.Theme.Preference is not null || File.Exists(path)) throw new Exception("Opening Settings persisted a theme.");
+            var brush = (SolidColorBrush)editor.Foreground;
+            var dark = brush.Color;
+            selector.SelectedIndex = 0;
+            Pump();
+            var contrastEnabled = SystemParameters.HighContrast;
+            if (AppTheme.ReadPreference(path) != ApplicationTheme.Light ||
+                (contrastEnabled ? brush.Color != SystemColors.WindowTextColor || brush.Color != dark : brush.Color == dark))
+                throw new Exception("Light did not persist or respect the effective theme in the existing editor.");
+            if (!contrastEnabled)
+            {
+                AssertToggleFills(app);
+            }
+            Capture(mcpWindow, "mcp-light");
+            Capture(settingsWindow, "settings-light");
+            selector.SelectedIndex = 1;
+            Pump();
+            if (brush.Color != dark || AppTheme.ReadPreference(path) != ApplicationTheme.Dark) throw new Exception("Dark did not restore the editor or persist.");
+            if (!contrastEnabled) AssertToggleFills(app);
+            Capture(mcpWindow, "mcp-dark-after");
+            Capture(settingsWindow, "settings-dark");
+            app.Theme.Apply(true);
+            Pump();
+            if (brush.Color != SystemColors.WindowTextColor || app.Theme.Preference != ApplicationTheme.Dark) throw new Exception("Contrast did not take precedence.");
+            app.Theme.Apply(false);
+            Console.WriteLine("PASS: live theme changes in two windows, preference reload, and contrast override.");
+        }
+        finally { settingsWindow.Close(); mcpWindow.Close(); }
+    }
+
+    private static void AssertToggleFills(App app)
+    {
+        foreach (var (state, key) in new[] { ("PointerOver", "AccentFillColorSecondary"), ("Pressed", "AccentFillColorTertiary") })
+        {
+            if (app.TryFindResource("ToggleSwitchFillOn" + state) is not SolidColorBrush fill ||
+                app.TryFindResource(key) is not Color color || color.A == 0 || fill.Color != color)
+                throw new Exception($"Missing or unreadable toggle fill: {state}");
+        }
+    }
+
+    private static void Capture(Window window, string name)
+    {
+        if (Environment.GetEnvironmentVariable("OMNIKEY_THEME_SCREENSHOTS") is not { Length: > 0 } folder) return;
+        Directory.CreateDirectory(folder);
+        var content = (FrameworkElement)window.Content;
+        var bitmap = new RenderTargetBitmap((int)content.ActualWidth, (int)content.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(content);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(bitmap));
+        using var output = File.Create(Path.Combine(folder, name + ".png"));
+        png.Save(output);
     }
 
     private static void Pump()
