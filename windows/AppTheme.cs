@@ -85,6 +85,8 @@ internal sealed class AppTheme
         foreach (var (token, source) in _colors)
             source.Value = highContrast ? ContrastColor(token) : (Color)_palette[token + "." + theme];
 
+        // WPF-UI selects its contrast dictionary before refreshing the system theme cache.
+        if (highContrast) SystemThemeManager.UpdateSystemThemeCache();
         ApplicationThemeManager.Apply(theme, highContrast ? WindowBackdropType.None : WindowBackdropType.Mica, updateAccent: false);
     }
 

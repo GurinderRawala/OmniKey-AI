@@ -52,9 +52,11 @@
             <SolidColorBrush x:Key="SystemAccentColorDark3Brush"   Color="{StaticResource OK.AccentDark3.Color}" />
 
             <!-- Wpf.Ui AccentFill (Primary button surfaces). -->
+            <Color x:Key="AccentFillColorSecondary">#FFC2B0EA</Color>
+            <Color x:Key="AccentFillColorTertiary">#FF9A85CC</Color>
             <SolidColorBrush x:Key="AccentFillColorDefaultBrush"        Color="{StaticResource OK.Accent.Color}" />
-            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush"      Color="{StaticResource OK.AccentLight1.Color}" />
-            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush"       Color="{StaticResource OK.AccentDark1.Color}" />
+            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush"      Color="{StaticResource AccentFillColorSecondary}" />
+            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush"       Color="{StaticResource AccentFillColorTertiary}" />
             <SolidColorBrush x:Key="AccentFillColorDisabledBrush"       Color="{StaticResource OK.AccentDisabled.Color}" />
             <SolidColorBrush x:Key="AccentFillColorSelectedTextBackgroundBrush" Color="{StaticResource OK.Accent.Color}" />
             <SolidColorBrush x:Key="AccentControlElevationBorderBrush"  Color="#33000000" />

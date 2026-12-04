@@ -86,12 +86,20 @@ internal static class Program
             var dark = brush.Color;
             selector.SelectedIndex = 0;
             Pump();
-            if (brush.Color == dark || AppTheme.ReadPreference(path) != ApplicationTheme.Light) throw new Exception("Light did not update the existing editor or persist.");
+            var contrastEnabled = SystemParameters.HighContrast;
+            if (AppTheme.ReadPreference(path) != ApplicationTheme.Light ||
+                (contrastEnabled ? brush.Color != SystemColors.WindowTextColor || brush.Color != dark : brush.Color == dark))
+                throw new Exception("Light did not persist or respect the effective theme in the existing editor.");
+            if (!contrastEnabled)
+            {
+                AssertToggleFills(app);
+            }
             Capture(mcpWindow, "mcp-light");
             Capture(settingsWindow, "settings-light");
             selector.SelectedIndex = 1;
             Pump();
             if (brush.Color != dark || AppTheme.ReadPreference(path) != ApplicationTheme.Dark) throw new Exception("Dark did not restore the editor or persist.");
+            if (!contrastEnabled) AssertToggleFills(app);
             Capture(mcpWindow, "mcp-dark-after");
             Capture(settingsWindow, "settings-dark");
             app.Theme.Apply(true);
@@ -101,6 +109,16 @@ internal static class Program
             Console.WriteLine("PASS: live theme changes in two windows, preference reload, and contrast override.");
         }
         finally { settingsWindow.Close(); mcpWindow.Close(); }
+    }
+
+    private static void AssertToggleFills(App app)
+    {
+        foreach (var (state, key) in new[] { ("PointerOver", "AccentFillColorSecondary"), ("Pressed", "AccentFillColorTertiary") })
+        {
+            if (app.TryFindResource("ToggleSwitchFillOn" + state) is not SolidColorBrush fill ||
+                app.TryFindResource(key) is not Color color || color.A == 0 || fill.Color != color)
+                throw new Exception($"Missing or unreadable toggle fill: {state}");
+        }
     }
 
     private static void Capture(Window window, string name)
