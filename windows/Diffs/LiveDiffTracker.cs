@@ -47,7 +47,8 @@ internal sealed class LiveDiffTracker : IAsyncDisposable
             if (_completed) return;
             GitDiffResponse response;
             try { response = _collector.CaptureLive("live", token); }
-            catch (OperationCanceledException) { return; }
+            catch (OperationCanceledException) when (!completed) { return; }
+            catch (OperationCanceledException) { response = new() { status = "unavailable", reason = "Final changes capture timed out." }; }
             catch (Exception) { response = new() { status = "unavailable", reason = "Live changes could not be captured." }; }
             string payload = JsonSerializer.Serialize(response);
             if (!completed && payload == _lastPayload) return;

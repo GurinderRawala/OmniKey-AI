@@ -1167,6 +1167,7 @@ namespace OmniKey.Windows
             try
             {
                 var groups = await AgentSessionService.FetchGroupsAsync();
+                if (groups is null) return;
                 RunOnUi(() =>
                 {
                     AvailableGroups = groups;

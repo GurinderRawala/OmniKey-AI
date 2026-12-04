@@ -194,6 +194,8 @@ public sealed class GitDiffCollectorTests : IDisposable
         File.WriteAllBytes(Path.Combine(_root,"oversized.tmp"),new byte[600*1024]);
         await tracker.CompleteAsync();
         Assert.Equal(LiveDiffState.Partial,snapshots.Last().State);
+        Assert.True(snapshots.Last().IsFinal);
+        Assert.Equal("Completed changes (partial capture)", snapshots.Last().StatusText);
         Assert.Contains("+after",Assert.Single(snapshots.Last().Repositories).patch);
     }
 

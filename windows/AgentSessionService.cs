@@ -5,6 +5,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace OmniKey.Windows
@@ -96,19 +97,26 @@ namespace OmniKey.Windows
 
         internal static async Task<List<AgentSessionInfo>> FetchSessionsAsync()
         {
-            var token = await EnsureTokenAsync();
-            if (token is null) return new List<AgentSessionInfo>();
+            return await ReadSessionPagesAsync(async offset =>
+            {
+                using var response = await SendWithReauthAsync(Http, HttpMethod.Get, $"/api/agent/sessions?offset={offset}");
+                response.EnsureSuccessStatusCode();
+                return (await response.Content.ReadAsStringAsync(), response.Headers.Contains("X-OmniKey-Session-Paging"));
+            });
+        }
 
-            try
+        internal static async Task<List<AgentSessionInfo>> ReadSessionPagesAsync(Func<int, Task<(string Json, bool CanPage)>> fetch)
+        {
+            var sessions = new List<AgentSessionInfo>();
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            for (int offset = 0; ; offset += 50)
             {
-                string? json = await GetJsonWithReauthAsync("/api/agent/sessions", token);
-                if (json is null) return new List<AgentSessionInfo>();
-                return JsonSerializer.Deserialize<List<AgentSessionInfo>>(json, JsonOptions)
-                       ?? new List<AgentSessionInfo>();
-            }
-            catch
-            {
-                return new List<AgentSessionInfo>();
+                var (json, canPage) = await fetch(offset);
+                var page = JsonSerializer.Deserialize<List<AgentSessionInfo>>(json, JsonOptions)
+                    ?? throw new JsonException("Invalid session list.");
+                foreach (var session in page)
+                    if (ids.Add(session.Id)) sessions.Add(session);
+                if (!canPage || page.Count < 50) return sessions;
             }
         }
 
@@ -147,18 +155,15 @@ namespace OmniKey.Windows
 
         /// <summary>
         /// Fetches distinct project groups for the current subscription.
-        /// Mirrors macOS <c>fetchGroups()</c>. Returns an empty list on
+        /// Mirrors macOS <c>fetchGroups()</c>. Returns null on
         /// any failure — callers can keep their cached state.
         /// </summary>
-        internal static async Task<List<AgentGroupInfo>> FetchGroupsAsync()
+        internal static async Task<List<AgentGroupInfo>?> FetchGroupsAsync()
         {
-            var token = await EnsureTokenAsync();
-            if (token is null) return new List<AgentGroupInfo>();
-
             try
             {
-                string? json = await GetJsonWithReauthAsync("/api/agent/groups", token);
-                if (json is null) return new List<AgentGroupInfo>();
+                string? json = await GetJsonWithReauthAsync("/api/agent/groups");
+                if (json is null) return null;
 
                 using var doc = JsonDocument.Parse(json);
                 if (doc.RootElement.ValueKind == JsonValueKind.Object &&
@@ -166,22 +171,20 @@ namespace OmniKey.Windows
                     groups.ValueKind == JsonValueKind.Array)
                 {
                     return JsonSerializer.Deserialize<List<AgentGroupInfo>>(
-                               groups.GetRawText(), JsonOptions)
-                           ?? new List<AgentGroupInfo>();
+                               groups.GetRawText(), JsonOptions);
                 }
 
                 // Some self-hosted backends just return an array.
                 if (doc.RootElement.ValueKind == JsonValueKind.Array)
                 {
-                    return JsonSerializer.Deserialize<List<AgentGroupInfo>>(json, JsonOptions)
-                           ?? new List<AgentGroupInfo>();
+                    return JsonSerializer.Deserialize<List<AgentGroupInfo>>(json, JsonOptions);
                 }
             }
             catch
             {
             }
 
-            return new List<AgentGroupInfo>();
+            return null;
         }
 
         // ─── helpers ───────────────────────────────────────────────────
@@ -198,35 +201,36 @@ namespace OmniKey.Windows
             return string.IsNullOrWhiteSpace(token) ? null : token;
         }
 
-        /// <summary>
-        /// Sends an authenticated GET; on 401/403 reactivates the stored
-        /// key once and retries. Returns the response body as a string
-        /// on success, or null on any failure.
-        /// </summary>
-        private static async Task<string?> GetJsonWithReauthAsync(string path, string token)
+        private static async Task<string?> GetJsonWithReauthAsync(string path)
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, ApiClient.BaseUrl + path);
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var response = await SendWithReauthAsync(Http, HttpMethod.Get, path);
+            return response.IsSuccessStatusCode ? await response.Content.ReadAsStringAsync() : null;
+        }
 
-            using var resp = await Http.SendAsync(req);
-            if (resp.StatusCode == System.Net.HttpStatusCode.Unauthorized ||
-                resp.StatusCode == System.Net.HttpStatusCode.Forbidden)
+        internal static async Task<HttpResponseMessage> SendWithReauthAsync(HttpClient client, HttpMethod method, string path,
+            Func<HttpContent>? content = null, CancellationToken token = default, HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead)
+        {
+            string? auth = await EnsureTokenAsync();
+            if (auth is null) throw new HttpRequestException("Sign in to connect to the backend.");
+
+            async Task<HttpResponseMessage> SendAsync(string jwt)
             {
-                bool reactivated = await SubscriptionManager.Instance.ReactivateStoredKeyIfNeededAsync();
-                if (!reactivated) return null;
-
-                string? refreshedToken = SubscriptionManager.Instance.JwtToken;
-                if (string.IsNullOrWhiteSpace(refreshedToken)) return null;
-
-                using var retryReq = new HttpRequestMessage(HttpMethod.Get, ApiClient.BaseUrl + path);
-                retryReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", refreshedToken);
-                using var retryResp = await Http.SendAsync(retryReq);
-                if (!retryResp.IsSuccessStatusCode) return null;
-                return await retryResp.Content.ReadAsStringAsync();
+                using var request = new HttpRequestMessage(method, ApiClient.BaseUrl.TrimEnd('/') + path);
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", jwt);
+                request.Content = content?.Invoke();
+                return await client.SendAsync(request, completion, token);
             }
 
-            if (!resp.IsSuccessStatusCode) return null;
-            return await resp.Content.ReadAsStringAsync();
+            var response = await SendAsync(auth);
+            if (response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+            {
+                response.Dispose();
+                token.ThrowIfCancellationRequested();
+                if (await SubscriptionManager.Instance.ReactivateStoredKeyIfNeededAsync() && SubscriptionManager.Instance.JwtToken is { Length: > 0 } refreshed)
+                    return await SendAsync(refreshed);
+                throw new HttpRequestException("Sign in again to connect to the backend.");
+            }
+            return response;
         }
     }
 }
