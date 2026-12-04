@@ -38,6 +38,7 @@ internal static class Program
             Console.WriteLine("Initial page rendered.");
             ExerciseSend(page, window);
             ExerciseProjection(page, window);
+            ExerciseCollapsedGroups(page);
             ExerciseRunningSidebarStream(page);
             ExerciseHotkeyDraft(page);
             Console.WriteLine("PASS: send, running tools, resize and completion render without dispatcher errors.");
@@ -178,6 +179,34 @@ internal static class Program
         }
     }
 
+    private static void ExerciseCollapsedGroups(ChatPage page)
+    {
+        var vm = page.DataContext;
+        var rows = (IList)vm.GetType().GetProperty("SessionRows")!.GetValue(vm)!;
+        var headers = rows.Cast<object>().Where(row => row.GetType().Name == "SessionGroupHeaderRow").ToList();
+        if (headers.Count == 0 || headers.Any(row => !(bool)row.GetType().GetProperty("IsCollapsed")!.GetValue(row)!))
+            throw new InvalidOperationException("New sidebar groups must start collapsed.");
+        if (rows.Cast<object>().Any(row => row.GetType().Name == "AgentSessionInfo"))
+            throw new InvalidOperationException("Collapsed groups must hide their session rows.");
+        var model = Type("ChatModel").GetField("Shared", BindingFlags.Static | BindingFlags.Public)!.GetValue(null)!;
+        var activeId = model.GetType().GetProperty("ActiveSessionId")!.GetValue(model);
+        var messages = model.GetType().GetProperty("Messages")!.GetValue(model);
+        var header = headers[0];
+        var toggle = (System.Windows.Input.ICommand)header.GetType().GetProperty("ToggleCommand")!.GetValue(header)!;
+        toggle.Execute(null);
+        vm.GetType().GetMethod("ProjectFromModel", All)!.Invoke(vm, null);
+        if ((bool)header.GetType().GetProperty("IsCollapsed")!.GetValue(header)!)
+            throw new InvalidOperationException("Manual group expansion must survive refresh.");
+        toggle.Execute(null);
+        vm.GetType().GetMethod("ProjectFromModel", All)!.Invoke(vm, null);
+        if (!(bool)header.GetType().GetProperty("IsCollapsed")!.GetValue(header)!)
+            throw new InvalidOperationException("Manual group collapse must survive refresh.");
+        if (!Equals(activeId, model.GetType().GetProperty("ActiveSessionId")!.GetValue(model)) ||
+            !ReferenceEquals(messages, model.GetType().GetProperty("Messages")!.GetValue(model)))
+            throw new InvalidOperationException("Group toggles must leave the open conversation untouched.");
+        Console.WriteLine("PASS: sidebar groups default collapsed, preserve toggles and keep the active chat open.");
+    }
+
     /// <summary>
     /// The sidebar renders a running-session heartbeat whose storyboard starts
     /// while the virtualized session list is being measured. A throw there
@@ -222,6 +251,14 @@ internal static class Program
         var kindType = Type("ChatBlockKind");
         string[] kinds = { "AgentReasoning", "ShellCommand", "TerminalOutput" };
         project.Invoke(vm, null);
+        Pump();
+        // The heartbeat fixture explicitly opens its group now that groups default closed.
+        var sidebarRows = (IList)vm.GetType().GetProperty("SessionRows")!.GetValue(vm)!;
+        var heartbeatGroup = sidebarRows.Cast<object>().Single(row => row.GetType().Name == "SessionGroupHeaderRow" &&
+            (string)row.GetType().GetProperty("GroupName")!.GetValue(row)! == "Heartbeat project");
+        if (!(bool)heartbeatGroup.GetType().GetProperty("IsCollapsed")!.GetValue(heartbeatGroup)!)
+            throw new InvalidOperationException("A newly discovered running group must also default collapsed.");
+        ((System.Windows.Input.ICommand)heartbeatGroup.GetType().GetProperty("ToggleCommand")!.GetValue(heartbeatGroup)!).Execute(null);
         Pump();
         // The sidebar is realized once; every tick afterwards must keep the
         // very same heartbeat elements. A new element means the rows were

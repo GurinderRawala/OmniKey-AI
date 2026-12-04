@@ -1130,10 +1130,10 @@ namespace OmniKey.Windows.ViewModels
 
                 if (injectHeaders)
                 {
-                    // New groups start expanded so a page contains actual chats.
+                    // New groups start collapsed; opening a group is an explicit choice.
                     // Explicit user collapse choices survive refreshes.
                     if (_seenGroups.Add(key) && !_collapsedGroups.ContainsKey(key))
-                        _collapsedGroups[key] = false;
+                        _collapsedGroups[key] = true;
 
                     bool collapsed = _collapsedGroups.TryGetValue(key, out var c) && c;
                     var header = HeaderRowFor(key);
