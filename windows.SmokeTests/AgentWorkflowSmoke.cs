@@ -99,6 +99,11 @@ internal static class AgentWorkflowSmoke
             window.Content = editor;
             window.Activate(); pump(); Keyboard.Focus(editor); editor.SelectAll(); pump();
             var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+            if (GetForegroundWindow() != handle)
+            {
+                Console.WriteLine("SKIP native paste: Windows foreground activation denied in this desktop session; safe fallback remains active.");
+                return;
+            }
             var target = AgentPasteTarget.Capture(handle);
             var paste = target.TryPasteAsync("generated result", TimeSpan.FromSeconds(1));
             while (!paste.IsCompleted) pump();
@@ -123,6 +128,9 @@ internal static class AgentWorkflowSmoke
         }
         finally { if (savedClipboard != null) Clipboard.SetDataObject(savedClipboard); else Clipboard.Clear(); }
     }
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
     private static void Require(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException("OmniAgent: " + message);
