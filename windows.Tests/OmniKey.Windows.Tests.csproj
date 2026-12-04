@@ -21,7 +21,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="..\windows\AgentCompletionPolicy.cs" Link="AppSources\AgentCompletionPolicy.cs" />
     <Compile Include="..\windows\DaemonReadiness.cs" Link="AppSources\DaemonReadiness.cs" />
     <Compile Include="..\windows\OmniSessionCommand.cs" Link="AppSources\OmniSessionCommand.cs" />
     <Compile Include="..\windows\ViewModels\ChatLabelText.cs" Link="AppSources\ViewModels\ChatLabelText.cs" />

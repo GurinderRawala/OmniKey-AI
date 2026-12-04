@@ -2,10 +2,8 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
-using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using OmniKey.Windows.ViewModels;
 using OmniKey.Windows.Views.Pages;
 
 namespace OmniKey.Windows
@@ -14,6 +12,7 @@ namespace OmniKey.Windows
     {
         private const int WM_HOTKEY = 0x0312;
         private const uint MOD_CONTROL = 0x0002;
+        private const uint MOD_NOREPEAT = 0x4000;
 
         private const int HOTKEY_ID_ENHANCE = 1;
         private const int HOTKEY_ID_GRAMMAR = 2;
@@ -26,7 +25,6 @@ namespace OmniKey.Windows
         private int _authorizationVersion;
         private ToolStripMenuItem? _statusMenuItem;
         private ToastWindow? _toast;
-        private ToastWindow? _resultToast;
 
         public HotkeyForm()
         {
@@ -78,7 +76,6 @@ namespace OmniKey.Windows
             _notifyIcon.Visible = false;
             _notifyIcon.Dispose();
             _toast?.Dispose();
-            _resultToast?.Dispose();
             _toast = null;
             base.OnFormClosing(e);
         }
@@ -220,17 +217,9 @@ namespace OmniKey.Windows
             menu.Items.Add(_statusMenuItem);
             menu.Items.Add(new ToolStripSeparator());
 
-            // All tray entries navigate the WPF MainWindow shell — including
-            // OmniAgent Session, which used to open a separate WinForms
-            // window. The session UI now lives as a page inside MainWindow.
-
             var agentChatItem = new ToolStripMenuItem("Agent Chat");
             agentChatItem.Click += (_, _) => Program.ShowMainWindow<ChatPage>();
             menu.Items.Add(agentChatItem);
-
-            var agentSessionItem = new ToolStripMenuItem("OmniAgent Session");
-            agentSessionItem.Click += (_, _) => Program.ShowMainWindow<AgentSessionPage>();
-            menu.Items.Add(agentSessionItem);
 
             var taskInstructionsItem = new ToolStripMenuItem("Task Instructions");
             taskInstructionsItem.Click += (_, _) => Program.ShowMainWindow<TaskInstructionsPage>();
@@ -335,7 +324,6 @@ namespace OmniKey.Windows
 
             // Capture the focused window before any UI changes (balloons, forms) can shift focus.
             IntPtr originalWindow = GetForegroundWindow();
-            var agentTarget = id == HOTKEY_ID_TASK ? AgentPasteTarget.Capture(originalWindow) : null;
 
             try
             {
@@ -360,30 +348,25 @@ namespace OmniKey.Windows
                 // cannot steal keyboard focus before Ctrl+C is sent to the user's
                 // window, which would cause the clipboard capture to fail.
                 string? selected = await ClipboardHelper.CaptureSelectionAsync();
-                if (string.IsNullOrWhiteSpace(selected))
+                if (string.IsNullOrWhiteSpace(selected) || GetForegroundWindow() != originalWindow)
                 {
                     ShowBalloon("OmniKey AI", "No text selected. Please select text and try again.");
                     return;
                 }
 
-                ShowBalloon("OmniKey AI", actionName + "\u2026");
-
                 // Check directive on raw text before any normalization so the
                 // @omniAgent token is never accidentally stripped or transformed.
                 if (command == EnhanceCommand.Task && AgentRunner.ContainsAgentDirective(selected))
                 {
-                    string normalizedForAgent = ClipboardHelper.NormalizeOriginalText(selected);
-                    try
+                    Program.WpfApp.Dispatcher.Invoke(() =>
                     {
-                        await RunAgentWorkflowAsync(normalizedForAgent, agentTarget!);
-                    }
-                    catch (Exception ex)
-                    {
-                        ShowBalloon("OmniKey AI", "Agent error: " + ex.Message);
-                    }
+                        ChatModel.Shared.PrepareHotkeyDraft(selected);
+                        Program.ShowMainWindow<ChatPage>();
+                    });
                     return;
                 }
 
+                ShowBalloon("OmniKey AI", actionName + "\u2026");
                 string normalized = ClipboardHelper.NormalizeOriginalText(selected);
 
                 string result;
@@ -412,8 +395,8 @@ namespace OmniKey.Windows
                     return;
                 }
 
-                await RestoreFocusAndPasteAsync(originalWindow, result);
-                ShowBalloon("OmniKey AI", "Text updated.");
+                bool pasted = await RestoreFocusAndPasteAsync(originalWindow, result);
+                ShowBalloon("OmniKey AI", pasted ? "Text updated." : "Could not paste into the original app.");
             }
             finally
             {
@@ -421,41 +404,17 @@ namespace OmniKey.Windows
             }
         }
 
-        /// <summary>
-        /// Ctrl+T \u2192 @omniAgent path. Navigates the WPF MainWindow to the
-        /// AgentSessionPage and hands the request to
-        /// <see cref="AgentSessionViewModel.Shared"/>. The user confirms a session
-        /// and model before execution; the captured target is retained for safe delivery.
-        /// </summary>
-        private Task RunAgentWorkflowAsync(string originalText, AgentPasteTarget target)
-        {
-            Program.ShowMainWindow<AgentSessionPage>();
-            bool accepted = AgentSessionViewModel.Shared.PreparePendingRun(originalText, async (text, elapsed) =>
-            {
-                if (await target.TryPasteAsync(text, elapsed))
-                    return "Result pasted to the original selection. A copy remains here.";
-                if (!IsDisposed)
-                {
-                    _resultToast ??= new ToastWindow();
-                    _resultToast.ShowPersistent("Text is ready", "Open OmniAgent Session to copy your result. Click here to open.",
-                        () => Program.ShowMainWindow<AgentSessionPage>());
-                }
-                return "Text is ready — automatic paste was skipped for safety. Use Copy result.";
-            });
-            if (!accepted) ShowBalloon("OmniKey AI", "An agent request is already pending or running. Finish or dismiss it first.");
-            return Task.CompletedTask;
-        }
-
         // Brings the original window back to the foreground (mirroring macOS behavior),
         // waits for it to activate, then pastes the result via Ctrl+V.
-        private async Task RestoreFocusAndPasteAsync(IntPtr windowHandle, string text)
+        private async Task<bool> RestoreFocusAndPasteAsync(IntPtr windowHandle, string text)
         {
-            if (windowHandle != IntPtr.Zero)
+            if (windowHandle == IntPtr.Zero) return false;
+            if (GetForegroundWindow() != windowHandle)
             {
-                SetForegroundWindow(windowHandle);
+                if (!SetForegroundWindow(windowHandle)) return false;
                 await Task.Delay(250);
             }
-            await ClipboardHelper.ReplaceSelectionAsync(text);
+            return await ClipboardHelper.ReplaceSelectionAsync(text, () => GetForegroundWindow() == windowHandle);
         }
 
         // ─── Win32 hotkey registration ────────────────────────────────
@@ -464,7 +423,7 @@ namespace OmniKey.Windows
         {
             RegisterHotKey(Handle, HOTKEY_ID_ENHANCE, MOD_CONTROL, (uint)Keys.E);
             RegisterHotKey(Handle, HOTKEY_ID_GRAMMAR, MOD_CONTROL, (uint)Keys.G);
-            RegisterHotKey(Handle, HOTKEY_ID_TASK,    MOD_CONTROL, (uint)Keys.T);
+            RegisterHotKey(Handle, HOTKEY_ID_TASK,    MOD_CONTROL | MOD_NOREPEAT, (uint)Keys.T);
         }
 
         private void UnregisterHotkeys()

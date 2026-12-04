@@ -39,7 +39,7 @@ internal static class Program
             ExerciseSend(page, window);
             ExerciseProjection(page, window);
             ExerciseRunningSidebarStream(page);
-            AgentWorkflowSmoke.Run(window, Pump);
+            ExerciseHotkeyDraft(page);
             Console.WriteLine("PASS: send, running tools, resize and completion render without dispatcher errors.");
             return 0;
         }
@@ -66,6 +66,39 @@ internal static class Program
     private static object CreateRow(object message, bool streaming) => Type("ViewModels.ChatMessageRow")
         .GetMethod("Create", BindingFlags.Static | BindingFlags.Public)!.Invoke(null, new[] { message, streaming })!;
     private static void Set(object instance, string name, object value) => instance.GetType().GetProperty(name, All)!.SetValue(instance, value);
+
+    private static void ExerciseHotkeyDraft(ChatPage page)
+    {
+        var model = ChatModel.Shared;
+        var composer = (OmniKey.Windows.Controls.MarkdownInput)page.FindName("ComposerInput");
+        var previousChat = model.Sessions.First(session => session.Id == model.ActiveSessionId);
+        var states = (IDictionary)typeof(ChatModel).GetField("_states", All)!.GetValue(model)!;
+        Set(states[previousChat.Id]!, "IsRunning", true);
+        model.InputText = "existing chat draft";
+
+        const string selection = "@OmNiAgEnT review this\r\nKeep both lines.";
+        model.PrepareHotkeyDraft(selection);
+        Pump();
+        if (model.ActiveSessionId != null || model.IsRunning || model.Messages.Count != 0 ||
+            model.InputText != selection || composer.Source != selection)
+            throw new InvalidOperationException("Ctrl+T must prefill a fresh chat without sending.");
+
+        model.OpenSession(previousChat);
+        Pump();
+        if (composer.Source != "existing chat draft" || !model.IsSessionRunning(previousChat.Id))
+            throw new InvalidOperationException("Ctrl+T disturbed the previous chat's draft or running turn.");
+
+        model.StartNewChat();
+        model.InputText = "unsent new chat draft";
+        model.PrepareHotkeyDraft(selection);
+        model.PrepareHotkeyDraft(selection);
+        model.StartNewChat();
+        Pump();
+        if (composer.Source != "unsent new chat draft")
+            throw new InvalidOperationException("Ctrl+T did not preserve the unsent new chat draft.");
+
+        Console.WriteLine("PASS: Ctrl+T prefills a new Agent Chat without sending and preserves existing drafts.");
+    }
 
     private static void ExerciseSend(ChatPage page, Window window)
     {

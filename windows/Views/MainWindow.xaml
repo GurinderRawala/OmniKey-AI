@@ -63,13 +63,6 @@
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem
-                    Content="OmniAgent Session"
-                    TargetPageType="{x:Type pages:AgentSessionPage}">
-                    <ui:NavigationViewItem.Icon>
-                        <ui:SymbolIcon Symbol="BrainCircuit24" />
-                    </ui:NavigationViewItem.Icon>
-                </ui:NavigationViewItem>
-                <ui:NavigationViewItem
                     Content="Task Instructions"
                     TargetPageType="{x:Type pages:TaskInstructionsPage}">
                     <ui:NavigationViewItem.Icon>

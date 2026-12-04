@@ -106,6 +106,7 @@ namespace OmniKey.Windows
     internal sealed class ChatSessionState
     {
         public List<ChatMessage> Messages { get; set; } = new();
+        public string Draft { get; set; } = "";
         public int TrimmedOlderMessageCount { get; set; }
         public bool HasMoreBefore { get; set; }
         public string? OldestCursor { get; set; }
@@ -139,6 +140,7 @@ namespace OmniKey.Windows
         private string _activeSessionTitle = "New Chat";
         private string? _lastErrorMessage;
         private string _inputText = "";
+        private string? _draftBeforeHotkey;
         private AgentGroupInfo? _selectedGroup;
 
         private ChatModel()
@@ -570,6 +572,22 @@ namespace OmniKey.Windows
 
         public void StartNewChat()
         {
+            string draft = _draftBeforeHotkey ?? "";
+            _draftBeforeHotkey = null;
+            OpenNewChat(draft);
+        }
+
+        public void PrepareHotkeyDraft(string text)
+        {
+            if (ActiveSessionId is null && InputText == text) return;
+            if (ActiveSessionId is null && !string.IsNullOrWhiteSpace(InputText))
+                _draftBeforeHotkey ??= InputText;
+
+            OpenNewChat(text);
+        }
+
+        private void OpenNewChat(string draft)
+        {
             savePublishedToActiveState();
 
             ActiveSessionId = null;
@@ -580,6 +598,7 @@ namespace OmniKey.Windows
             var fresh = new ChatSessionState();
             _states[PendingNewChatKey] = fresh;
             loadState(fresh);
+            InputText = draft;
 
             DefaultTaskTemplate = null;
             FetchDefaultTaskTemplate();
@@ -596,6 +615,7 @@ namespace OmniKey.Windows
             var state = sessionState(session.Id);
             IsLoadingSessionHistory = !state.IsRunning;
             loadState(state);
+            InputText = state.Draft;
 
             DefaultTaskTemplate = null;
             FetchDefaultTaskTemplate();
@@ -1089,6 +1109,7 @@ namespace OmniKey.Windows
             var state = sessionState(activeStateKey);
             state.Messages = new List<ChatMessage>(Messages);
             state.TrimmedOlderMessageCount = TrimmedOlderMessageCount;
+            state.Draft = InputText;
         }
 
         private void loadState(ChatSessionState state)

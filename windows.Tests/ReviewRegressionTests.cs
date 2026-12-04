@@ -89,11 +89,8 @@ public sealed class ReviewRegressionTests
         string model = File.ReadAllText(Path.Combine(Root(),"windows","ChatModel.cs"));
         Assert.Contains("if (!_pendingMetadata.Add(key)) return",model);
         Assert.Contains("_pendingMetadata.Remove(key)",model);
-        foreach (string file in new[] { "SettingsPage.xaml", "AgentSessionPage.xaml" })
-        {
-            var doc = XDocument.Load(Path.Combine(Root(),"windows","Views","Pages",file));
-            Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Property") == "IsKeyboardFocusWithin");
-        }
+        var doc = XDocument.Load(Path.Combine(Root(), "windows", "Views", "Pages", "SettingsPage.xaml"));
+        Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Property") == "IsKeyboardFocusWithin");
     }
     [Fact]
     public void ReviewFollowupsUseRuntimeModelAndOriginatingState()
@@ -115,8 +112,5 @@ public sealed class ReviewRegressionTests
         Assert.Contains("_authorizationVersion++;", hotkey);
         Assert.Contains("int authorizationVersion = _authorizationVersion;", hotkey);
         Assert.Equal(3, hotkey.Split("if (authorizationVersion != _authorizationVersion) return;").Length - 1);
-        string paste = File.ReadAllText(Path.Combine(Root(), "windows", "AgentPasteTarget.cs"));
-        Assert.Contains("GetClipboardSequenceNumber() == ownedClipboardSequence", paste);
-        Assert.Contains("if (!pasted", paste);
     }
 }

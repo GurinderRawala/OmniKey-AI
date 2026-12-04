@@ -6,7 +6,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
-using Microsoft.Win32;
 
 namespace OmniKey.Windows
 {
@@ -86,48 +85,6 @@ namespace OmniKey.Windows
             string.IsNullOrEmpty(GroupName) ? "Select project" : GroupName;
     }
 
-    internal sealed class AgentSessionSelection
-    {
-        public string? SessionId { get; init; }
-        public string SessionTitle { get; init; } = "New Session";
-    }
-
-    internal static class AgentSessionPreferences
-    {
-        public const string NewSessionSentinel = "__new_session__";
-
-        private const string RegSubKey = @"SOFTWARE\OmniKeyAI";
-        private const string RegValueName = "AgentDefaultSessionId";
-
-        public static string? ReadDefaultSessionId()
-        {
-            try
-            {
-                using var key = Registry.CurrentUser.OpenSubKey(RegSubKey);
-                string? value = key?.GetValue(RegValueName) as string;
-                return string.IsNullOrWhiteSpace(value) ? null : value;
-            }
-            catch
-            {
-                return null;
-            }
-        }
-
-        public static void WriteDefaultSessionId(string? value)
-        {
-            try
-            {
-                using var key = Registry.CurrentUser.CreateSubKey(RegSubKey);
-                key.SetValue(RegValueName, value ?? "");
-            }
-            catch
-            {
-            }
-        }
-
-        public static void ClearDefaultSessionId() => WriteDefaultSessionId(null);
-    }
-
     internal static class AgentSessionService
     {
         private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
@@ -137,19 +94,19 @@ namespace OmniKey.Windows
             PropertyNameCaseInsensitive = true,
         };
 
-        internal static async Task<List<AgentSessionInfo>> FetchSessionsAsync(bool throwOnError = false)
+        internal static async Task<List<AgentSessionInfo>> FetchSessionsAsync()
         {
             var token = await EnsureTokenAsync();
-            if (token is null) { if (throwOnError) throw new InvalidOperationException("Subscription is not active."); return new List<AgentSessionInfo>(); }
+            if (token is null) return new List<AgentSessionInfo>();
 
             try
             {
                 string? json = await GetJsonWithReauthAsync("/api/agent/sessions", token);
-                if (json is null) { if (throwOnError) throw new InvalidOperationException("Session service is unavailable."); return new List<AgentSessionInfo>(); }
+                if (json is null) return new List<AgentSessionInfo>();
                 return JsonSerializer.Deserialize<List<AgentSessionInfo>>(json, JsonOptions)
                        ?? new List<AgentSessionInfo>();
             }
-            catch when (!throwOnError)
+            catch
             {
                 return new List<AgentSessionInfo>();
             }

@@ -105,11 +105,11 @@ namespace OmniKey.Windows.ViewModels
                 "• Type \"@omniAgent\" followed by clear instructions for what you want done.\n" +
                 "    Example: \"@omniAgent Set up a new README section describing the API routes.\"\n" +
                 "• Select the text containing your @omniAgent instructions.\n" +
-                "• Press Ctrl+T to trigger the agent.\n\n" +
+                "• Press Ctrl+T to open a new Agent Chat with the selected text in the composer. Edit it or send it when ready.\n\n" +
                 "What the agent can do:\n" +
                 "• Run terminal commands to gather context (e.g. read files, check git status, run tests).\n" +
                 "• Search the web for real-time information using your configured search provider.\n" +
-                "• Combine results into a final answer. Results under two minutes paste into the original safe selection; otherwise Text is ready opens your retained result.\n\n" +
+                "• Combine results into a final answer in Agent Chat.\n\n" +
                 "If you have Task Instructions configured, the agent combines those with your @omniAgent " +
                 "instructions to tailor its behavior to your role and preferences.\n\n" +
                 "Note: The agent runs with the same permissions as your Windows user account. It cannot " +
@@ -120,13 +120,8 @@ namespace OmniKey.Windows.ViewModels
                 "OmniAgent sessions",
                 "Each @omniAgent run belongs to a session. Sessions let the agent remember prior " +
                 "context across multiple runs — useful for long-running or iterative tasks.\n\n" +
-                "Ctrl+T opens OmniAgent Session with your selected request. Choose Start new session or an existing session, " +
-                "choose a supported model, then select Start agent. A saved default preselects the session but never skips confirmation.\n\n" +
-                "Use Set as default beside the session picker to remember your choice, or click Default to clear it. " +
-                "Refresh reloads sessions and models. Cancel stops a running request; Dismiss request closes a pending request.\n\n" +
-                "Results ready in under two minutes are pasted only if the original editable selection is still safe. " +
-                "At two minutes or later, or when focus/selection changes, a Text is ready notification opens the result. " +
-                "The completed result remains available on OmniAgent Session with Copy result, even if notifications or clipboard access fail.",
+                "Ctrl+T with @omniAgent prepares a new Agent Chat. Review the draft and use Send to start it. " +
+                "Use Stop to cancel a running request. Ctrl+T without @omniAgent applies the default Task Instructions and pastes the result back into your editor.",
                 "History24"),
 
             new ManualSection(

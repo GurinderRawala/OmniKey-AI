@@ -31,12 +31,6 @@ namespace OmniKey.Windows.ViewModels
         public static string ExpandedSummary(ChatBlockKind kind, string text) =>
             Summarize(DisplayKindFor(kind), text).Expanded;
 
-        public static string CollapsedSummary(TimelineKind kind, string text) =>
-            Summarize(DisplayKindFor(kind), text).Collapsed;
-
-        public static string ExpandedSummary(TimelineKind kind, string text) =>
-            Summarize(DisplayKindFor(kind), text).Expanded;
-
         private static DisplayKind DisplayKindFor(ChatBlockKind kind) => kind switch
         {
             ChatBlockKind.AgentReasoning => DisplayKind.AgentReasoning,
@@ -46,15 +40,6 @@ namespace OmniKey.Windows.ViewModels
             ChatBlockKind.McpCall => DisplayKind.McpCall,
             ChatBlockKind.ImageRendering => DisplayKind.ImageRendering,
             ChatBlockKind.FinalAnswer => DisplayKind.FinalAnswer,
-            _ => DisplayKind.AgentReasoning,
-        };
-
-        private static DisplayKind DisplayKindFor(TimelineKind kind) => kind switch
-        {
-            TimelineKind.Web => DisplayKind.WebCall,
-            TimelineKind.Mcp => DisplayKind.McpCall,
-            TimelineKind.Terminal => DisplayKind.TerminalOutput,
-            TimelineKind.Reasoning => DisplayKind.AgentReasoning,
             _ => DisplayKind.AgentReasoning,
         };
 

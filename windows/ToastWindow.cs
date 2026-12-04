@@ -98,25 +98,6 @@ namespace OmniKey.Windows
         /// than queueing, so a burst of hotkey presses can't stack windows.
         /// Must be called on the UI thread.
         /// </summary>
-        private Action? _openResult;
-        public void ShowPersistent(string title, string body, Action openResult)
-        {
-            Show(title, body, TimeSpan.FromSeconds(1));
-            _dismissTimer.Stop();
-            _openResult = openResult;
-            AccessibleName = title;
-            AccessibleDescription = body;
-            Cursor = Cursors.Hand;
-        }
-        protected override void OnClick(EventArgs e)
-        {
-            base.OnClick(e);
-            var action = _openResult;
-            _openResult = null;
-            Hide();
-            action?.Invoke();
-        }
-
         public void Show(string title, string body, TimeSpan duration)
         {
             _title = title ?? string.Empty;
