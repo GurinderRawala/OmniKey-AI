@@ -29,6 +29,18 @@ namespace OmniKey.Windows.ViewModels
 
         private readonly ApiClient _api = new();
         private CancellationTokenSource? _runCts;
+        private Func<string, TimeSpan, Task<string>>? _deliverResult;
+        private long _requestStarted;
+        private int _previewVersion;
+        private string? _provider;
+        public ObservableCollection<AgentModelOptionDto> AvailableModels { get; } = new();
+        [ObservableProperty] private string? selectedModelId;
+        [ObservableProperty] private string? completedResult;
+        [ObservableProperty] private string completionStatus = "";
+        public bool HasCompletedResult => !string.IsNullOrEmpty(CompletedResult);
+        public bool CanChoose => !IsRunning && !IsLoadingSessions;
+        public bool HasPendingRun => !string.IsNullOrWhiteSpace(PendingRequestText);
+        public bool CanAcceptRequest => !IsRunning && !HasPendingRun;
 
         /// <summary>
         /// While true, changes to <see cref="SelectedSessionId"/> do NOT
@@ -80,7 +92,8 @@ namespace OmniKey.Windows.ViewModels
             && !HasFinalAnswer
             && Timeline.Count == 0
             && History.Count == 0
-            && string.IsNullOrEmpty(PendingRequestText);
+            && string.IsNullOrEmpty(PendingRequestText)
+            && !HasError;
 
         /// <summary>
         /// Header pill: "Thinking…" / "Thought for N steps" — same
@@ -114,8 +127,17 @@ namespace OmniKey.Windows.ViewModels
             }
         }
 
-        private AgentSessionViewModel()
+        internal Func<Task<List<AgentSessionInfo>>> FetchSessions { get; set; } = () => AgentSessionService.FetchSessionsAsync(throwOnError: true);
+        internal Func<CancellationToken, Task<AIProviderListResponse>> FetchProvider { get; set; }
+        internal Func<string, string, Task<AIProviderMutationResponse>> SaveModel { get; set; }
+        internal Func<string, Task<List<SessionHistoryEntryDto>>> FetchHistory { get; set; }
+        internal Func<string, IAgentSession, CancellationToken, string?, Task<string>> ExecuteAgent { get; set; } = AgentRunner.RunAgentSessionAsync;
+
+        internal AgentSessionViewModel()
         {
+            FetchProvider = ct => _api.FetchAIProvidersAsync(ct);
+            SaveModel = (provider, model) => _api.UpdateProviderModelAsync(provider, model);
+            FetchHistory = session => _api.FetchCompleteSessionMessagesAsync(session);
             AvailableSessions.Add(NewSessionSentinel);
             // Seed the dropdown to the stored default without triggering a
             // preview fetch — the dropdown is empty at this point so the
@@ -128,47 +150,47 @@ namespace OmniKey.Windows.ViewModels
 
         // ─── Public surface used by HotkeyForm / page ─────────────────────
 
-        public void StartRunWithDefault(string requestTextValue)
+        public bool PreparePendingRun(string requestTextValue, Func<string, TimeSpan, Task<string>>? deliverResult = null)
         {
             if (Application.Current?.Dispatcher is { } d && !d.CheckAccess())
-            {
-                d.Invoke(() => StartRunWithDefault(requestTextValue));
-                return;
-            }
-
-            string? defaultId = ResolveStoredDefaultId();
-            _suppressPreviewLoad = true;
-            try { SelectedSessionId = defaultId ?? ""; }
-            finally { _suppressPreviewLoad = false; }
-            _ = StartRunCoreAsync(requestTextValue, defaultId);
-        }
-
-        public void PreparePendingRun(string requestTextValue)
-        {
-            if (Application.Current?.Dispatcher is { } d && !d.CheckAccess())
-            {
-                d.Invoke(() => PreparePendingRun(requestTextValue));
-                return;
-            }
-
+                return d.Invoke(() => PreparePendingRun(requestTextValue, deliverResult));
+            if (!CanAcceptRequest || string.IsNullOrWhiteSpace(requestTextValue)) return false;
+            _previewVersion++;
+            _deliverResult = deliverResult;
+            _requestStarted = System.Diagnostics.Stopwatch.GetTimestamp();
             PendingRequestText = requestTextValue;
             LastErrorMessage = null;
+            StatusText = "Choose a session and model, then Start agent.";
             _ = LoadSessionsAsync();
             NotifyComputed();
+            return true;
         }
 
         public async Task LoadSessionsAsync()
         {
-            if (IsLoadingSessions) return;
+            if (IsLoadingSessions || IsRunning) return;
             IsLoadingSessions = true;
             try
             {
-                var fetched = await AgentSessionService.FetchSessionsAsync();
+                var fetched = await FetchSessions();
+                var provider = await FetchProvider(CancellationToken.None);
+                _provider = provider.RuntimeProvider ?? provider.ActiveProvider;
+                var runtime = provider.Providers.FirstOrDefault(p => p.Provider == _provider);
+                var options = runtime?.ModelOptions ?? (provider.ActiveProvider == _provider ? provider.ModelOptions : new());
+                var activeModel = runtime?.Model ?? (provider.ActiveProvider == _provider ? provider.ActiveModel : null);
+                AvailableModels.Clear();
+                foreach (var model in options) AvailableModels.Add(model);
+                if (!string.IsNullOrWhiteSpace(activeModel) && !AvailableModels.Any(m => m.Id == activeModel))
+                    AvailableModels.Add(new AgentModelOptionDto { Id = activeModel, Label = activeModel });
+                SelectedModelId = activeModel;
                 ReplaceSessions(fetched);
+                LastErrorMessage = null;
             }
-            catch
+            catch (Exception ex)
             {
-                // Best-effort refresh — leave the existing list intact.
+                SelectedModelId = null;
+                LastErrorMessage = $"Could not load sessions/models: {ex.Message}. Use Refresh to retry.";
+                NotifyComputed();
             }
             finally
             {
@@ -185,15 +207,25 @@ namespace OmniKey.Windows.ViewModels
             _ = StartRunCoreAsync(text, sessionId);
         }
 
-        private bool CanStart() => !IsRunning && !string.IsNullOrWhiteSpace(PendingRequestText);
+        private bool CanStart() => AgentCompletionPolicy.CanStart(IsRunning, IsLoadingSessions, PendingRequestText,
+            SelectedModelId, AvailableSessions.Any(s => s.Id == SelectedSessionId && s.IsRunning));
+
+        [RelayCommand] private async Task RefreshAsync() => await LoadSessionsAsync();
+        [RelayCommand] private void DiscardPending()
+        {
+            if (IsRunning) return;
+            PendingRequestText = null;
+            _deliverResult = null;
+            StatusText = "Request dismissed";
+            NotifyComputed();
+        }
 
         [RelayCommand]
         private void Cancel()
         {
+            StatusText = "Cancelling…";
             AgentRunner.CancelCurrentSession();
             _runCts?.Cancel();
-            IsRunning = false;
-            StatusText = "Cancelled";
             OnPropertyChanged(nameof(ThinkingHeader));
         }
 
@@ -235,7 +267,8 @@ namespace OmniKey.Windows.ViewModels
         private void CopyFinalAnswer()
         {
             if (string.IsNullOrEmpty(FinalAnswer)) return;
-            try { System.Windows.Clipboard.SetText(FinalAnswer); } catch { }
+            try { System.Windows.Clipboard.SetText(FinalAnswer); }
+            catch { LastErrorMessage = "Clipboard is busy. Result is still available; retry Copy."; return; }
             JustCopiedFinal = true;
             var timer = new System.Windows.Threading.DispatcherTimer
             {
@@ -253,71 +286,69 @@ namespace OmniKey.Windows.ViewModels
 
         private async Task StartRunCoreAsync(string requestTextValue, string? sessionId)
         {
-            if (IsRunning) return;
-
+            if (!CanStart()) return;
+            _previewVersion++;
+            using var cts = new CancellationTokenSource();
+            _runCts = cts;
+            var ct = cts.Token;
+            IsRunning = true;
+            var model = SelectedModelId!;
+            var deliver = _deliverResult;
             Timeline.Clear();
             History.Clear();
             FinalAnswer = null;
             LastErrorMessage = null;
-            PendingRequestText = null;
             RequestText = requestTextValue;
-            StatusText = $"Connecting to agent (session: {(string.IsNullOrEmpty(sessionId) ? "new" : Short(sessionId))})…";
-            IsRunning = true;
+            StatusText = "Preparing agent…";
             NotifyComputed();
-
-            // Resuming an existing session: pull its prior conversation
-            // and render as a collapsible history card.
-            if (!string.IsNullOrWhiteSpace(sessionId))
-            {
-                try
-                {
-                    var prior = await _api.FetchCompleteSessionMessagesAsync(sessionId);
-                    HydrateHistory(prior);
-                }
-                catch
-                {
-                    // Non-fatal — proceed with the live run regardless.
-                }
-            }
-
-            _runCts = new CancellationTokenSource();
-            var ct = _runCts.Token;
-
-            StatusText = "Streaming…";
-            OnPropertyChanged(nameof(ThinkingHeader));
-
-            string result;
             try
             {
-                result = await AgentRunner.RunAgentSessionAsync(requestTextValue, this, ct, sessionId);
+                var provider = await FetchProvider(ct);
+                if ((provider.RuntimeProvider ?? provider.ActiveProvider) != _provider)
+                    throw new InvalidOperationException("Provider changed. Refresh models before starting.");
+                var runtimeModel = provider.Providers.FirstOrDefault(p => p.Provider == _provider)?.Model
+                    ?? (provider.ActiveProvider == _provider ? provider.ActiveModel : null);
+                if (runtimeModel != model)
+                    await SaveModel(_provider!, model);
+                ct.ThrowIfCancellationRequested();
+                PendingRequestText = null;
+                if (!string.IsNullOrWhiteSpace(sessionId))
+                {
+                    try { var prior = await FetchHistory(sessionId); ct.ThrowIfCancellationRequested(); HydrateHistory(prior); }
+                    catch (Exception) when (!ct.IsCancellationRequested) { /* History is optional. */ }
+                }
+                ct.ThrowIfCancellationRequested();
+                StatusText = "Running…";
+                var result = await ExecuteAgent(requestTextValue, this, ct, sessionId);
+                ct.ThrowIfCancellationRequested();
+                FinalAnswer = result;
+                CompletedResult = result;
+                CompletionStatus = "Text is ready — use Copy result.";
+                StatusText = "Finished";
+                if (deliver != null)
+                {
+                    try { CompletionStatus = await deliver(result, System.Diagnostics.Stopwatch.GetElapsedTime(_requestStarted)); }
+                    catch { CompletionStatus = "Text is ready — automatic delivery failed. Use Copy result."; }
+                }
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) { StatusText = "Cancelled"; PendingRequestText = null; }
+            catch (Exception ex) { LastErrorMessage = ex.Message; StatusText = "Error — retry your request"; PendingRequestText = requestTextValue; }
+            finally
             {
-                StatusText = "Cancelled";
+                _runCts = null;
                 IsRunning = false;
                 NotifyComputed();
                 OnPropertyChanged(nameof(ThinkingHeader));
-                return;
             }
-            catch (Exception ex)
-            {
-                LastErrorMessage = ex.Message;
-                StatusText = "Error";
-                IsRunning = false;
-                NotifyComputed();
-                OnPropertyChanged(nameof(ThinkingHeader));
-                return;
-            }
-
-            FinalAnswer = result;
-            StatusText = "Finished";
-            IsRunning = false;
-            _ = LoadSessionsAsync();
-            NotifyComputed();
-            OnPropertyChanged(nameof(ThinkingHeader));
         }
 
-        // ─── IAgentSession implementation ────────────────────────────────
+        [RelayCommand]
+        private void CopyCompletedResult()
+        {
+            if (string.IsNullOrEmpty(CompletedResult)) return;
+            try { System.Windows.Clipboard.SetText(CompletedResult); CompletionStatus = "Result copied."; }
+            catch { CompletionStatus = "Clipboard is busy. Result is saved here; retry Copy result."; }
+        }
 
         public void SetInitialRequest(string text) => OnUi(() =>
         {
@@ -378,21 +409,19 @@ namespace OmniKey.Windows.ViewModels
         private void ReplaceSessions(IList<AgentSessionInfo> fetched)
         {
             string? prevSelection = SelectedSessionId;
-            AvailableSessions.Clear();
-            AvailableSessions.Add(NewSessionSentinel);
-            foreach (var s in fetched)
-                AvailableSessions.Add(s);
-
             // Rebinding the dropdown items is internal — do not trigger a
             // preview fetch, that would clobber an in-progress run or a
             // just-finished result.
             _suppressPreviewLoad = true;
             try
             {
+                AvailableSessions.Clear();
+                AvailableSessions.Add(NewSessionSentinel);
+                foreach (var session in fetched) AvailableSessions.Add(session);
                 if (prevSelection != null && AvailableSessions.Any(s => s.Id == prevSelection))
                     SelectedSessionId = prevSelection;
                 else
-                    SelectedSessionId = ResolveStoredDefaultId() ?? "";
+                    SelectedSessionId = AvailableSessions.Any(s => s.Id == ResolveStoredDefaultId()) ? ResolveStoredDefaultId() : "";
             }
             finally { _suppressPreviewLoad = false; }
 
@@ -432,6 +461,7 @@ namespace OmniKey.Windows.ViewModels
         partial void OnSelectedSessionIdChanged(string? value)
         {
             OnPropertyChanged(nameof(SelectedIsDefault));
+            StartCommand.NotifyCanExecuteChanged();
             if (_suppressPreviewLoad) return;
             _ = LoadSessionPreviewAsync(value);
         }
@@ -448,6 +478,7 @@ namespace OmniKey.Windows.ViewModels
         public async Task LoadSessionPreviewAsync(string? sessionId)
         {
             if (IsRunning) return;
+            int version = ++_previewVersion;
 
             // "Start new session" sentinel → reset the preview surface so
             // the page shows its empty-state.
@@ -458,8 +489,7 @@ namespace OmniKey.Windows.ViewModels
                 RequestText = null;
                 FinalAnswer = null;
                 LastErrorMessage = null;
-                PendingRequestText = null;
-                StatusText = "Idle";
+                StatusText = HasPendingRun ? "Choose a session and model, then Start agent." : "Idle";
                 NotifyComputed();
                 OnPropertyChanged(nameof(ThinkingHeader));
                 return;
@@ -469,15 +499,17 @@ namespace OmniKey.Windows.ViewModels
             List<SessionHistoryEntryDto> entries;
             try
             {
-                entries = await _api.FetchCompleteSessionMessagesAsync(sessionId);
+                entries = await FetchHistory(sessionId);
             }
             catch (Exception ex)
             {
+                if (version != _previewVersion || IsRunning || SelectedSessionId != sessionId) return;
                 LastErrorMessage = $"Couldn't load session history: {ex.Message}";
                 StatusText = "Idle";
                 return;
             }
 
+            if (version != _previewVersion || IsRunning || SelectedSessionId != sessionId) return;
             ApplySessionPreview(entries);
             StatusText = "Idle";
         }
@@ -589,14 +621,14 @@ namespace OmniKey.Windows.ViewModels
                 FinalAnswer = fallback;
         }
 
-        partial void OnIsRunningChanged(bool value) =>
-            StartCommand.NotifyCanExecuteChanged();
+        partial void OnIsRunningChanged(bool value) { StartCommand.NotifyCanExecuteChanged(); OnPropertyChanged(nameof(CanChoose)); }
+        partial void OnIsLoadingSessionsChanged(bool value) { StartCommand.NotifyCanExecuteChanged(); OnPropertyChanged(nameof(CanChoose)); }
+        partial void OnSelectedModelIdChanged(string? value) => StartCommand.NotifyCanExecuteChanged();
+        partial void OnCompletedResultChanged(string? value) => OnPropertyChanged(nameof(HasCompletedResult));
 
-        partial void OnPendingRequestTextChanged(string? value) =>
-            StartCommand.NotifyCanExecuteChanged();
+        partial void OnPendingRequestTextChanged(string? value) { StartCommand.NotifyCanExecuteChanged(); OnPropertyChanged(nameof(HasPendingRun)); }
 
-        partial void OnLastErrorMessageChanged(string? value) =>
-            OnPropertyChanged(nameof(HasError));
+        partial void OnLastErrorMessageChanged(string? value) { OnPropertyChanged(nameof(HasError)); OnPropertyChanged(nameof(HasNoActivity)); }
 
         partial void OnRequestTextChanged(string? value) =>
             OnPropertyChanged(nameof(HasRequest));

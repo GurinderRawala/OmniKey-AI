@@ -207,14 +207,16 @@ async function startDaemonWindows(opts: DaemonOptions, nonInteractive: boolean) 
     console.log('Installing NSSM via winget...');
     try {
       execSync(
-        `winget install --id NSSM.NSSM --exact --accept-package-agreements --accept-source-agreements${nonInteractive ? ' --disable-interactivity' : ''}`,
+        `winget install --id NSSM.NSSM --exact --scope machine --force --accept-package-agreements --accept-source-agreements${nonInteractive ? ' --disable-interactivity' : ''}`,
         {
           stdio: 'inherit',
         },
       );
     } catch (e) {
       console.error('winget install failed:', (e as any)?.message ?? e);
-      console.log('Try manually: scoop install nssm  or  choco install nssm');
+      console.log(
+        'In an elevated terminal, remove a conflicting user-scoped NSSM installation if necessary, then run: winget install --id NSSM.NSSM --exact --scope machine',
+      );
       return;
     }
 

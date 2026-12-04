@@ -52,7 +52,7 @@ public sealed class ReviewRegressionTests
     public void ProviderRefreshAndModelUpdatesGuardAgainstStaleState()
     {
         string model = File.ReadAllText(Path.Combine(Root(), "windows", "ChatModel.cs"));
-        Assert.Contains("provider == ActiveAIProvider && ActiveAgentModelOptions.Count > 0", model);
+        Assert.Contains("response.Providers.FirstOrDefault(p => p.Provider == provider)", model);
         Assert.Equal(2, model.Split("if (!string.Equals(ActiveAIProvider, provider, StringComparison.Ordinal))").Length - 1);
     }
     [Fact]
@@ -94,5 +94,18 @@ public sealed class ReviewRegressionTests
             var doc = XDocument.Load(Path.Combine(Root(),"windows","Views","Pages",file));
             Assert.Contains(doc.Descendants(), e => (string?)e.Attribute("Property") == "IsKeyboardFocusWithin");
         }
+    }
+    [Fact]
+    public void ReviewFollowupsUseRuntimeModelAndOriginatingState()
+    {
+        string model = File.ReadAllText(Path.Combine(Root(), "windows", "ChatModel.cs"));
+        Assert.Contains("ActiveAgentModel = modelId;", model);
+        Assert.Contains("runtime?.Model", model);
+        Assert.Contains("ReferenceEquals(originatingState, sessionState(activeStateKey))", model);
+        Assert.Contains("_resolvingSessionInstructions.Remove(originatingState)", model);
+        string vm = File.ReadAllText(Path.Combine(Root(), "windows", "ViewModels", "ChatViewModel.cs"));
+        Assert.Contains("AllowConcurrentExecutions = true", vm);
+        string daemon = File.ReadAllText(Path.Combine(Root(), "cli", "src", "daemon.ts"));
+        Assert.Contains("--scope machine --force", daemon);
     }
 }

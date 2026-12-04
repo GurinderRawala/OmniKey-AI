@@ -556,13 +556,13 @@ namespace OmniKey.Windows.ViewModels
                 try
                 {
                     await RefreshPersistedAgentAccessAsync();
+                    ApplyProviders(await _api.FetchAIProvidersAsync());
                 }
                 catch (Exception ex)
                 {
                     SetStatus($"Agent access was saved, but reloading it failed: {ex.Message}", StatusKind.Negative);
                     return;
                 }
-                ApplyProviders(await _api.FetchAIProvidersAsync());
             }, "Failed to save agent access");
         }
 

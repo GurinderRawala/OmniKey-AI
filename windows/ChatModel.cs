@@ -264,13 +264,12 @@ namespace OmniKey.Windows
                 string provider = response.RuntimeProvider ?? response.ActiveProvider;
                 if (string.IsNullOrEmpty(provider)) return;
                 bool matchesPersisted = provider == response.ActiveProvider;
-                if (!matchesPersisted && provider == ActiveAIProvider && ActiveAgentModelOptions.Count > 0) return;
-                var options = matchesPersisted && response.ModelOptions.Count > 0
-                    ? response.ModelOptions : FallbackAgentModelOptions(provider);
+                var runtime = response.Providers.FirstOrDefault(p => p.Provider == provider);
+                var options = runtime?.ModelOptions is { Count: > 0 } runtimeOptions ? runtimeOptions
+                    : matchesPersisted && response.ModelOptions.Count > 0 ? response.ModelOptions : FallbackAgentModelOptions(provider);
                 ActiveAIProvider = provider;
                 ActiveAgentModelOptions = options;
-                ActiveAgentModel = (matchesPersisted ? response.ActiveModel : null)
-                    ?? (options.Count > 0 ? options[0].Id : "");
+                ActiveAgentModel = runtime?.Model ?? (matchesPersisted ? response.ActiveModel : null) ?? "";
                 NotifyStateChanged();
             });
         }
@@ -304,7 +303,7 @@ namespace OmniKey.Windows
                         NotifyStateChanged();
                         return;
                     }
-                    ActiveAgentModel = response.ActiveModel ?? response.Model ?? modelId;
+                    ActiveAgentModel = modelId;
                     // Null means "server didn't report options" — keep the current
                     // list rather than emptying the picker.
                     if (response.ModelOptions is { Count: > 0 } options)
@@ -664,11 +663,11 @@ namespace OmniKey.Windows
             _ = DeleteSessionAsync(session);
         }
 
-        private bool _resolvingSessionInstructions;
+        private readonly HashSet<ChatSessionState> _resolvingSessionInstructions = new();
 
         public async Task SendCurrentInputAsync()
         {
-            if (_resolvingSessionInstructions) return;
+            if (_resolvingSessionInstructions.Contains(sessionState(activeStateKey))) return;
             string text = InputText.Trim();
             if (text.Length == 0) return;
 
@@ -685,8 +684,9 @@ namespace OmniKey.Windows
                     return;
                 }
 
-                _resolvingSessionInstructions = true;
                 var group = _selectedGroup;
+                var originatingState = sessionState(activeStateKey);
+                if (!_resolvingSessionInstructions.Add(originatingState)) return;
                 try
                 {
                     if (!await EnsureSubscriptionReadyAsync())
@@ -695,11 +695,11 @@ namespace OmniKey.Windows
                         return;
                     }
                     var templates = await _apiClient.FetchTaskTemplatesAsync();
-                    if (ActiveSessionId is not null || !ReferenceEquals(group, _selectedGroup) || InputText.Trim() != text)
+                    if (!ReferenceEquals(originatingState, sessionState(activeStateKey)) || ActiveSessionId is not null || !ReferenceEquals(group, _selectedGroup) || InputText.Trim() != text)
                         return;
                     DefaultTaskTemplate = templates.FirstOrDefault(t => t.IsDefault && !string.IsNullOrWhiteSpace(t.Instructions))
                         ?? Program.PromptForDefaultTaskInstructions();
-                    if (DefaultTaskTemplate is null || ActiveSessionId is not null ||
+                    if (!ReferenceEquals(originatingState, sessionState(activeStateKey)) || DefaultTaskTemplate is null || ActiveSessionId is not null ||
                         !ReferenceEquals(group, _selectedGroup) || InputText.Trim() != text) return;
                     text = request;
                 }
@@ -708,7 +708,7 @@ namespace OmniKey.Windows
                     LastErrorMessage = "Couldn't load or save default task instructions. Check the daemon connection and try again.";
                     return;
                 }
-                finally { _resolvingSessionInstructions = false; }
+                finally { _resolvingSessionInstructions.Remove(originatingState); }
             }
 
             var currentState = sessionState(activeStateKey);

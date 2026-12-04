@@ -21,8 +21,11 @@ namespace OmniKey.Windows.Views.Pages
             // Refresh the dropdown each time the page becomes visible so a
             // session minted in another flow (Agent Chat, scheduled jobs)
             // shows up without forcing the user to reopen the app.
-            Loaded += async (_, _) => await AgentSessionViewModel.Shared.LoadSessionsAsync();
+            Loaded += OnPageLoaded;
         }
+
+        private async void OnPageLoaded(object sender, System.Windows.RoutedEventArgs e) =>
+            await ((AgentSessionViewModel)DataContext).LoadSessionsAsync();
 
         /// <summary>
         /// Tunnel mouse-wheel events directly into the body ScrollViewer

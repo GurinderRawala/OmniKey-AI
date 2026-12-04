@@ -39,6 +39,7 @@ internal static class Program
             ExerciseSend(page, window);
             ExerciseProjection(page, window);
             ExerciseRunningSidebarStream(page);
+            AgentWorkflowSmoke.Run(window, Pump);
             Console.WriteLine("PASS: send, running tools, resize and completion render without dispatcher errors.");
             return 0;
         }

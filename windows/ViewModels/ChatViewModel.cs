@@ -538,7 +538,7 @@ namespace OmniKey.Windows.ViewModels
             _model.DeleteSession(session);
         }
 
-        [RelayCommand(CanExecute = nameof(CanSend))]
+        [RelayCommand(CanExecute = nameof(CanSend), AllowConcurrentExecutions = true)]
         private async Task SendAsync()
         {
             await _model.SendCurrentInputAsync();

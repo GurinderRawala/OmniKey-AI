@@ -27,6 +27,9 @@ namespace OmniKey.Windows
 
         public string Id { get; set; } = "";
         public string Title { get; set; } = "";
+        [JsonIgnore]
+        public string PickerLabel => string.IsNullOrEmpty(Id) ? Title :
+            $"{Title} · {Turns} turns · {RemainingContextTokens:N0} tokens remaining";
         public string Platform { get; set; } = "";
         public bool IsPinned { get; set; }
         public int Turns { get; set; }
@@ -134,19 +137,19 @@ namespace OmniKey.Windows
             PropertyNameCaseInsensitive = true,
         };
 
-        internal static async Task<List<AgentSessionInfo>> FetchSessionsAsync()
+        internal static async Task<List<AgentSessionInfo>> FetchSessionsAsync(bool throwOnError = false)
         {
             var token = await EnsureTokenAsync();
-            if (token is null) return new List<AgentSessionInfo>();
+            if (token is null) { if (throwOnError) throw new InvalidOperationException("Subscription is not active."); return new List<AgentSessionInfo>(); }
 
             try
             {
                 string? json = await GetJsonWithReauthAsync("/api/agent/sessions", token);
-                if (json is null) return new List<AgentSessionInfo>();
+                if (json is null) { if (throwOnError) throw new InvalidOperationException("Session service is unavailable."); return new List<AgentSessionInfo>(); }
                 return JsonSerializer.Deserialize<List<AgentSessionInfo>>(json, JsonOptions)
                        ?? new List<AgentSessionInfo>();
             }
-            catch
+            catch when (!throwOnError)
             {
                 return new List<AgentSessionInfo>();
             }

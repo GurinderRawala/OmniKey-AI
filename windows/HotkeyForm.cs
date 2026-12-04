@@ -25,6 +25,7 @@ namespace OmniKey.Windows
         private bool _isAuthorized;
         private ToolStripMenuItem? _statusMenuItem;
         private ToastWindow? _toast;
+        private ToastWindow? _resultToast;
 
         public HotkeyForm()
         {
@@ -76,6 +77,7 @@ namespace OmniKey.Windows
             _notifyIcon.Visible = false;
             _notifyIcon.Dispose();
             _toast?.Dispose();
+            _resultToast?.Dispose();
             _toast = null;
             base.OnFormClosing(e);
         }
@@ -326,6 +328,7 @@ namespace OmniKey.Windows
 
             // Capture the focused window before any UI changes (balloons, forms) can shift focus.
             IntPtr originalWindow = GetForegroundWindow();
+            var agentTarget = id == HOTKEY_ID_TASK ? AgentPasteTarget.Capture(originalWindow) : null;
 
             try
             {
@@ -365,7 +368,7 @@ namespace OmniKey.Windows
                     string normalizedForAgent = ClipboardHelper.NormalizeOriginalText(selected);
                     try
                     {
-                        await RunAgentWorkflowAsync(normalizedForAgent, originalWindow);
+                        await RunAgentWorkflowAsync(normalizedForAgent, agentTarget!);
                     }
                     catch (Exception ex)
                     {
@@ -414,33 +417,25 @@ namespace OmniKey.Windows
         /// <summary>
         /// Ctrl+T \u2192 @omniAgent path. Navigates the WPF MainWindow to the
         /// AgentSessionPage and hands the request to
-        /// <see cref="AgentSessionViewModel.Shared"/>. The VM either kicks
-        /// off the run immediately (when a default session is configured)
-        /// or parks the request as <c>PendingRequestText</c> and lets the
-        /// user pick from the on-page dropdown.
+        /// <see cref="AgentSessionViewModel.Shared"/>. The user confirms a session
+        /// and model before execution; the captured target is retained for safe delivery.
         /// </summary>
-        private Task RunAgentWorkflowAsync(string originalText, IntPtr originalWindow)
+        private Task RunAgentWorkflowAsync(string originalText, AgentPasteTarget target)
         {
-            string? storedDefault = AgentSessionPreferences.ReadDefaultSessionId();
-            bool hasDefault = !string.IsNullOrWhiteSpace(storedDefault);
-
             Program.ShowMainWindow<AgentSessionPage>();
-
-            if (hasDefault)
+            bool accepted = AgentSessionViewModel.Shared.PreparePendingRun(originalText, async (text, elapsed) =>
             {
-                AgentSessionViewModel.Shared.StartRunWithDefault(originalText);
-                ShowBalloon("OmniKey AI", "OmniAgent session started\u2026");
-            }
-            else
-            {
-                AgentSessionViewModel.Shared.PreparePendingRun(originalText);
-                ShowBalloon("OmniKey AI", "Pick a session in the OmniAgent window to start.");
-            }
-
-            // The run is now owned by AgentSessionViewModel; HotkeyForm is
-            // done. The unused originalWindow handle is fine \u2014 the user
-            // copies the final answer themselves from the page.
-            _ = originalWindow;
+                if (await target.TryPasteAsync(text, elapsed))
+                    return "Result pasted to the original selection. A copy remains here.";
+                if (!IsDisposed)
+                {
+                    _resultToast ??= new ToastWindow();
+                    _resultToast.ShowPersistent("Text is ready", "Open OmniAgent Session to copy your result. Click here to open.",
+                        () => Program.ShowMainWindow<AgentSessionPage>());
+                }
+                return "Text is ready — automatic paste was skipped for safety. Use Copy result.";
+            });
+            if (!accepted) ShowBalloon("OmniKey AI", "An agent request is already pending or running. Finish or dismiss it first.");
             return Task.CompletedTask;
         }
 

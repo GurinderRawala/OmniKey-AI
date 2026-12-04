@@ -8,6 +8,7 @@
     xmlns:vm="clr-namespace:OmniKey.Windows.ViewModels"
     xmlns:om="clr-namespace:OmniKey.Windows"
     Title="OmniAgent Session"
+    AutomationProperties.Name="OmniAgent Session"
     Background="Transparent"
     ScrollViewer.CanContentScroll="False"
     d:DesignHeight="760"
@@ -288,13 +289,15 @@
 
                 <ComboBox
                     Grid.Column="1"
-                    MinWidth="280"
+                    MinWidth="160"
+                    MaxWidth="440"
                     HorizontalAlignment="Left"
                     VerticalAlignment="Center"
-                    DisplayMemberPath="Title"
+                    DisplayMemberPath="PickerLabel"
                     FontFamily="{StaticResource OK.FontFamily}"
                     FontSize="12"
-                    IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBooleanConverter}, FallbackValue=True}"
+                    IsEnabled="{Binding CanChoose}"
+                    AutomationProperties.Name="Agent session"
                     ItemsSource="{Binding AvailableSessions}"
                     SelectedValue="{Binding SelectedSessionId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                     SelectedValuePath="Id"
@@ -358,6 +361,24 @@
             PreviewMouseWheel="OnLogScrollPreviewMouseWheel"
             VerticalScrollBarVisibility="Auto">
             <StackPanel>
+                <WrapPanel Margin="0,0,0,12" IsEnabled="{Binding CanChoose}">
+                    <TextBlock Text="Model:" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource Nord.PrimaryTextBrush}" />
+                    <ComboBox x:Name="ModelPicker" Width="260" Margin="0,0,8,0" DisplayMemberPath="Label" SelectedValuePath="Id"
+                              ItemsSource="{Binding AvailableModels}" SelectedValue="{Binding SelectedModelId, Mode=TwoWay}"
+                              AutomationProperties.Name="Agent model" ToolTip="Model for the active provider (also used by Agent Chat)" />
+                    <ui:Button Command="{Binding RefreshCommand}" Content="Refresh" AutomationProperties.Name="Refresh sessions and models" />
+                </WrapPanel>
+                <TextBlock Text="Loading sessions and models…" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite"
+                           Visibility="{Binding IsLoadingSessions, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <Border Padding="12" Margin="0,0,0,12" CornerRadius="6" Background="{StaticResource Sess.CardBackgroundBrush}"
+                        Visibility="{Binding HasCompletedResult, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding CompletionStatus}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                        <TextBox Text="{Binding CompletedResult, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="180"
+                                 VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Latest completed result" Margin="0,8" />
+                        <ui:Button Command="{Binding CopyCompletedResultCommand}" Content="Copy result" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </Border>
                 <!-- Empty state -->
                 <StackPanel
                     Margin="0,80,0,0"
@@ -458,7 +479,7 @@
                                 FontFamily="{StaticResource OK.FontFamily}"
                                 FontSize="12"
                                 Foreground="{StaticResource Nord.SecondaryTextBrush}"
-                                Text="Pick a session above (or keep 'Start new session'), then click Start to run."
+                                Text="Choose a session and model, then Start agent. Runs under two minutes paste back only when the original selection is safe; otherwise your result stays here."
                                 TextWrapping="Wrap" />
                             <Border
                                 Grid.Row="2"
@@ -488,13 +509,16 @@
                                         Padding="14,6"
                                         Appearance="Primary"
                                         Command="{Binding StartCommand}"
-                                        Content="Start"
+                                        Content="Start agent"
+                                        AutomationProperties.Name="Start agent with selected session and model"
                                         Icon="{ui:SymbolIcon Symbol=Play24, FontSize=12}" />
                                 </Grid>
                             </Border>
                         </Grid>
                     </Border>
 
+                    <ui:Button Command="{Binding DiscardPendingCommand}" Content="Dismiss request" HorizontalAlignment="Left" Margin="0,0,0,12"
+                               IsEnabled="{Binding CanChoose}" Visibility="{Binding HasPendingRun, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     <!-- Previous-conversation card (when resuming) -->
                     <Expander
                         Margin="0,0,0,12"

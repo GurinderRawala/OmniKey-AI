@@ -120,19 +120,13 @@ namespace OmniKey.Windows.ViewModels
                 "OmniAgent sessions",
                 "Each @omniAgent run belongs to a session. Sessions let the agent remember prior " +
                 "context across multiple runs — useful for long-running or iterative tasks.\n\n" +
-                "Choosing a session when you run @omniAgent:\n" +
-                "• If no default is set, a picker dialog appears before each run.\n" +
-                "• Select \"Start a new session\" to begin fresh every time.\n" +
-                "• Select \"Resume an existing session\" and pick one from the list to continue where you left off.\n" +
-                "• Check \"Remember this as default and skip this picker next time\" to save your choice " +
-                "so the dialog is skipped automatically on future runs.\n\n" +
-                "Managing your default session:\n" +
-                "• Use the History button (bottom-left of the OmniAgent window) at any time to open the " +
-                "session settings and change your default.\n" +
-                "• You can also open \"OmniAgent Session\" from the tray menu to do the same.\n" +
-                "• Click \"Clear Default\" inside the session settings to go back to always being asked.\n\n" +
-                "The session list shows each session's name, number of turns, and remaining context tokens, " +
-                "so you can choose the right one for your task.",
+                "Ctrl+T opens OmniAgent Session with your selected request. Choose Start new session or an existing session, " +
+                "choose a supported model, then select Start agent. A saved default preselects the session but never skips confirmation.\n\n" +
+                "Use Set as default beside the session picker to remember your choice, or click Default to clear it. " +
+                "Refresh reloads sessions and models. Cancel stops a running request; Dismiss request closes a pending request.\n\n" +
+                "Results ready in under two minutes are pasted only if the original editable selection is still safe. " +
+                "At two minutes or later, or when focus/selection changes, a Text is ready notification opens the result. " +
+                "The completed result remains available on OmniAgent Session with Copy result, even if notifications or clipboard access fail.",
                 "History24"),
 
             new ManualSection(

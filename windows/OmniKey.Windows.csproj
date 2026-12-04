@@ -16,6 +16,7 @@
     <StartupObject>OmniKey.Windows.Program</StartupObject>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="OmniKey.Windows.SmokeTests" />
     <EmbeddedResource Include="app.ico" />
     <EmbeddedResource Include="tray.ico" />
     <!-- Also expose app.ico via the WPF resource section so XAML
