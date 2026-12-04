@@ -73,11 +73,12 @@ public partial class SessionDiffWindow : Window
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception ex)
         {
+            App.LogException("DiffViewer", ex);
             if (_closed || version != _requestVersion) return;
             if (_initialize?.IsFaulted == true) _initialize = null;
             Browser.Visibility = Visibility.Hidden;
             StatusText.Text = "Changes unavailable";
-            ErrorText.Text = ex is SessionDiffException ? ex.Message : "Could not display changes. Ensure Microsoft Edge WebView2 Runtime is installed, then retry.";
+            ErrorText.Text = DiffViewerError.Message(ex);
         }
         finally { if (ReferenceEquals(_request, request)) _request = null; }
     }

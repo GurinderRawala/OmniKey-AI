@@ -83,9 +83,8 @@ OmniKey AI $APP_VERSION – Windows ($Runtime)
 
 What's new in $APP_VERSION
 --------------------------
-- Fix the light-mode flash when opening diffs, make collapse and expand work on the first click, and improve the file search layout.
-- Keep session history visible on refresh failures and make older sessions reachable.
-- Render large diffs and distinguish empty changes from failed captures.
+- Fix diff viewers failing to open in dark mode by using opaque, theme-matched WebView2 backgrounds.
+- Distinguish missing WebView2 Runtime, backend connection failures, and timeouts, and log diagnostic details for diff display failures.
 
 Updates
 -------
