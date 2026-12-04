@@ -102,11 +102,15 @@ export function createAgentRouter(): express.Router {
   // Apply auth to every route in this router.
   router.use(authMiddleware);
 
-  // GET /api/agent/sessions
-  // Returns the most recent 50 sessions for the authenticated subscription,
-  // ordered by last activity descending.
+  // GET /api/agent/sessions?offset=... (50 sessions per page)
   router.get('/sessions', async (req, res: Response<any, AuthLocals>) => {
     const { subscription, logger: log } = res.locals;
+    const rawOffset = req.query.offset;
+    const offset = rawOffset === undefined ? 0 : Number(rawOffset);
+    if ((rawOffset !== undefined && (typeof rawOffset !== 'string' || !/^\d+$/.test(rawOffset))) ||
+        !Number.isSafeInteger(offset) || offset > 2_147_483_647) {
+      return res.status(400).json({ error: 'Invalid session offset' });
+    }
 
     try {
       const [contextWindowSize, sessions] = await Promise.all([
@@ -117,7 +121,8 @@ export function createAgentRouter(): express.Router {
             // Hide the internal grouping-cron helper sessions.
             id: { [Op.notLike]: `${GROUPING_SESSION_PREFIX}%` },
           },
-          order: [['last_active_at', 'DESC']],
+          order: [['last_active_at', 'DESC'], ['id', 'DESC']],
+          offset,
           limit: 50,
           attributes: [
             'id',
@@ -141,6 +146,7 @@ export function createAgentRouter(): express.Router {
         }),
       ]);
 
+      if (rawOffset !== undefined) res.set('X-OmniKey-Session-Paging', '1');
       res.json(
         sessions.map((s) => ({
           id: s.id,

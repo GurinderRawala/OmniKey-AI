@@ -41,13 +41,12 @@ internal sealed class SessionDiffService
         deadline.CancelAfter(TimeSpan.FromSeconds(20));
         token = deadline.Token;
         string path = diffId is null ? "preview" : Uri.EscapeDataString(diffId);
-        string url = $"{ApiClient.BaseUrl.TrimEnd('/')}/api/agent/sessions/{Uri.EscapeDataString(sessionId)}/diffs/{path}?theme={theme}&layout={layout}";
-        using var request = new HttpRequestMessage(preview is null ? HttpMethod.Get : HttpMethod.Post, url);
-        string? auth = SubscriptionManager.Instance.JwtToken;
-        if (string.IsNullOrWhiteSpace(auth)) throw new SessionDiffException("Sign in to view changes.");
-        request.Headers.Authorization = new("Bearer", auth);
-        if (preview is not null) request.Content = new StringContent(PreviewPayload(preview, theme, layout), Encoding.UTF8, "application/vnd.omnikey.diff+json");
-        using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
+        string route = $"/api/agent/sessions/{Uri.EscapeDataString(sessionId)}/diffs/{path}?theme={theme}&layout={layout}";
+        string? payload = preview is null ? null : PreviewPayload(preview, theme, layout);
+        using var response = await AgentSessionService.SendWithReauthAsync(Http,
+            payload is null ? HttpMethod.Get : HttpMethod.Post, route,
+            payload is null ? null : () => new StringContent(payload, Encoding.UTF8, "application/vnd.omnikey.diff+json"),
+            token, HttpCompletionOption.ResponseHeadersRead);
         if (response.StatusCode == HttpStatusCode.NotFound) throw new SessionDiffException("These changes are not available on this backend.");
         if (response.StatusCode == HttpStatusCode.Conflict) throw new SessionDiffException("This saved snapshot is incomplete.");
         if (!response.IsSuccessStatusCode) throw new SessionDiffException("Changes could not be loaded. Retry or check the backend connection.");

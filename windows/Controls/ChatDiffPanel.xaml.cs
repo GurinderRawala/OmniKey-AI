@@ -16,7 +16,7 @@ public partial class ChatDiffPanel : UserControl, IDisposable
     private DiffPanelSelection? _selection;
     private CancellationTokenSource? _request;
     private Task? _initialization;
-    private bool _allowInlineNavigation;
+    private readonly DiffViewerNavigation _navigation = new();
     private bool _disposed;
     private int _revision;
     private string? _displayedSession;
@@ -50,7 +50,7 @@ public partial class ChatDiffPanel : UserControl, IDisposable
         _allFilesExpanded = null;
         UpdateAllFilesButton(false);
         Browser.Visibility = Visibility.Hidden;
-        if (Browser.CoreWebView2 is not null) { _allowInlineNavigation = true; Browser.NavigateToString("<html></html>"); }
+        if (Browser.CoreWebView2 is not null) { _navigation.Show(Browser.CoreWebView2, "<html></html>"); }
         Notice.Text = "Select a turn to view changes."; Notice.Visibility = Visibility.Visible;
     }
 
@@ -78,19 +78,7 @@ public partial class ChatDiffPanel : UserControl, IDisposable
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException or ObjectDisposedException) { }
         };
-        Browser.CoreWebView2.NewWindowRequested += (_, e) => e.Handled = true;
-        Browser.CoreWebView2.NavigationStarting += (_, e) =>
-        {
-            bool inline = e.Uri == "about:blank" || e.Uri.StartsWith("data:text/html", StringComparison.OrdinalIgnoreCase);
-            e.Cancel = !_allowInlineNavigation || !inline;
-            if (!e.Cancel) _allowInlineNavigation = false;
-        };
-        Browser.CoreWebView2.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
-        Browser.CoreWebView2.WebResourceRequested += (_, e) =>
-        {
-            if (e.Request.Uri.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-                e.Response = environment.CreateWebResourceResponse(null, 403, "External resources disabled", "");
-        };
+        _navigation.Attach(Browser.CoreWebView2, environment);
     }
 
     private async Task RenderAsync()
@@ -133,10 +121,7 @@ public partial class ChatDiffPanel : UserControl, IDisposable
                 usedFallback = true;
             }
             if (_disposed || revision != _revision) return;
-            // NavigateToString is limited to 2 MiB by WebView2; report rather than lose old content.
-            if (System.Text.Encoding.UTF8.GetByteCount(doc.Html) > 2 * 1024 * 1024)
-                throw new SessionDiffException("Rendered diff exceeds the viewer limit. Use a smaller changeset.");
-            _allowInlineNavigation = true; Browser.NavigateToString(doc.Html); Browser.Visibility = Visibility.Visible;
+            _navigation.Show(Browser.CoreWebView2, doc.Html); Browser.Visibility = Visibility.Visible;
             Notice.Visibility = Visibility.Collapsed; _displayedSession = selected.SessionId;
             Status.Text = $"{(usedFallback ? "Saved diff unavailable — showing local capture" : selected.Status)} · +{doc.Added} −{doc.Deleted}";
         }
