@@ -6,6 +6,13 @@
     <description>New features, fixes, and improvements in OmniKey AI.</description>
     <language>en</language>
     <item>
+      <title>Windows 1.22.1 and CLI/API 1.8.28</title>
+      <link>https://getomnikey.com/windows/download</link>
+      <guid isPermaLink="false">omnikey-website-windows-1-22-1</guid>
+      <pubDate>Fri, 04 Dec 2026 00:00:00 +0000</pubDate>
+      <description>Windows onboarding waits for a healthy daemon, retries local sign-in without duplicate services, and installs NSSM non-interactively in machine scope. Provider/model choices stay aligned with the running daemon; missing task instructions can be saved and resumed, with pending requests isolated to their chat. Ctrl+T with @omniAgent opens an unsent Agent Chat draft without replacing existing drafts. Groups start collapsed while the active conversation stays open. Includes sign-in race fixes, session/tool-history reliability, and Markdown editor improvements.</description>
+    </item>
+    <item>
       <title>Windows 1.22.0 and CLI/API 1.8.25</title>
       <link>https://getomnikey.com/windows/download</link>
       <guid isPermaLink="false">omnikey-website-windows-1-22-0</guid>
@@ -32,6 +39,13 @@
       <guid isPermaLink="false">omnikey-website-omniagent-blog</guid>
       <pubDate>Tue, 10 Nov 2026 00:00:00 +0000</pubDate>
       <description>Five example workflows using OmniAgent with terminal access, authenticated browser sessions, and MCP integrations, plus permission and safety guidance.</description>
+    </item>
+    <item>
+      <title>OmniKey v1.8.28</title>
+      <link>https://getomnikey.com/changelog#v1.8.28</link>
+      <guid isPermaLink="false">omnikey-v1.8.28</guid>
+      <pubDate>Thu, 03 Dec 2026 00:00:00 +0000</pubDate>
+      <description><![CDATA[<ul><li>Package Windows 1.22.1 with full onboarding and chat notes</li><li>Default Agent Chat sidebar groups to collapsed</li><li>Prefill a fresh Agent Chat from the Windows shortcut</li><li>Bump API and CLI patch versions for publish workflow</li><li>Address review: preserve clipboard and newer authorization</li><li>Report restricted desktop focus explicitly in native smoke test</li><li>Complete Windows omniAgent selection and safe result delivery</li><li>Harden daemon setup and retry state</li><li>Address CodeRabbit provider and onboarding findings</li><li>Cover Windows daemon readiness and retry behavior</li><li>Fix Windows onboarding, provider switching, and task resumption</li></ul>]]></description>
     </item>
     <item>
       <title>OmniKey v1.8.27</title>
@@ -165,13 +179,6 @@
       <guid isPermaLink="false">omnikey-v1.8.8</guid>
       <pubDate>Tue, 29 Sep 2026 00:00:00 +0000</pubDate>
       <description><![CDATA[<ul><li>Mcp server fix</li></ul>]]></description>
-    </item>
-    <item>
-      <title>OmniKey v1.8.7</title>
-      <link>https://getomnikey.com/changelog#v1.8.7</link>
-      <guid isPermaLink="false">omnikey-v1.8.7</guid>
-      <pubDate>Sat, 26 Sep 2026 00:00:00 +0000</pubDate>
-      <description><![CDATA[<ul><li>Publish macOS 1.9.6 and Windows 1.21.1 bundles</li><li>Prepare CLI 1.8.7 and desktop patch updates</li></ul>]]></description>
     </item>
   </channel>
 </rss>

@@ -261,7 +261,7 @@ namespace OmniKey.Windows
 
         /// <summary>
         /// Base URL resolution order (mirrors macOS APIClient.swift):
-        /// 1. ~/.omnikey/config.json OMNIKEY_PORT  →  http://localhost:{port}
+        /// 1. ~/.omnikey/config.json OMNIKEY_PORT  →  http://127.0.0.1:{port}
         /// 2. OMNIKEY_BACKEND_URL environment variable
         /// 3. Fallback: https://getomnikey.com (production)
         /// </summary>
@@ -277,7 +277,7 @@ namespace OmniKey.Windows
 
         private static string ResolveBaseUrl(string? selfHostedPort) =>
             selfHostedPort is { Length: > 0 } port
-                ? $"http://localhost:{port}"
+                ? $"http://127.0.0.1:{port}"
                 : Environment.GetEnvironmentVariable("OMNIKEY_BACKEND_URL") is { Length: > 0 } env
                     ? env
                     : "https://getomnikey.com";
@@ -285,29 +285,7 @@ namespace OmniKey.Windows
         /// Reads OMNIKEY_PORT from ~/.omnikey/config.json.
         /// Returns the port string when found, null otherwise.
         /// Mirrors macOS APIClient.selfHostedPort().
-        private static string? ReadSelfHostedPort()
-        {
-            try
-            {
-                string path = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                    ".omnikey", "config.json");
-
-                if (!File.Exists(path)) return null;
-
-                using var doc = JsonDocument.Parse(File.ReadAllText(path));
-                var root = doc.RootElement;
-
-                if (root.TryGetProperty("OMNIKEY_PORT", out var portEl))
-                {
-                    if (portEl.ValueKind == JsonValueKind.String) return portEl.GetString();
-                    if (portEl.ValueKind == JsonValueKind.Number) return portEl.GetInt32().ToString();
-                }
-            }
-            catch { }
-
-            return null;
-        }
+        private static string? ReadSelfHostedPort() => SelfHostedBootstrap.ConfiguredDaemonPort()?.ToString();
 
         private HttpRequestMessage BuildRequest(HttpMethod method, string path)
         {
@@ -668,13 +646,36 @@ namespace OmniKey.Windows
         // restart; the mutation responses carry a human-readable `message`.
 
         /// <summary>GET /api/providers — list providers + which is active.</summary>
-        public async Task<AIProviderListResponse> FetchAIProvidersAsync()
+        public async Task<AIProviderListResponse> FetchAIProvidersAsync(System.Threading.CancellationToken cancellationToken = default)
         {
             using var req  = BuildRequest(HttpMethod.Get, "/api/providers");
-            using var resp = await Http.SendAsync(req);
+            using var resp = await Http.SendAsync(req, cancellationToken);
             await EnsureSuccessAsync(resp);
-            return await resp.Content.ReadFromJsonAsync<AIProviderListResponse>()
+            return await resp.Content.ReadFromJsonAsync<AIProviderListResponse>(cancellationToken: cancellationToken)
                    ?? new AIProviderListResponse();
+        }
+
+        internal async Task<AIProviderListResponse> WaitForRuntimeProviderAsync(string provider)
+        {
+            using var deadline = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(30));
+            try
+            {
+                while (true)
+                {
+                    try
+                    {
+                        var state = await FetchAIProvidersAsync(deadline.Token);
+                        if (state.ActiveProvider == provider && state.RuntimeProvider == provider)
+                            return state;
+                    }
+                    catch (HttpRequestException) { } // Expected during daemon restart.
+                    await Task.Delay(750, deadline.Token);
+                }
+            }
+            catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+            {
+                throw new TimeoutException("The daemon did not confirm the switch. Check that it is running, then retry activation.");
+            }
         }
 
         /// <summary>PUT /api/providers/{provider} — store/update its API key.
@@ -944,7 +945,16 @@ namespace OmniKey.Windows
         {
             if (resp.IsSuccessStatusCode) return;
             string body = await resp.Content.ReadAsStringAsync();
-            throw new ApiException((int)resp.StatusCode, ExtractError(body, (int)resp.StatusCode));
+            string? code = null;
+            try
+            {
+                using var json = JsonDocument.Parse(body);
+                if (json.RootElement.ValueKind == JsonValueKind.Object &&
+                    json.RootElement.TryGetProperty("code", out var value) && value.ValueKind == JsonValueKind.String)
+                    code = value.GetString();
+            }
+            catch (JsonException) { }
+            throw new ApiException((int)resp.StatusCode, ExtractError(body, (int)resp.StatusCode), code);
         }
 
         private static string ExtractError(string body, int code)
@@ -983,6 +993,8 @@ namespace OmniKey.Windows
     internal sealed class ApiException : Exception
     {
         public int StatusCode { get; }
-        public ApiException(int code, string msg) : base(msg) => StatusCode = code;
+        public string? Code { get; }
+        public ApiException(int statusCode, string message, string? code = null) : base(message)
+            => (StatusCode, Code) = (statusCode, code);
     }
 }

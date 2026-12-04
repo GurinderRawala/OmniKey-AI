@@ -60,18 +60,22 @@ namespace OmniKey.Windows
             }
         }
 
-        public static async Task ReplaceSelectionAsync(string newText)
+        public static async Task<bool> ReplaceSelectionAsync(string newText, Func<bool> isOriginalWindowActive)
         {
             try
             {
+                if (!isOriginalWindowActive()) return false;
                 Clipboard.SetText(newText);
+                uint clipboardSequence = GetClipboardSequenceNumber();
                 await Task.Delay(100);
+                if (!isOriginalWindowActive() || GetClipboardSequenceNumber() != clipboardSequence) return false;
                 // Paste via Ctrl+V
                 SendKeys.SendWait("^v");
+                return true;
             }
             catch
             {
-                // Ignore
+                return false;
             }
         }
 

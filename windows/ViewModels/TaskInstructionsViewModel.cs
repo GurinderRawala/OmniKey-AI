@@ -289,7 +289,10 @@ namespace OmniKey.Windows.ViewModels
             }
         }
 
-        private bool CanSetDefault() => IsTemplateSelected && !IsLoading;
+        internal event Action<TaskTemplateDto>? ValidDefaultSaved;
+
+        private bool CanSetDefault() => !IsLoading &&
+            !string.IsNullOrWhiteSpace(SelectedChoice?.Template?.Instructions);
 
         [RelayCommand(CanExecute = nameof(CanSetDefault))]
         private async Task SetDefaultAsync()
@@ -313,6 +316,8 @@ namespace OmniKey.Windows.ViewModels
                     .ToList());
                 SelectByTemplateId(updated.Id);
                 SetStatus("Default template set for Ctrl+T.", StatusKind.Positive);
+                if (!string.IsNullOrWhiteSpace(updated.Instructions)) ValidDefaultSaved?.Invoke(updated);
+                else SetStatus("This template is empty. Save instructions and set it as default again.", StatusKind.Negative);
             }
             catch (Exception ex)
             {

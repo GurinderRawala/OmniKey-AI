@@ -181,7 +181,8 @@ namespace OmniKey.Windows.ViewModels
         /// now serves them out of the <c>agent_settings</c> table instead of
         /// environment variables, so edits apply on the next agent turn with no
         /// restart. Shown as a footnote on the Agent Access pane.</summary>
-        [ObservableProperty] private string settingsSourceSummary =
+        [ObservableProperty]
+        private string settingsSourceSummary =
             "Settings are stored in the agent database and apply on the next turn.";
 
         // Status / busy --------------------------------------------------------
@@ -192,7 +193,7 @@ namespace OmniKey.Windows.ViewModels
         public string CurrentVersion { get; } = UpdateChecker.CurrentVersion.ToString(3);
         public bool CanRun => !IsBusy;
         public bool CanSaveProvider => !IsBusy && SelectedProvider is not null && !string.IsNullOrWhiteSpace(ApiKeyInput);
-        public bool CanActivateProvider => !IsBusy && SelectedProvider is { IsConfigured: true } && SelectedProvider.Provider != ActiveProvider;
+        public bool CanActivateProvider => !IsBusy && SelectedProvider is { IsConfigured: true } && (SelectedProvider.Provider != ActiveProvider || (RuntimeProvider is not null && SelectedProvider.Provider != RuntimeProvider));
         public bool CanDeleteProvider => !IsBusy && SelectedProvider is { IsConfigured: true } && SelectedProvider.Provider != ActiveProvider;
         public bool CanSaveModel => !IsBusy && ModelDirty;
 
@@ -355,54 +356,66 @@ namespace OmniKey.Windows.ViewModels
         {
             await RunAsync(async () =>
             {
-                var providers = await _api.FetchAIProvidersAsync();
-                Providers.Clear();
-                foreach (var dto in providers.Providers)
-                    Providers.Add(new AIProviderItem(dto));
-                ActiveProvider = providers.ActiveProvider;
-                RuntimeProvider = providers.RuntimeProvider;
-                foreach (var p in Providers) p.IsActive = p.Provider == ActiveProvider;
-                SelectedProvider ??= Providers.FirstOrDefault(p => p.Provider == ActiveProvider) ?? Providers.FirstOrDefault();
+                ApplyProviders(await _api.FetchAIProvidersAsync());
 
-                var settings = await _api.FetchAppSettingsAsync();
-                loadedDiffViewEnabled = PendingDiffViewEnabled = settings.DiffViewEnabled;
-                OmniKey.Windows.Diffs.DiffViewPreference.Apply(settings.DiffViewEnabled);
-                TerminalAccess = settings.TerminalAccess;
-                WebSearchEnabled = settings.WebSearchEnabled;
-                BrowserAccessEnabled = settings.BrowserAccessEnabled;
-                UsageRecordingEnabled = settings.UsageRecordingEnabled;
-                GrammarEnhancementModel = settings.GrammarEnhancementModel?.Trim() ?? string.Empty;
-                // Reset the pending values to whatever's persisted so the
-                // Save button only lights up after the user actually changes
-                // something.
-                PendingTerminalAccess = TerminalAccess;
-                PendingWebSearchEnabled = WebSearchEnabled;
-                PendingBrowserAccessEnabled = BrowserAccessEnabled;
-                PendingUsageRecordingEnabled = UsageRecordingEnabled;
-                PendingGrammarEnhancementModel = GrammarEnhancementModel;
-                if (!string.IsNullOrWhiteSpace(settings.BrowserDebugBrowserName)
-                    && InstalledBrowserOptions.Contains(settings.BrowserDebugBrowserName, StringComparer.OrdinalIgnoreCase))
-                {
-                    SelectedBrowserName = settings.BrowserDebugBrowserName;
-                }
-                BrowserProfileName = BrowserProfileLabel(settings.BrowserDebugUserDataDir, SelectedBrowserName);
-                loadedBrowserName = SelectedBrowserName;
-                loadedBrowserProfileName = BrowserProfileName;
-                RefreshAgentAccessDirty();
-                // The backend reports "database" now that agent_settings backs
-                // these values; older daemons omit the field entirely.
-                SettingsSourceSummary = string.Equals(settings.Source, "database", StringComparison.OrdinalIgnoreCase)
-                    ? "Stored in the agent database — changes apply on the next agent turn, no restart needed."
-                    : "Stored by the agent daemon — update the daemon to get database-backed settings.";
-                BrowserAccessSummary = settings.BrowserAccessEnabled
-                    ? settings.BrowserAccessMethod == "javascript-events"
-                        ? "JavaScript Events: " + (settings.BrowserJavascriptEventBrowsers.Count > 0
-                            ? string.Join(", ", settings.BrowserJavascriptEventBrowsers)
-                            : "configured browser")
-                        : $"Debug profile: {settings.BrowserDebugBrowserName ?? "browser"}" + (settings.BrowserDebugPort is int port ? $" • port {port}" : string.Empty)
-                    : "Disabled";
+                await RefreshPersistedAgentAccessAsync();
                 SetStatus("Settings loaded.", StatusKind.Positive);
             }, "Failed to load settings");
+        }
+
+        private async Task RefreshPersistedAgentAccessAsync()
+        {
+            var settings = await _api.FetchAppSettingsAsync();
+            loadedDiffViewEnabled = PendingDiffViewEnabled = settings.DiffViewEnabled;
+            OmniKey.Windows.Diffs.DiffViewPreference.Apply(settings.DiffViewEnabled);
+            TerminalAccess = settings.TerminalAccess;
+            WebSearchEnabled = settings.WebSearchEnabled;
+            BrowserAccessEnabled = settings.BrowserAccessEnabled;
+            UsageRecordingEnabled = settings.UsageRecordingEnabled;
+            GrammarEnhancementModel = settings.GrammarEnhancementModel?.Trim() ?? string.Empty;
+            // Reset the pending values to whatever's persisted so the
+            // Save button only lights up after the user actually changes
+            // something.
+            PendingTerminalAccess = TerminalAccess;
+            PendingWebSearchEnabled = WebSearchEnabled;
+            PendingBrowserAccessEnabled = BrowserAccessEnabled;
+            PendingUsageRecordingEnabled = UsageRecordingEnabled;
+            PendingGrammarEnhancementModel = GrammarEnhancementModel;
+            if (!string.IsNullOrWhiteSpace(settings.BrowserDebugBrowserName)
+                && InstalledBrowserOptions.Contains(settings.BrowserDebugBrowserName, StringComparer.OrdinalIgnoreCase))
+            {
+                SelectedBrowserName = settings.BrowserDebugBrowserName;
+            }
+            BrowserProfileName = BrowserProfileLabel(settings.BrowserDebugUserDataDir, SelectedBrowserName);
+            loadedBrowserName = SelectedBrowserName;
+            loadedBrowserProfileName = BrowserProfileName;
+            RefreshAgentAccessDirty();
+            // The backend reports "database" now that agent_settings backs
+            // these values; older daemons omit the field entirely.
+            SettingsSourceSummary = string.Equals(settings.Source, "database", StringComparison.OrdinalIgnoreCase)
+                ? "Stored in the agent database — changes apply on the next agent turn, no restart needed."
+                : "Stored by the agent daemon — update the daemon to get database-backed settings.";
+            BrowserAccessSummary = settings.BrowserAccessEnabled
+                ? settings.BrowserAccessMethod == "javascript-events"
+                    ? "JavaScript Events: " + (settings.BrowserJavascriptEventBrowsers.Count > 0
+                        ? string.Join(", ", settings.BrowserJavascriptEventBrowsers)
+                        : "configured browser")
+                    : $"Debug profile: {settings.BrowserDebugBrowserName ?? "browser"}" + (settings.BrowserDebugPort is int port ? $" • port {port}" : string.Empty)
+                : "Disabled";
+            RefreshAgentAccessDirty();
+        }
+
+        private void ApplyProviders(AIProviderListResponse providers)
+        {
+            var selected = SelectedProvider?.Provider;
+            Providers.Clear();
+            foreach (var dto in providers.Providers)
+                Providers.Add(new AIProviderItem(dto));
+            ActiveProvider = providers.ActiveProvider;
+            RuntimeProvider = providers.RuntimeProvider;
+            foreach (var p in Providers) p.IsActive = p.Provider == ActiveProvider;
+            SelectedProvider = Providers.FirstOrDefault(p => p.Provider == selected)
+                ?? Providers.FirstOrDefault(p => p.Provider == ActiveProvider) ?? Providers.FirstOrDefault();
         }
 
         [RelayCommand(CanExecute = nameof(CanSaveProvider))]
@@ -411,30 +424,57 @@ namespace OmniKey.Windows.ViewModels
             if (SelectedProvider is null) return;
             await RunAsync(async () =>
             {
-                var responsesApiEnabled = SelectedProvider.SupportsResponsesApiToggle
+                SetStatus("Saving provider configuration…", StatusKind.Neutral);
+                var item = SelectedProvider;
+                var responsesApiEnabled = item.SupportsResponsesApiToggle
                     ? ResponsesApiEnabledInput
                     : (bool?)null;
                 var result = await _api.SaveAIProviderKeyAsync(
-                    SelectedProvider.Provider,
+                    item.Provider,
                     ApiKeyInput.Trim(),
                     BaseUrlInput.Trim(),
                     responsesApiEnabled);
-                SetStatus(result.Message ?? $"Saved {SelectedProvider.DisplayName} API key.", StatusKind.Positive);
-                await LoadAsync();
+                var dto = item.Dto;
+                dto.IsConfigured = result.IsConfigured ?? true;
+                dto.ApiKeyMasked = result.ApiKeyMasked;
+                dto.BaseUrl = result.BaseUrl;
+                dto.ResponsesApiEnabled = result.ResponsesApiEnabled;
+                item.Replace(dto);
+                if (SelectedProvider == item) ApiKeyInput = string.Empty;
+                SetStatus(result.RestartScheduled == true
+                    ? "Key saved. The daemon is restarting to use it."
+                    : $"Saved {item.DisplayName} API key.", StatusKind.Positive);
             }, "Failed to save provider");
         }
 
         [RelayCommand(CanExecute = nameof(CanActivateProvider))]
         private async Task ActivateProviderAsync()
         {
-            if (SelectedProvider is null) return;
-            await RunAsync(async () =>
+            if (SelectedProvider is null || IsBusy) return;
+            IsBusy = true;
+            var provider = SelectedProvider;
+            try
             {
-                var result = await _api.ActivateAIProviderAsync(SelectedProvider.Provider);
-                ActiveProvider = result.ActiveProvider ?? SelectedProvider.Provider;
-                SetStatus(result.Message ?? $"Activated {SelectedProvider.DisplayName}. Restart scheduled.", StatusKind.Positive);
-                await LoadAsync();
-            }, "Failed to activate provider");
+                SetStatus($"Activating {provider.DisplayName}…", StatusKind.Neutral);
+                await _api.ActivateAIProviderAsync(provider.Provider);
+                SetStatus("Waiting for the daemon to apply the provider change…", StatusKind.Neutral);
+                var state = await _api.WaitForRuntimeProviderAsync(provider.Provider);
+                ApplyProviders(state);
+                ChatModel.Shared.ApplyAgentProvider(state);
+                SetStatus($"{provider.DisplayName} is active.", StatusKind.Positive);
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    var state = await _api.FetchAIProvidersAsync();
+                    ApplyProviders(state);
+                    ChatModel.Shared.ApplyAgentProvider(state);
+                }
+                catch { }
+                SetStatus($"Failed to activate provider: {ex.Message}", StatusKind.Negative);
+            }
+            finally { IsBusy = false; }
         }
 
         [RelayCommand(CanExecute = nameof(CanDeleteProvider))]
@@ -445,7 +485,7 @@ namespace OmniKey.Windows.ViewModels
             {
                 await _api.DeleteAIProviderKeyAsync(SelectedProvider.Provider);
                 SetStatus($"Removed {SelectedProvider.DisplayName} API key.", StatusKind.Positive);
-                await LoadAsync();
+                ApplyProviders(await _api.FetchAIProvidersAsync());
             }, "Failed to remove provider");
         }
 
@@ -457,7 +497,7 @@ namespace OmniKey.Windows.ViewModels
             {
                 var result = await _api.UpdateProviderModelAsync(SelectedProvider.Provider, OpenAiModelInput.Trim());
                 SetStatus(result.Message ?? "OpenAI model updated. Restart scheduled.", StatusKind.Positive);
-                await LoadAsync();
+                ApplyProviders(await _api.FetchAIProvidersAsync());
             }, "Failed to update model");
         }
 
@@ -513,7 +553,16 @@ namespace OmniKey.Windows.ViewModels
                     }
                 }
 
-                await LoadAsync();
+                try
+                {
+                    await RefreshPersistedAgentAccessAsync();
+                    ApplyProviders(await _api.FetchAIProvidersAsync());
+                }
+                catch (Exception ex)
+                {
+                    SetStatus($"Agent access was saved, but reloading it failed: {ex.Message}", StatusKind.Negative);
+                    return;
+                }
             }, "Failed to save agent access");
         }
 
@@ -534,6 +583,7 @@ namespace OmniKey.Windows.ViewModels
 
         private async Task RunAsync(Func<Task> action, string errorPrefix)
         {
+            if (IsBusy) return;
             IsBusy = true;
             try { await action(); }
             catch (Exception ex) { SetStatus($"{errorPrefix}: {ex.Message}", StatusKind.Negative); }

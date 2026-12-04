@@ -106,6 +106,7 @@ namespace OmniKey.Windows
     internal sealed class ChatSessionState
     {
         public List<ChatMessage> Messages { get; set; } = new();
+        public string Draft { get; set; } = "";
         public int TrimmedOlderMessageCount { get; set; }
         public bool HasMoreBefore { get; set; }
         public string? OldestCursor { get; set; }
@@ -139,6 +140,7 @@ namespace OmniKey.Windows
         private string _activeSessionTitle = "New Chat";
         private string? _lastErrorMessage;
         private string _inputText = "";
+        private string? _draftBeforeHotkey;
         private AgentGroupInfo? _selectedGroup;
 
         private ChatModel()
@@ -229,8 +231,8 @@ namespace OmniKey.Windows
             if (model.StartsWith("gpt-", StringComparison.Ordinal))
                 return model.Replace("gpt-", "GPT ", StringComparison.Ordinal);
             if (model.StartsWith("nvidia/", StringComparison.Ordinal)) return model;
-            if (model.Contains("opus",   StringComparison.Ordinal)) return "Opus";
-            if (model.Contains("fable",  StringComparison.Ordinal)) return "Fable";
+            if (model.Contains("opus", StringComparison.Ordinal)) return "Opus";
+            if (model.Contains("fable", StringComparison.Ordinal)) return "Fable";
             if (model.Contains("sonnet", StringComparison.Ordinal)) return "Sonnet";
             return model;
         }
@@ -245,22 +247,7 @@ namespace OmniKey.Windows
             try
             {
                 var response = await _apiClient.FetchAIProvidersAsync();
-                RunOnUi(() =>
-                {
-                    string provider = string.IsNullOrEmpty(response.ActiveProvider)
-                        ? ActiveAIProvider
-                        : response.ActiveProvider;
-                    var options = response.ModelOptions.Count > 0
-                        ? response.ModelOptions
-                        : FallbackAgentModelOptions(provider);
-
-                    ActiveAIProvider = provider;
-                    ActiveAgentModelOptions = options;
-                    ActiveAgentModel = !string.IsNullOrEmpty(response.ActiveModel)
-                        ? response.ActiveModel!
-                        : (options.Count > 0 ? options[0].Id : ActiveAgentModel);
-                    NotifyStateChanged();
-                });
+                ApplyAgentProvider(response);
             }
             catch
             {
@@ -272,6 +259,23 @@ namespace OmniKey.Windows
         /// <summary>Persist a new model for the active provider. Optimistically
         /// updates the pill, then rolls back and surfaces an error if the PATCH
         /// fails — mirrors macOS setAgentModel(_:).</summary>
+        internal void ApplyAgentProvider(AIProviderListResponse response)
+        {
+            RunOnUi(() =>
+            {
+                string provider = response.RuntimeProvider ?? response.ActiveProvider;
+                if (string.IsNullOrEmpty(provider)) return;
+                bool matchesPersisted = provider == response.ActiveProvider;
+                var runtime = response.Providers.FirstOrDefault(p => p.Provider == provider);
+                var options = runtime?.ModelOptions is { Count: > 0 } runtimeOptions ? runtimeOptions
+                    : matchesPersisted && response.ModelOptions.Count > 0 ? response.ModelOptions : FallbackAgentModelOptions(provider);
+                ActiveAIProvider = provider;
+                ActiveAgentModelOptions = options;
+                ActiveAgentModel = runtime?.Model ?? (matchesPersisted ? response.ActiveModel : null) ?? "";
+                NotifyStateChanged();
+            });
+        }
+
         public void SetAgentModel(string modelId)
         {
             if (string.IsNullOrWhiteSpace(modelId)) return;
@@ -296,7 +300,12 @@ namespace OmniKey.Windows
                 RunOnUi(() =>
                 {
                     IsUpdatingAgentModel = false;
-                    ActiveAgentModel = response.ActiveModel ?? response.Model ?? modelId;
+                    if (!string.Equals(ActiveAIProvider, provider, StringComparison.Ordinal))
+                    {
+                        NotifyStateChanged();
+                        return;
+                    }
+                    ActiveAgentModel = modelId;
                     // Null means "server didn't report options" — keep the current
                     // list rather than emptying the picker.
                     if (response.ModelOptions is { Count: > 0 } options)
@@ -309,6 +318,11 @@ namespace OmniKey.Windows
                 RunOnUi(() =>
                 {
                     IsUpdatingAgentModel = false;
+                    if (!string.Equals(ActiveAIProvider, provider, StringComparison.Ordinal))
+                    {
+                        NotifyStateChanged();
+                        return;
+                    }
                     ActiveAgentModel = previousModel;
                     LastErrorMessage = $"Failed to change model: {ex.Message}";
                     NotifyStateChanged();
@@ -558,6 +572,22 @@ namespace OmniKey.Windows
 
         public void StartNewChat()
         {
+            string draft = _draftBeforeHotkey ?? "";
+            _draftBeforeHotkey = null;
+            OpenNewChat(draft);
+        }
+
+        public void PrepareHotkeyDraft(string text)
+        {
+            if (ActiveSessionId is null && InputText == text) return;
+            if (ActiveSessionId is null && !string.IsNullOrWhiteSpace(InputText))
+                _draftBeforeHotkey ??= InputText;
+
+            OpenNewChat(text);
+        }
+
+        private void OpenNewChat(string draft)
+        {
             savePublishedToActiveState();
 
             ActiveSessionId = null;
@@ -568,6 +598,7 @@ namespace OmniKey.Windows
             var fresh = new ChatSessionState();
             _states[PendingNewChatKey] = fresh;
             loadState(fresh);
+            InputText = draft;
 
             DefaultTaskTemplate = null;
             FetchDefaultTaskTemplate();
@@ -584,6 +615,7 @@ namespace OmniKey.Windows
             var state = sessionState(session.Id);
             IsLoadingSessionHistory = !state.IsRunning;
             loadState(state);
+            InputText = state.Draft;
 
             DefaultTaskTemplate = null;
             FetchDefaultTaskTemplate();
@@ -651,11 +683,53 @@ namespace OmniKey.Windows
             _ = DeleteSessionAsync(session);
         }
 
-        public void SendCurrentInput()
+        private readonly HashSet<ChatSessionState> _resolvingSessionInstructions = new();
+
+        public async Task SendCurrentInputAsync()
         {
+            if (_resolvingSessionInstructions.Contains(sessionState(activeStateKey))) return;
             string text = InputText.Trim();
-            if (text.Length == 0)
-                return;
+            if (text.Length == 0) return;
+
+            if (OmniSessionCommand.TryParse(text, out var request))
+            {
+                if (request.Length == 0)
+                {
+                    LastErrorMessage = "Enter a request after /OmniSession.";
+                    return;
+                }
+                if (ActiveSessionId is not null || sessionState(activeStateKey).IsRunning)
+                {
+                    LastErrorMessage = "Open a new chat to start an /OmniSession.";
+                    return;
+                }
+
+                var group = _selectedGroup;
+                var originatingState = sessionState(activeStateKey);
+                if (!_resolvingSessionInstructions.Add(originatingState)) return;
+                try
+                {
+                    if (!await EnsureSubscriptionReadyAsync())
+                    {
+                        LastErrorMessage = "Sign in before starting an /OmniSession.";
+                        return;
+                    }
+                    var templates = await _apiClient.FetchTaskTemplatesAsync();
+                    if (!ReferenceEquals(originatingState, sessionState(activeStateKey)) || ActiveSessionId is not null || !ReferenceEquals(group, _selectedGroup) || InputText.Trim() != text)
+                        return;
+                    DefaultTaskTemplate = templates.FirstOrDefault(t => t.IsDefault && !string.IsNullOrWhiteSpace(t.Instructions))
+                        ?? Program.PromptForDefaultTaskInstructions();
+                    if (!ReferenceEquals(originatingState, sessionState(activeStateKey)) || DefaultTaskTemplate is null || ActiveSessionId is not null ||
+                        !ReferenceEquals(group, _selectedGroup) || InputText.Trim() != text) return;
+                    text = request;
+                }
+                catch (Exception)
+                {
+                    LastErrorMessage = "Couldn't load or save default task instructions. Check the daemon connection and try again.";
+                    return;
+                }
+                finally { _resolvingSessionInstructions.Remove(originatingState); }
+            }
 
             var currentState = sessionState(activeStateKey);
             InputText = "";
@@ -894,18 +968,18 @@ namespace OmniKey.Windows
                     break;
 
                 case SteeringOutcomeKind.CreateContinuation when outcome.Entry is { } applied:
-                {
-                    SteeringBubbleTransition.ApplyAck(findMessage(sessionSt, applied.UserMessageId), outcome.Kind);
-                    int userIndex = sessionSt.Messages.FindIndex(m => m.Id == applied.UserMessageId);
-                    var continuation = ChatMessage.Assistant();
-                    sessionSt.Messages.Insert(
-                        userIndex >= 0 ? userIndex + 1 : sessionSt.Messages.Count,
-                        continuation);
-                    sessionSt.Steering.AttachContinuation(applied, continuation.Id);
-                    clearResolvedUnconfirmedBanner(sessionSt);
-                    publishSteering(sessionSt);
-                    break;
-                }
+                    {
+                        SteeringBubbleTransition.ApplyAck(findMessage(sessionSt, applied.UserMessageId), outcome.Kind);
+                        int userIndex = sessionSt.Messages.FindIndex(m => m.Id == applied.UserMessageId);
+                        var continuation = ChatMessage.Assistant();
+                        sessionSt.Messages.Insert(
+                            userIndex >= 0 ? userIndex + 1 : sessionSt.Messages.Count,
+                            continuation);
+                        sessionSt.Steering.AttachContinuation(applied, continuation.Id);
+                        clearResolvedUnconfirmedBanner(sessionSt);
+                        publishSteering(sessionSt);
+                        break;
+                    }
 
                 case SteeringOutcomeKind.Rejected when outcome.Entry is { } rejected:
                     rejectSteering(sessionSt, rejected, outcome.Reason);
@@ -1035,6 +1109,7 @@ namespace OmniKey.Windows
             var state = sessionState(activeStateKey);
             state.Messages = new List<ChatMessage>(Messages);
             state.TrimmedOlderMessageCount = TrimmedOlderMessageCount;
+            state.Draft = InputText;
         }
 
         private void loadState(ChatSessionState state)

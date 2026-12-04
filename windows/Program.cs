@@ -2,6 +2,7 @@ using System;
 using System.Windows;
 using System.Windows.Controls;
 using OmniKey.Windows.Views;
+using OmniKey.Windows.Views.Pages;
 
 namespace OmniKey.Windows
 {
@@ -108,6 +109,35 @@ namespace OmniKey.Windows
 
         /// <summary>Convenience generic for type-safe page navigation.</summary>
         public static void ShowMainWindow<TPage>() where TPage : Page => ShowMainWindow(typeof(TPage));
+
+        internal static TaskTemplateDto? PromptForDefaultTaskInstructions() => _wpfApp?.Dispatcher.Invoke(() =>
+        {
+            var page = new TaskInstructionsPage();
+            var dialog = new Window
+            {
+                Title = "Choose default task instructions to continue",
+                Owner = _mainWindow?.IsVisible == true ? _mainWindow : null,
+                WindowStartupLocation = _mainWindow?.IsVisible == true
+                    ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
+                Width = 680,
+                Height = Math.Min(720, SystemParameters.WorkArea.Height),
+            };
+            var layout = new DockPanel();
+            var cancel = new Button { Content = "Cancel task", IsCancel = true, Margin = new Thickness(12) };
+            DockPanel.SetDock(cancel, Dock.Bottom);
+            layout.Children.Add(cancel);
+            layout.Children.Add(page);
+            dialog.Content = layout;
+            page.ValidDefaultSaved += Confirm;
+            TaskTemplateDto? saved = null;
+            try { return dialog.ShowDialog() == true ? saved : null; }
+            finally { page.ValidDefaultSaved -= Confirm; }
+            void Confirm(TaskTemplateDto template)
+            {
+                saved = template;
+                dialog.DialogResult = true;
+            }
+        });
 
         public static void NotifyAuthorizationSucceeded() => AuthorizationSucceeded?.Invoke();
     }

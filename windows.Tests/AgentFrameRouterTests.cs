@@ -5,7 +5,7 @@ using Xunit;
 namespace OmniKey.Windows.Tests
 {
     /// <summary>
-    /// Both Windows agent consumers route every received frame through
+    /// Windows Agent Chat routes every received frame through
     /// <see cref="AgentFrameRouter"/>. These tests pin that Skills notices
     /// (valid, duplicate, null or malformed) are consumed before any shell or
     /// final-answer parsing, and that ordinary frames keep their pre-Skills
@@ -30,16 +30,14 @@ namespace OmniKey.Windows.Tests
 
         [Theory]
         [MemberData(nameof(NoticeFrames))]
-        public void NoticesAreConsumedFirstByBothRunners(string raw)
+        public void NoticesAreConsumedBeforeChatFrames(string raw)
         {
-            var hotkey = AgentFrameRouter.ForHotkey(raw, new SkillStatusTracker());
             var chat = AgentFrameRouter.ForChat(raw, new SkillStatusTracker());
 
-            Assert.Equal(AgentFrameKind.SkillNotice, hotkey.Kind);
             Assert.Equal(AgentFrameKind.SkillNotice, chat.Kind);
-            Assert.Null(hotkey.Message);
-            Assert.Equal("", hotkey.Text);
-            if (hotkey.Display is { } d)
+            Assert.Null(chat.Message);
+            Assert.Equal("", chat.Text);
+            if (chat.Display is { } d)
             {
                 Assert.DoesNotContain("Remove-Item", d);
                 Assert.DoesNotContain("pwned", d);
@@ -63,7 +61,6 @@ namespace OmniKey.Windows.Tests
         [InlineData("[\"<final_answer>x</final_answer>\"]")]
         public void UndecodableFramesAreIgnored(string raw)
         {
-            Assert.Equal(AgentFrameKind.Ignored, AgentFrameRouter.ForHotkey(raw, new SkillStatusTracker()).Kind);
             Assert.Equal(AgentFrameKind.Ignored, AgentFrameRouter.ForChat(raw, new SkillStatusTracker()).Kind);
         }
 
@@ -72,32 +69,7 @@ namespace OmniKey.Windows.Tests
             ",\"is_terminal_output\":false,\"is_error\":false" + extra + "}";
 
         [Fact]
-        public void HotkeyOrdinaryFramesKeepExistingHandling()
-        {
-            var t = new SkillStatusTracker();
-
-            var shell = AgentFrameRouter.ForHotkey(Msg("Listing.<shell_script>dir</shell_script><final_answer>x</final_answer>"), t);
-            Assert.Equal(AgentFrameKind.ShellScript, shell.Kind);
-            Assert.Equal("dir", shell.Text);
-            Assert.Equal("Listing.dirx", shell.Display);
-
-            var final = AgentFrameRouter.ForHotkey(Msg("<final_answer>\nDone.\n</final_answer>"), t);
-            Assert.Equal(AgentFrameKind.FinalAnswer, final.Kind);
-            Assert.Equal("Done.", final.Text);
-
-            var implicitFinal = AgentFrameRouter.ForHotkey(Msg("Plain answer"), t);
-            Assert.Equal(AgentFrameKind.ImplicitFinalAnswer, implicitFinal.Kind);
-            Assert.Equal("Plain answer", implicitFinal.Text);
-
-            var terminalEcho = AgentFrameRouter.ForHotkey(Msg("[terminal success] ok"), t);
-            Assert.Null(terminalEcho.Display);
-
-            Assert.Equal(AgentFrameKind.WebCall, AgentFrameRouter.ForHotkey(Msg("<final_answer>no</final_answer>", ",\"is_web_call\":true"), t).Kind);
-            Assert.Equal(AgentFrameKind.McpCall, AgentFrameRouter.ForHotkey(Msg("Tool: x", ",\"is_mcp_call\":true"), t).Kind);
-        }
-
-        [Fact]
-        public void HotkeyBlockedSequenceFailsInsteadOfProducingAnAnswer()
+        public void ChatBlockedSequenceFailsInsteadOfProducingAnAnswer()
         {
             var t = new SkillStatusTracker();
             string blocked = SkillNoticeTests.Frame(
@@ -105,20 +77,20 @@ namespace OmniKey.Windows.Tests
                 "Skills could not be applied.");
             string terminal = "{\"session_id\":\"s1\",\"sender\":\"agent\",\"content\":\"<final_answer>\\nToo many skills matched. Use fewer keywords or disable some skills.\\n</final_answer>\",\"is_terminal_output\":false,\"is_error\":true}";
 
-            var notice = AgentFrameRouter.ForHotkey(blocked, t);
+            var notice = AgentFrameRouter.ForChat(blocked, t);
             Assert.Equal(AgentFrameKind.SkillNotice, notice.Kind);
             Assert.Equal("Skills could not be applied: Too many skills matched. Use fewer keywords or disable some skills.", notice.Display);
 
-            var failure = AgentFrameRouter.ForHotkey(terminal, t);
+            var failure = AgentFrameRouter.ForChat(terminal, t);
             Assert.Equal(AgentFrameKind.Failure, failure.Kind);
             Assert.Equal("Too many skills matched. Use fewer keywords or disable some skills.", failure.Text);
             Assert.Null(failure.Display);
         }
 
         [Fact]
-        public void HotkeyErrorFrameWithShellAndFinalNeverRunsTheShell()
+        public void ChatErrorFrameWithShellAndFinalNeverRunsTheShell()
         {
-            var a = AgentFrameRouter.ForHotkey(
+            var a = AgentFrameRouter.ForChat(
                 Msg("<shell_script>whoami</shell_script><final_answer>**Error:** failed</final_answer>").Replace("\"is_error\":false", "\"is_error\":true"),
                 new SkillStatusTracker());
             Assert.Equal(AgentFrameKind.Failure, a.Kind);
@@ -126,10 +98,19 @@ namespace OmniKey.Windows.Tests
         }
 
         [Fact]
-        public void HotkeyErrorWithoutFinalKeepsExistingImplicitHandling()
+        public void ChatErrorWithoutFinalEndsTurn()
         {
-            var a = AgentFrameRouter.ForHotkey(Msg("Unauthorized").Replace("\"is_error\":false", "\"is_error\":true"), new SkillStatusTracker());
-            Assert.Equal(AgentFrameKind.ImplicitFinalAnswer, a.Kind);
+            var a = AgentFrameRouter.ForChat(Msg("Unauthorized").Replace("\"is_error\":false", "\"is_error\":true"), new SkillStatusTracker());
+            Assert.Equal(AgentFrameKind.Failure, a.Kind);
+            Assert.Equal("Unauthorized", a.Text);
+        }
+
+        [Fact]
+        public void FailedToolActivityDoesNotEndTheChatTurn()
+        {
+            string frame = Msg("Tool option is unavailable.", ",\"activity_id\":\"tool-1\"")
+                .Replace("\"is_error\":false", "\"is_error\":true");
+            Assert.Equal(AgentFrameKind.AgentText, AgentFrameRouter.ForChat(frame, new SkillStatusTracker()).Kind);
         }
 
         [Fact]
@@ -159,9 +140,6 @@ namespace OmniKey.Windows.Tests
             Assert.Equal(AgentFrameKind.WebCall, AgentFrameRouter.ForChat(Msg("web", ",\"is_web_call\":true"), t).Kind);
             Assert.Equal(AgentFrameKind.McpCall, AgentFrameRouter.ForChat(Msg("mcp", ",\"is_mcp_call\":true"), t).Kind);
 
-            // Chat error finals are unchanged: they are shown as the turn's answer.
-            var chatError = AgentFrameRouter.ForChat(Msg("<final_answer>Skills could not be applied.</final_answer>").Replace("\"is_error\":false", "\"is_error\":true"), t);
-            Assert.Equal(AgentFrameKind.FinalAnswer, chatError.Kind);
         }
 
         [Fact]

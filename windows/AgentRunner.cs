@@ -5,190 +5,13 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using OmniKey.Windows.Skills;
 
 namespace OmniKey.Windows
 {
     internal static partial class AgentRunner
     {
-        // Tracks the active WebSocket so CancelCurrentSession() can abort it
-        // immediately, mirroring macOS AgentSessionState.cancelCurrentSession().
-        private static volatile ClientWebSocket? _activeWebSocket;
-
-        /// Abort the currently running agent session (WebSocket + shell process).
-        /// Called from the Cancel button in AgentThinkingForm.
-        public static void CancelCurrentSession()
-        {
-            var ws = _activeWebSocket;
-            if (ws != null)
-            {
-                try { ws.Abort(); }
-                catch { }
-            }
-        }
-
         public static bool ContainsAgentDirective(string text) =>
             text.IndexOf("@omniAgent", StringComparison.OrdinalIgnoreCase) >= 0;
-
-        /// Run a complete agent session.
-        /// Updates the AgentThinkingForm during execution.
-        /// Returns the final answer text on success.
-        public static async Task<string> RunAgentSessionAsync(
-            string originalText,
-            IAgentSession thinkingForm,
-            CancellationToken ct,
-            string? selectedSessionId = null)
-        {
-            // Mirror macOS: if a JWT already exists use it with allowReauth:true so
-            // an expired token is transparently refreshed on 401/403.  If we had to
-            // activate upfront there is no point retrying with the brand-new token,
-            // so pass allowReauth:false to avoid an infinite re-auth loop.
-            bool hadToken = !string.IsNullOrEmpty(SubscriptionManager.Instance.JwtToken);
-            if (!hadToken)
-            {
-                bool ok = await SubscriptionManager.Instance.ReactivateStoredKeyIfNeededAsync();
-                if (!ok)
-                    throw new InvalidOperationException("Subscription is not active.");
-            }
-
-            return await ConnectAndRunAsync(
-                originalText,
-                thinkingForm,
-                ct,
-                allowReauth: hadToken,
-                selectedSessionId: selectedSessionId);
-        }
-
-        private static async Task<string> ConnectAndRunAsync(
-            string originalText,
-            IAgentSession thinkingForm,
-            CancellationToken ct,
-            bool allowReauth,
-            string? selectedSessionId)
-        {
-            string wsUrl = MakeWebSocketUrl();
-            string jwt = SubscriptionManager.Instance.JwtToken ?? "";
-
-            using var ws = new ClientWebSocket();
-            ws.Options.SetRequestHeader("Authorization", $"Bearer {jwt}");
-
-            // Register this WebSocket as the active one so CancelCurrentSession()
-            // can abort it immediately (mirrors macOS AgentSessionState).
-            _activeWebSocket = ws;
-            try
-            {
-                await ws.ConnectAsync(new Uri(wsUrl), ct);
-            }
-            catch (WebSocketException ex) when (
-                (ex.Message.Contains("401") || ex.Message.Contains("403")) && allowReauth)
-            {
-                _activeWebSocket = null;
-                bool ok = await SubscriptionManager.Instance.ReactivateStoredKeyIfNeededAsync();
-                if (!ok) throw new InvalidOperationException("Subscription is not active.");
-                return await ConnectAndRunAsync(
-                    originalText,
-                    thinkingForm,
-                    ct,
-                    allowReauth: false,
-                    selectedSessionId: selectedSessionId);
-            }
-
-            string sessionId = string.IsNullOrWhiteSpace(selectedSessionId)
-                ? Guid.NewGuid().ToString()
-                : selectedSessionId;
-
-            // Send initial message. supports_skill_status: this receive loop
-            // routes every frame through AgentFrameRouter, which consumes
-            // skill_status notices before any shell/final parsing.
-            var initial = new AgentMessage
-            {
-                session_id = sessionId,
-                sender = "client",
-                content = originalText,
-                is_terminal_output = false,
-                is_error = false,
-                supports_skill_status = true,
-            };
-
-            await SendMessageAsync(ws, initial, ct);
-
-            // Fresh per run: notice dedup never survives a new run.
-            var skillTracker = new SkillStatusTracker();
-
-            // Receive loop
-            while (ws.State == WebSocketState.Open && !ct.IsCancellationRequested)
-            {
-                string? raw = await ReceiveTextAsync(ws, ct);
-                if (raw == null) break;
-
-                var action = AgentFrameRouter.ForHotkey(raw, skillTracker);
-                switch (action.Kind)
-                {
-                    case AgentFrameKind.SkillNotice:
-                        // Live-only, literal text. Never executed, never final.
-                        if (action.Display is { Length: > 0 } notice)
-                        {
-                            if (thinkingForm is ISkillNoticeSink sink) sink.AppendSkillNotice(notice);
-                            else thinkingForm.AppendAgentMessage(notice);
-                        }
-                        continue;
-
-                    case AgentFrameKind.Ignored:
-                        continue;
-
-                    // Web call notification: show it in the thinking window and
-                    // keep listening — this is not a final answer (mirrors macOS).
-                    case AgentFrameKind.WebCall:
-                        thinkingForm.AppendWebCall(action.Text);
-                        continue;
-
-                    // MCP tool call notification: show in thinking window and keep listening.
-                    case AgentFrameKind.McpCall:
-                        thinkingForm.AppendMcpCall(action.Text);
-                        continue;
-
-                    // Terminal error frame (e.g. a blocked Skills input): fail
-                    // the run so it is shown as an error, never as the answer.
-                    case AgentFrameKind.Failure:
-                        _activeWebSocket = null;
-                        await CloseWebSocketAsync(ws);
-                        throw new InvalidOperationException(action.Text);
-                }
-
-                // Show the message in the thinking window (not terminal output)
-                if (action.Display is { } displayText)
-                    thinkingForm.AppendAgentMessage(displayText);
-
-                // Execute <shell_script> if present
-                if (action.Kind == AgentFrameKind.ShellScript)
-                {
-                    var (output, exitCode) = await ExecuteShellAsync(action.Text, ct);
-
-                    string statusLabel = exitCode == 0 ? "success" : $"error (exit code: {exitCode})";
-                    thinkingForm.AppendTerminalOutput($"[terminal {statusLabel}]\n{output}");
-
-                    var reply = new AgentMessage
-                    {
-                        session_id = action.Message?.session_id ?? sessionId,
-                        sender = "client",
-                        content = output,
-                        is_terminal_output = true,
-                        is_error = exitCode != 0
-                    };
-
-                    await SendMessageAsync(ws, reply, ct);
-                    continue;
-                }
-
-                // <final_answer>, or implicit final answer (no tags)
-                _activeWebSocket = null;
-                await CloseWebSocketAsync(ws);
-                return action.Text;
-            }
-
-            _activeWebSocket = null;
-            throw new OperationCanceledException("Agent session ended without a final answer.");
-        }
 
         internal static async Task SendMessageAsync(ClientWebSocket ws, AgentMessage msg, CancellationToken ct)
         {
@@ -214,7 +37,7 @@ namespace OmniKey.Windows
 
                 if (result.MessageType == WebSocketMessageType.Close)
                 {
-                    await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "", CancellationToken.None);
+                    await ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "", ct);
                     return null;
                 }
 
@@ -225,12 +48,12 @@ namespace OmniKey.Windows
             }
         }
 
-        internal static async Task CloseWebSocketAsync(ClientWebSocket ws)
+        internal static async Task CloseWebSocketAsync(ClientWebSocket ws, CancellationToken ct)
         {
             try
             {
                 if (ws.State == WebSocketState.Open)
-                    await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "", CancellationToken.None);
+                    await ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "", ct);
             }
             catch { }
         }

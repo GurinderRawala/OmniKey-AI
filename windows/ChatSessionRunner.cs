@@ -230,7 +230,7 @@ namespace OmniKey.Windows
                 }
                 catch (Exception ex)
                 {
-                    if (handle.TakeWasCancelledByUser() || ex is OperationCanceledException)
+                    if (handle.TakeWasCancelledByUser())
                         DeliverError(new OperationCanceledException("Chat turn cancelled."));
                     else
                         DeliverError(ex);
@@ -345,7 +345,7 @@ namespace OmniKey.Windows
                         if (handle.IsCancelledByUser)
                             throw new OperationCanceledException("Chat turn cancelled.");
 
-                        throw new OperationCanceledException("Agent session ended without a final answer.");
+                        throw new InvalidOperationException("The agent connection closed before returning a final answer.");
                     }
 
                     var action = AgentFrameRouter.ForChat(raw, skillTracker);
@@ -398,11 +398,17 @@ namespace OmniKey.Windows
                             onBlock(new ChatBlock(ChatBlockKind.McpCall, action.Text));
                             continue;
 
+                        case AgentFrameKind.Failure:
                         case AgentFrameKind.FinalAnswer:
+                            if (string.IsNullOrWhiteSpace(action.Text))
+                                throw new InvalidOperationException("The agent returned an empty answer.");
                             await liveDiff.CompleteAsync();
                             if (msg?.session_diff is { IsViewable: true } savedDiff)
                                 onBlock(new ChatBlock(ChatBlockKind.SessionDiff, "", savedDiff));
-                            await AgentRunner.CloseWebSocketAsync(ws);
+                            await AgentRunner.CloseWebSocketAsync(ws, cts.Token);
+                            if (action.Kind == AgentFrameKind.Failure)
+                                throw new InvalidOperationException(action.Text);
+                            cts.Token.ThrowIfCancellationRequested();
                             onFinal(action.Text);
                             return;
                     }
@@ -462,7 +468,7 @@ namespace OmniKey.Windows
                 if (handle.IsCancelledByUser)
                     throw new OperationCanceledException("Chat turn cancelled.");
 
-                throw new OperationCanceledException("Agent session ended without a final answer.");
+                throw new InvalidOperationException("The agent connection closed before returning a final answer.");
             }
             finally
             {

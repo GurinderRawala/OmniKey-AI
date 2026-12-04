@@ -83,12 +83,16 @@ OmniKey AI $APP_VERSION – Windows ($Runtime)
 
 What's new in $APP_VERSION
 --------------------------
-- Resizable right-hand diff panel with file search and expand/collapse-all.
-- Open diffs explicitly from Changes cards; completed snapshots remain accessible.
-- Correct Windows capture metadata; retain useful captures on partial failures.
-- Per-group session paging, compact tool history, and running-session heartbeat.
-- Consistent prompt editors and user-message copy actions inside chat cards.
-- Preserve chat layout on send and constrain multiline session/model labels.
+- Wait for a healthy local daemon during onboarding instead of treating slow startup as a failed installation.
+- Reuse the configured daemon and retry local sign-in with Check Daemon without duplicate services or losing the selected port.
+- Install NSSM non-interactively in machine scope and show actionable elevated-terminal recovery instructions.
+- Keep successful sign-in active when an older startup activation finishes later.
+- Align provider settings and model choices with the running daemon; ignore stale responses and distinguish saved settings from reload failures.
+- Prompt for missing default task instructions, then resume Ctrl+T or /OmniSession requests; reject blank instructions and surface lookup failures.
+- Keep pending /OmniSession work isolated to its originating chat without blocking sends in other chats.
+- Open a fresh Agent Chat draft for Ctrl+T with @omniAgent without submitting it or overwriting existing drafts.
+- Start sidebar groups collapsed, preserve manual expansion choices, and keep the active conversation open.
+- Improve session-history and tool-activity handling, Markdown editor binding, and task-instruction error recovery.
 
 Updates
 -------

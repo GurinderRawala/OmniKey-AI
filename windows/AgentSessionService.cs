@@ -6,7 +6,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
-using Microsoft.Win32;
 
 namespace OmniKey.Windows
 {
@@ -27,6 +26,9 @@ namespace OmniKey.Windows
 
         public string Id { get; set; } = "";
         public string Title { get; set; } = "";
+        [JsonIgnore]
+        public string PickerLabel => string.IsNullOrEmpty(Id) ? Title :
+            $"{Title} · {Turns} turns · {RemainingContextTokens:N0} tokens remaining";
         public string Platform { get; set; } = "";
         public bool IsPinned { get; set; }
         public int Turns { get; set; }
@@ -81,48 +83,6 @@ namespace OmniKey.Windows
         [System.Text.Json.Serialization.JsonIgnore]
         public string DisplayName =>
             string.IsNullOrEmpty(GroupName) ? "Select project" : GroupName;
-    }
-
-    internal sealed class AgentSessionSelection
-    {
-        public string? SessionId { get; init; }
-        public string SessionTitle { get; init; } = "New Session";
-    }
-
-    internal static class AgentSessionPreferences
-    {
-        public const string NewSessionSentinel = "__new_session__";
-
-        private const string RegSubKey = @"SOFTWARE\OmniKeyAI";
-        private const string RegValueName = "AgentDefaultSessionId";
-
-        public static string? ReadDefaultSessionId()
-        {
-            try
-            {
-                using var key = Registry.CurrentUser.OpenSubKey(RegSubKey);
-                string? value = key?.GetValue(RegValueName) as string;
-                return string.IsNullOrWhiteSpace(value) ? null : value;
-            }
-            catch
-            {
-                return null;
-            }
-        }
-
-        public static void WriteDefaultSessionId(string? value)
-        {
-            try
-            {
-                using var key = Registry.CurrentUser.CreateSubKey(RegSubKey);
-                key.SetValue(RegValueName, value ?? "");
-            }
-            catch
-            {
-            }
-        }
-
-        public static void ClearDefaultSessionId() => WriteDefaultSessionId(null);
     }
 
     internal static class AgentSessionService

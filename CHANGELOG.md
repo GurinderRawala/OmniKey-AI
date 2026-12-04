@@ -1,5 +1,26 @@
 # Changelog
 
+## Windows 1.22.1 · CLI/API 1.8.28 - 2026-12-04
+
+### Fixed
+- Wait for a healthy local daemon during onboarding instead of treating slow startup as a failed installation.
+- Reuse the configured daemon and retry local sign-in with Check Daemon without duplicate services or losing the selected port.
+- Install NSSM non-interactively in machine scope and show actionable elevated-terminal recovery instructions.
+- Keep successful sign-in active when an older startup activation finishes later.
+- Align provider settings and model choices with the running daemon; ignore stale responses and distinguish saved settings from reload failures.
+- Prompt for missing default task instructions, then resume Ctrl+T or /OmniSession requests; reject blank instructions and surface lookup failures.
+- Keep pending /OmniSession work isolated to its originating chat without blocking sends in other chats.
+
+### Improved
+- Open a fresh Agent Chat draft for Ctrl+T with @omniAgent without submitting it or overwriting existing drafts.
+- Start sidebar groups collapsed, preserve manual expansion choices, and keep the active conversation open.
+- Improve session-history and tool-activity handling, Markdown editor binding, and task-instruction error recovery.
+
+### Release
+- Rebuilt Windows 1.22.1 self-contained win-x64 ZIP with matching update metadata and expanded bundled release notes.
+- CLI/API versions are both 1.8.28; macOS remains 1.9.27 (build 89).
+- Windows packaging remains unsigned under the existing release convention.
+
 ## macOS 1.9.27 (build 89) · CLI/API 1.8.27 — 2026-12-03
 
 ### Fixed

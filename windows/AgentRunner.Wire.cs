@@ -62,6 +62,8 @@ namespace OmniKey.Windows
             public bool? is_image_rendering { get; set; }
             public bool? is_mcp_call { get; set; }
             public bool? is_steering { get; set; }
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public string? activity_id { get; set; }
             public string platform { get; set; } = "windows";
             // Project group selected in the composer. Sent on the initial
             // outbound message; the backend stamps the new session with it
