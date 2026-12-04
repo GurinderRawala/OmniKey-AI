@@ -23,6 +23,7 @@ namespace OmniKey.Windows
         private readonly ApiClient _apiClient = new();
         private bool _isProcessing;
         private bool _isAuthorized;
+        private int _authorizationVersion;
         private ToolStripMenuItem? _statusMenuItem;
         private ToastWindow? _toast;
         private ToastWindow? _resultToast;
@@ -93,7 +94,10 @@ namespace OmniKey.Windows
             if (!TermsAcceptance.HasAcceptedCurrent && !ShowTermsForm())
                 return;
 
-            if (await SelfHostedBootstrap.ShouldShowFirstRunOnboardingAsync())
+            int authorizationVersion = _authorizationVersion;
+            bool needsOnboarding = await SelfHostedBootstrap.ShouldShowFirstRunOnboardingAsync();
+            if (authorizationVersion != _authorizationVersion) return;
+            if (needsOnboarding)
             {
                 _isAuthorized = false;
                 UpdateStatus("Setup required");
@@ -109,6 +113,7 @@ namespace OmniKey.Windows
                 // ready yet — the agent will retry on first use).
                 UpdateStatus("Activating\u2026 (self-hosted)");
                 bool ok = await SubscriptionManager.Instance.ActivateStoredKeyAsync();
+                if (authorizationVersion != _authorizationVersion) return;
                 _isAuthorized = ok;
                 UpdateStatus(ok ? "Active (self-hosted)" : "Local sign-in required");
                 if (!ok) Program.ShowMainWindow<LicensePage>();
@@ -119,6 +124,7 @@ namespace OmniKey.Windows
             {
                 UpdateStatus("Activating\u2026");
                 bool ok = await SubscriptionManager.Instance.ActivateStoredKeyAsync();
+                if (authorizationVersion != _authorizationVersion) return;
                 if (ok)
                 {
                     _isAuthorized = true;
@@ -181,6 +187,7 @@ namespace OmniKey.Windows
                 return;
             }
 
+            _authorizationVersion++;
             _isAuthorized = true;
             UpdateStatus(ApiClient.IsSelfHosted ? "Active (self-hosted)" : "Active");
         }

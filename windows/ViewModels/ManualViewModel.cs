@@ -109,7 +109,7 @@ namespace OmniKey.Windows.ViewModels
                 "What the agent can do:\n" +
                 "• Run terminal commands to gather context (e.g. read files, check git status, run tests).\n" +
                 "• Search the web for real-time information using your configured search provider.\n" +
-                "• Combine results from both sources to produce a final answer, which is pasted back in place.\n\n" +
+                "• Combine results into a final answer. Results under two minutes paste into the original safe selection; otherwise Text is ready opens your retained result.\n\n" +
                 "If you have Task Instructions configured, the agent combines those with your @omniAgent " +
                 "instructions to tailor its behavior to your role and preferences.\n\n" +
                 "Note: The agent runs with the same permissions as your Windows user account. It cannot " +

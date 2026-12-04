@@ -113,6 +113,10 @@ internal static class AgentWorkflowSmoke
             target = AgentPasteTarget.Capture(handle);
             Require(!target.TryPasteAsync("late result", TimeSpan.FromSeconds(120)).GetAwaiter().GetResult(), "native two-minute completion never pastes");
             Require(editor.Text == "generated result", "late completion leaves target untouched");
+            Clipboard.SetText("clipboard sentinel");
+            paste = target.TryPasteAsync("deadline result", TimeSpan.FromSeconds(119.95));
+            while (!paste.IsCompleted) pump();
+            Require(!paste.GetAwaiter().GetResult() && Clipboard.GetText() == "clipboard sentinel", "deadline crossing leaves clipboard unchanged");
             editor.Select(0, 1);
             paste = target.TryPasteAsync("wrong selection", TimeSpan.FromSeconds(1));
             while (!paste.IsCompleted) pump();

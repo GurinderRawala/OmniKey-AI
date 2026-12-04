@@ -108,4 +108,15 @@ public sealed class ReviewRegressionTests
         string daemon = File.ReadAllText(Path.Combine(Root(), "cli", "src", "daemon.ts"));
         Assert.Contains("--scope machine --force", daemon);
     }
+    [Fact]
+    public void StartupAuthCannotOverrideNewerAuthorization()
+    {
+        string hotkey = File.ReadAllText(Path.Combine(Root(), "windows", "HotkeyForm.cs"));
+        Assert.Contains("_authorizationVersion++;", hotkey);
+        Assert.Contains("int authorizationVersion = _authorizationVersion;", hotkey);
+        Assert.Equal(3, hotkey.Split("if (authorizationVersion != _authorizationVersion) return;").Length - 1);
+        string paste = File.ReadAllText(Path.Combine(Root(), "windows", "AgentPasteTarget.cs"));
+        Assert.Contains("GetClipboardSequenceNumber() == ownedClipboardSequence", paste);
+        Assert.Contains("if (!pasted", paste);
+    }
 }

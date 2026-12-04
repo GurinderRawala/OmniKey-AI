@@ -32,6 +32,9 @@ internal sealed class AgentPasteTarget
     internal static AgentPasteTarget Capture(IntPtr window) => new(window);
     internal async Task<bool> TryPasteAsync(string result, TimeSpan elapsed)
     {
+        IDataObject? previousClipboard = null;
+        uint ownedClipboardSequence = 0;
+        bool pasted = false;
         try
         {
             var deliveryStarted = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -51,15 +54,33 @@ internal sealed class AgentPasteTarget
             if (ranges.Length != 1 || ranges[0].CompareEndpoints(TextPatternRangeEndpoint.Start, _selection!, TextPatternRangeEndpoint.Start) != 0
                 || ranges[0].CompareEndpoints(TextPatternRangeEndpoint.End, _selection!, TextPatternRangeEndpoint.End) != 0
                 || ranges[0].GetText(-1) != _text) return false;
+            if (!AgentCompletionPolicy.CanAutoPaste(elapsed + System.Diagnostics.Stopwatch.GetElapsedTime(deliveryStarted), true, true)) return false;
+            previousClipboard = Clipboard.GetDataObject();
             Clipboard.SetText(result);
+            ownedClipboardSequence = GetClipboardSequenceNumber();
             // No await between the final foreground check and paste.
             if (GetForegroundWindow() != _window ||
                 !AgentCompletionPolicy.CanAutoPaste(elapsed + System.Diagnostics.Stopwatch.GetElapsedTime(deliveryStarted), true, true)) return false;
             SendKeys.SendWait("^v");
+            pasted = true;
             return true;
         }
         catch { return false; }
+        finally
+        {
+            // Never overwrite a clipboard update made by the user or another app.
+            if (!pasted && ownedClipboardSequence != 0 && GetClipboardSequenceNumber() == ownedClipboardSequence)
+            {
+                try
+                {
+                    if (previousClipboard != null) Clipboard.SetDataObject(previousClipboard, true);
+                    else Clipboard.Clear();
+                }
+                catch { /* The result remains available on the session page. */ }
+            }
+        }
     }
+    [DllImport("user32.dll")] private static extern uint GetClipboardSequenceNumber();
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr window);
