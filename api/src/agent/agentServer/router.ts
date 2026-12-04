@@ -107,8 +107,11 @@ export function createAgentRouter(): express.Router {
     const { subscription, logger: log } = res.locals;
     const rawOffset = req.query.offset;
     const offset = rawOffset === undefined ? 0 : Number(rawOffset);
-    if ((rawOffset !== undefined && (typeof rawOffset !== 'string' || !/^\d+$/.test(rawOffset))) ||
-        !Number.isSafeInteger(offset) || offset > 2_147_483_647) {
+    if (
+      (rawOffset !== undefined && (typeof rawOffset !== 'string' || !/^\d+$/.test(rawOffset))) ||
+      !Number.isSafeInteger(offset) ||
+      offset > 2_147_483_647
+    ) {
       return res.status(400).json({ error: 'Invalid session offset' });
     }
 
@@ -121,7 +124,10 @@ export function createAgentRouter(): express.Router {
             // Hide the internal grouping-cron helper sessions.
             id: { [Op.notLike]: `${GROUPING_SESSION_PREFIX}%` },
           },
-          order: [['last_active_at', 'DESC'], ['id', 'DESC']],
+          order: [
+            ['last_active_at', 'DESC'],
+            ['id', 'DESC'],
+          ],
           offset,
           limit: 50,
           attributes: [

@@ -73,19 +73,27 @@ describe('agent session metadata routes', () => {
     expect(response.status).toBe(200);
     expect(response.headers['x-omnikey-session-paging']).toBe('1');
     expect(response.body.map((session: { id: string }) => session.id)).toEqual(['older-session']);
-    expect(mocks.findAll).toHaveBeenCalledWith(expect.objectContaining({
-      where: expect.objectContaining({ subscriptionId: 'subscription-1' }),
-      offset: 50,
-      limit: 50,
-      order: [['last_active_at', 'DESC'], ['id', 'DESC']],
-    }));
+    expect(mocks.findAll).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ subscriptionId: 'subscription-1' }),
+        offset: 50,
+        limit: 50,
+        order: [
+          ['last_active_at', 'DESC'],
+          ['id', 'DESC'],
+        ],
+      }),
+    );
   });
 
-  it.each(['-1', '1.5', '2147483648', '0&offset=50'])('rejects invalid session offset %s', async (offset) => {
-    const response = await request(app()).get(`/api/agent/sessions?offset=${offset}`);
-    expect(response.status).toBe(400);
-    expect(mocks.findAll).not.toHaveBeenCalled();
-  });
+  it.each(['-1', '1.5', '2147483648', '0&offset=50'])(
+    'rejects invalid session offset %s',
+    async (offset) => {
+      const response = await request(app()).get(`/api/agent/sessions?offset=${offset}`);
+      expect(response.status).toBe(400);
+      expect(mocks.findAll).not.toHaveBeenCalled();
+    },
+  );
 
   it('trims and persists a renamed title without changing identity', async () => {
     const session = {

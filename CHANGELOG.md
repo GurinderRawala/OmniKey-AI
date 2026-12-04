@@ -1,5 +1,12 @@
 # Changelog
 
+## Windows 1.22.3 - 2026-12-04
+
+### Fixed
+- Fix the light-mode flash when opening diffs, make collapse and expand work on the first click, and improve the file search layout.
+- Keep session history visible on refresh failures and make older sessions reachable.
+- Render large diffs and distinguish empty changes from failed captures.
+
 ## Windows 1.22.2 - 2026-12-04
 
 ### Added
