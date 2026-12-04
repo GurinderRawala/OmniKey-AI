@@ -83,9 +83,9 @@ OmniKey AI $APP_VERSION – Windows ($Runtime)
 
 What's new in $APP_VERSION
 --------------------------
-- Choose Light or Dark in Settings > Appearance. The theme applies immediately and is remembered across restarts.
-- Improve readability on the MCP Servers page and across Windows controls in both themes.
-- Respect active Windows contrast themes regardless of the app theme preference.
+- Fix the light-mode flash when opening diffs, make collapse and expand work on the first click, and improve the file search layout.
+- Keep session history visible on refresh failures and make older sessions reachable.
+- Render large diffs and distinguish empty changes from failed captures.
 
 Updates
 -------

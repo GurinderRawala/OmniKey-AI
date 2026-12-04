@@ -40,6 +40,11 @@ internal static class DiffViewerScript
     internal static string SetAllFilesExpanded(bool expanded) =>
         "document.querySelectorAll('details.file').forEach(file => file.open = " + (expanded ? "true" : "false") + ");";
 
+    // A mixed list can be collapsed in one click, even when the renderer starts with some files closed.
+    internal const string FileExpansionState = "(() => document.querySelector('details.file[open]') ? true : document.querySelector('details.file') ? false : null)();";
+
+    internal const string ToggleAllFiles = "(() => { const files = document.querySelectorAll('details.file'); if (!files.length) return null; const expand = !document.querySelector('details.file[open]'); files.forEach(file => file.open = expand); return expand; })();";
+
     // Pierre's declarative shadow DOM needs its own rules. Outer-page styles
     // cannot fix unified code scrollports inside that boundary. Apply to each
     // newly rendered document so older installed backends also benefit.

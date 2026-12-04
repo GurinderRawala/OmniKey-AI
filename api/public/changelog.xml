@@ -20,6 +20,13 @@
       <description>Choose Light or Dark in Settings &gt; Appearance. The theme applies immediately and is remembered across restarts. Improve readability on the MCP Servers page and across Windows controls in both themes. Respect active Windows contrast themes regardless of the app theme preference.</description>
     </item>
     <item>
+      <title>Windows 1.22.3</title>
+      <link>https://getomnikey.com/windows/download</link>
+      <guid isPermaLink="false">omnikey-website-windows-1-22-3</guid>
+      <pubDate>Fri, 04 Dec 2026 00:00:00 +0000</pubDate>
+      <description>Fix the light-mode flash when opening diffs, make collapse and expand work on the first click, and improve the file search layout. Keep session history visible on refresh failures and make older sessions reachable. Render large diffs and distinguish empty changes from failed captures.</description>
+    </item>
+    <item>
       <title>Windows 1.22.0 and CLI/API 1.8.25</title>
       <link>https://getomnikey.com/windows/download</link>
       <guid isPermaLink="false">omnikey-website-windows-1-22-0</guid>

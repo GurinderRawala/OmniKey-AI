@@ -1,0 +1,5 @@
+title: Windows 1.22.3
+date: 2026-12-04
+url: /windows/download
+description: Fix the light-mode flash when opening diffs, make collapse and expand work on the first click, and improve the file search layout. Keep session history visible on refresh failures and make older sessions reachable. Render large diffs and distinguish empty changes from failed captures.
+label: Windows 1.22.3
