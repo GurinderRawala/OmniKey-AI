@@ -1,0 +1,5 @@
+title: Windows 1.22.1 and CLI/API 1.8.28
+date: 2026-12-04
+url: /windows/download
+description: Windows onboarding waits for a healthy daemon, retries local sign-in without duplicate services, and installs NSSM non-interactively in machine scope. Provider/model choices stay aligned with the running daemon; missing task instructions can be saved and resumed, with pending requests isolated to their chat. Ctrl+T with @omniAgent opens an unsent Agent Chat draft without replacing existing drafts. Groups start collapsed while the active conversation stays open. Includes sign-in race fixes, session/tool-history reliability, and Markdown editor improvements.
+label: Windows 1.22.1 / CLI/API 1.8.28
