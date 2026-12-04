@@ -24,7 +24,7 @@ internal static partial class Program
     private static int Main()
     {
         // The app's production handler swallows dispatcher errors; tests must not.
-        using var watchdog = new Timer(_ => Environment.FailFast("Chat layout stalled for 45 seconds."), null, 45000, Timeout.Infinite);
+        using var watchdog = new Timer(_ => Environment.FailFast("Windows smoke suite exceeded 120 seconds."), null, 120000, Timeout.Infinite);
         var themePath = Path.Combine(Path.GetTempPath(), $"omnikey-theme-{Guid.NewGuid():N}.txt");
         var app = new App(themePath) { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.DispatcherUnhandledException += (_, e) => { Errors.Add(e.Exception); e.Handled = true; };

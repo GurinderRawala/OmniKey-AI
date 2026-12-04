@@ -81,7 +81,7 @@ namespace OmniKey.Windows
         /// Appends an exception to <c>~/.omnikey/windows-app.log</c>. Best-effort:
         /// logging must never itself throw and take the app down.
         /// </summary>
-        private static void LogException(string source, Exception? ex)
+        internal static void LogException(string source, Exception? ex)
         {
             if (ex is null) return;
             try

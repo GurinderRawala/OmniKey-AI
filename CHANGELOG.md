@@ -1,5 +1,14 @@
 # Changelog
 
+## Windows 1.22.4 - 2026-12-04
+
+### Fixed
+- Fix diff viewers failing to open in dark mode by using opaque, theme-matched WebView2 backgrounds.
+- Distinguish missing WebView2 Runtime, backend connection failures, and timeouts, and log diagnostic details for diff display failures.
+
+### Validation
+- Add dark-mode WebView2 initialization and theme-switching regression coverage for both diff viewers, plus optional real-session loading checks.
+
 ## Windows 1.22.3 - 2026-12-04
 
 ### Fixed
