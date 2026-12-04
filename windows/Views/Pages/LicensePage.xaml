@@ -64,7 +64,7 @@
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="Chip" Property="Background" Value="{StaticResource Nord.AccentBrush}" />
-                                <Setter Property="Foreground" Value="White" />
+                                <Setter Property="Foreground" Value="{DynamicResource Nord.OnAccentBrush}" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.5" />
@@ -238,7 +238,7 @@
                                                 FontFamily="{StaticResource OK.FontFamily}"
                                                 FontSize="{StaticResource OK.Font.CaptionSmall}"
                                                 FontWeight="SemiBold"
-                                                Foreground="White"
+                                                Foreground="{DynamicResource Nord.OnAccentBrush}"
                                                 Text="1" />
                                         </Border>
                                         <TextBlock
@@ -291,7 +291,7 @@
                                                 FontFamily="{StaticResource OK.FontFamily}"
                                                 FontSize="{StaticResource OK.Font.CaptionSmall}"
                                                 FontWeight="SemiBold"
-                                                Foreground="White"
+                                                Foreground="{DynamicResource Nord.OnAccentBrush}"
                                                 Text="2" />
                                         </Border>
                                         <TextBlock

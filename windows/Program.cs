@@ -33,7 +33,6 @@ namespace OmniKey.Windows
             System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
 
             _wpfApp = new App();
-            _wpfApp.InitializeComponent();
             _wpfApp.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
             if (previewOnly)

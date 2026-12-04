@@ -1,0 +1,5 @@
+title: Windows 1.22.2
+date: 2026-12-04
+url: /windows/download
+description: Choose Light or Dark in Settings > Appearance. The theme applies immediately and is remembered across restarts. Improve readability on the MCP Servers page and across Windows controls in both themes. Respect active Windows contrast themes regardless of the app theme preference.
+label: Windows 1.22.2

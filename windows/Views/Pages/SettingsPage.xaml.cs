@@ -1,3 +1,6 @@
+using System;
+using System.IO;
+using Wpf.Ui.Appearance;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,12 +13,14 @@ namespace OmniKey.Windows.Views.Pages
     public partial class SettingsPage : Page
     {
         private readonly SettingsViewModel _vm;
+        private bool _syncingTheme = true;
 
         public SettingsPage()
         {
             InitializeComponent();
             _vm = new SettingsViewModel();
             DataContext = _vm;
+            SyncThemeSelection();
 
             // The Updates and Manual sections are full pages hosted in the right
             // pane. Navigate each frame the first time its section is opened so
@@ -29,6 +34,28 @@ namespace OmniKey.Windows.Views.Pages
                 if (_vm.LoadCommand.CanExecute(null))
                     await _vm.LoadCommand.ExecuteAsync(null);
             };
+        }
+
+        private void SyncThemeSelection()
+        {
+            _syncingTheme = true;
+            AppThemeSelector.SelectedIndex = (Application.Current as App)?.Theme.Preference == ApplicationTheme.Light ? 0 : 1;
+            _syncingTheme = false;
+        }
+
+        private void OnAppThemeChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_syncingTheme || AppThemeSelector.SelectedIndex < 0 || Application.Current is not App app) return;
+            try
+            {
+                app.Theme.SetPreference(AppThemeSelector.SelectedIndex == 0 ? ApplicationTheme.Light : ApplicationTheme.Dark);
+                AppThemeError.Text = "";
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                SyncThemeSelection();
+                AppThemeError.Text = "Couldn't save the theme preference. Check your profile folder permissions and try again.";
+            }
         }
 
         /// <summary>

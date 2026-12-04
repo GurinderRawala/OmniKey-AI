@@ -384,7 +384,7 @@ namespace OmniKey.Windows.ViewModels
                 };
                 if (key is not null)
                     return (Brush)System.Windows.Application.Current.Resources[key];
-                return new SolidColorBrush(Color.FromRgb(252, 100, 100));
+                return (Brush)System.Windows.Application.Current.Resources["Nord.ErrorBrush"];
             }
         }
 
@@ -394,7 +394,7 @@ namespace OmniKey.Windows.ViewModels
             return n.ToString();
         }
 
-        public Brush ErrorBrush => new SolidColorBrush(Color.FromRgb(252, 100, 100));
+        public Brush ErrorBrush => (Brush)System.Windows.Application.Current.Resources["Nord.ErrorBrush"];
 
         public ChatViewModel()
         {

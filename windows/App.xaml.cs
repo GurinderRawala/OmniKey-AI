@@ -3,22 +3,29 @@ using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
-using Wpf.Ui.Appearance;
-using Wpf.Ui.Controls;
+using System.ComponentModel;
+
 
 namespace OmniKey.Windows
 {
     public partial class App : Application
     {
-        public App()
+        internal AppTheme Theme { get; }
+
+        public App() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            ".omnikey", "windows-app-theme.txt")) { }
+
+        internal App(string themePath)
         {
             InitializeComponent();
+            Theme = new AppTheme(this, themePath);
+            Theme.Apply(SystemParameters.HighContrast);
         }
 
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
-            ApplicationThemeManager.Apply(ApplicationTheme.Dark, WindowBackdropType.Mica);
+            SystemParameters.StaticPropertyChanged += OnSystemParametersChanged;
 
             // Wheel scrolling is broken by default in this app: controls that
             // swallow MouseWheel without scrolling leave pages draggable by
@@ -36,6 +43,18 @@ namespace OmniKey.Windows
             DispatcherUnhandledException += OnDispatcherUnhandledException;
             AppDomain.CurrentDomain.UnhandledException += OnAppDomainUnhandledException;
             TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+        }
+
+        protected override void OnExit(ExitEventArgs e)
+        {
+            SystemParameters.StaticPropertyChanged -= OnSystemParametersChanged;
+            base.OnExit(e);
+        }
+
+        private void OnSystemParametersChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(SystemParameters.HighContrast))
+                Dispatcher.InvokeAsync(() => Theme.Apply(SystemParameters.HighContrast));
         }
 
         private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
