@@ -619,8 +619,8 @@ namespace OmniKey.Windows.MarkdownRender
                     Border: border,
                     Accent: GetBrush("Nord.AccentBrush", Brushes.SteelBlue),
                     AccentGreen: accentGreen,
-                    CodeBg: new SolidColorBrush(Color.FromRgb(0x0A, 0x0C, 0x16)),
-                    CodeFg: new SolidColorBrush(Color.FromRgb(220, 220, 224)),
+                    CodeBg: GetBrush("Nord.CodeBackgroundBrush", SystemColors.WindowBrush),
+                    CodeFg: GetBrush("Nord.PrimaryTextBrush", SystemColors.WindowTextBrush),
                     BadgeFill: badge,
                     HoverFill: GetBrush("Nord.HoverBrush", new SolidColorBrush(Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF))));
             }

@@ -19,6 +19,7 @@ namespace OmniKey.Windows.ViewModels
         Usage,
         Updates,
         Manual,
+        Appearance,
     }
 
     /// <summary>Sub-mode of the Providers section: the 4-tile list or a
@@ -241,6 +242,7 @@ namespace OmniKey.Windows.ViewModels
         public bool IsAgentAccessSelected => SelectedSection == SettingsSection.AgentAccess;
         public bool IsUsageSelected => SelectedSection == SettingsSection.Usage;
         public bool IsUpdatesSelected => SelectedSection == SettingsSection.Updates;
+        public bool IsAppearanceSelected => SelectedSection == SettingsSection.Appearance;
         public bool IsManualSelected => SelectedSection == SettingsSection.Manual;
 
         public bool IsProvidersList => SelectedSection == SettingsSection.Providers && ProvidersMode == ProvidersMode.List;
@@ -249,7 +251,7 @@ namespace OmniKey.Windows.ViewModels
         public Brush StatusBrush => StatusKind switch
         {
             StatusKind.Positive => (Brush)System.Windows.Application.Current.Resources["Nord.AccentGreenBrush"],
-            StatusKind.Negative => new SolidColorBrush(Color.FromRgb(252, 100, 100)),
+            StatusKind.Negative => (Brush)System.Windows.Application.Current.Resources["Nord.ErrorBrush"],
             _ => (Brush)System.Windows.Application.Current.Resources["Nord.SecondaryTextBrush"],
         };
 
@@ -265,6 +267,7 @@ namespace OmniKey.Windows.ViewModels
             OnPropertyChanged(nameof(IsUsageSelected));
             OnPropertyChanged(nameof(IsUpdatesSelected));
             OnPropertyChanged(nameof(IsManualSelected));
+            OnPropertyChanged(nameof(IsAppearanceSelected));
             OnPropertyChanged(nameof(IsProvidersList));
             OnPropertyChanged(nameof(IsProvidersEdit));
         }

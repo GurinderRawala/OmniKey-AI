@@ -7,6 +7,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="MCP Servers"
+    Foreground="{DynamicResource Nord.PrimaryTextBrush}"
     Background="Transparent"
     d:DesignHeight="700"
     d:DesignWidth="1100"
@@ -348,6 +349,7 @@
                                     <controls:MarkdownInput
                                             MinHeight="90"
                                             AcceptsTab="True"
+                                            Foreground="{DynamicResource Nord.PrimaryTextBrush}"
                                             Background="Transparent"
                                             BorderThickness="0"
                                             FontFamily="{StaticResource OK.MonoFontFamily}"
@@ -389,6 +391,7 @@
                                     <controls:MarkdownInput
                                             MinHeight="90"
                                             AcceptsTab="True"
+                                            Foreground="{DynamicResource Nord.PrimaryTextBrush}"
                                             Background="Transparent"
                                             BorderThickness="0"
                                             FontFamily="{StaticResource OK.MonoFontFamily}"

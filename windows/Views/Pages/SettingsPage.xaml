@@ -99,6 +99,14 @@
 
                 <Button
                     Command="{Binding SelectSectionCommand}"
+                    CommandParameter="{x:Static vm:SettingsSection.Appearance}"
+                    Style="{StaticResource SidebarNavButton}"
+                    Tag="{Binding IsAppearanceSelected}">
+                    <TextBlock Margin="26,0,0,0" VerticalAlignment="Center" Text="Appearance" />
+                </Button>
+
+                <Button
+                    Command="{Binding SelectSectionCommand}"
                     CommandParameter="{x:Static vm:SettingsSection.Providers}"
                     Style="{StaticResource SidebarNavButton}"
                     Tag="{Binding IsProvidersSelected}">
@@ -185,6 +193,18 @@
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
+
+            <StackPanel Visibility="{Binding IsAppearanceSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <TextBlock FontSize="{StaticResource OK.Font.Title}" FontWeight="SemiBold" Foreground="{StaticResource Nord.PrimaryTextBrush}" Text="Appearance" />
+                <Label Margin="0,16,0,4" Padding="0" Foreground="{StaticResource Nord.PrimaryTextBrush}" Target="{Binding ElementName=AppThemeSelector}" Content="_App theme" />
+                <ComboBox x:Name="AppThemeSelector" Width="200" HorizontalAlignment="Left" AutomationProperties.Name="App theme"
+                          SelectionChanged="OnAppThemeChanged">
+                    <ComboBoxItem Content="Light" />
+                    <ComboBoxItem Content="Dark" />
+                </ComboBox>
+                <TextBlock Margin="0,8,0,0" Foreground="{StaticResource Nord.SecondaryTextBrush}" Text="Windows contrast themes take precedence." TextWrapping="Wrap" />
+                <TextBlock x:Name="AppThemeError" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" Foreground="{StaticResource Nord.ErrorBrush}" TextWrapping="Wrap" />
+            </StackPanel>
 
             <!--  =========== Providers — tile list ===========  -->
             <Grid Grid.Row="0" Visibility="{Binding IsProvidersList, Converter={StaticResource BooleanToVisibilityConverter}}">
