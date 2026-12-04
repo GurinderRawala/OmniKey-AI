@@ -14,7 +14,7 @@ using System.Windows.Threading;
 using OmniKey.Windows;
 using OmniKey.Windows.Views.Pages;
 
-internal static class Program
+internal static partial class Program
 {
     private static readonly Assembly AppAssembly = typeof(App).Assembly;
     private static readonly List<Exception> Errors = new();
@@ -47,6 +47,7 @@ internal static class Program
             ExerciseCollapsedGroups(page);
             ExerciseRunningSidebarStream(page);
             ExerciseHotkeyDraft(page);
+            ExerciseDiffViewer(app);
             Console.WriteLine("PASS: send, running tools, resize and completion render without dispatcher errors.");
             return 0;
         }

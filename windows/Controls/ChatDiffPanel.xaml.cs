@@ -22,6 +22,7 @@ public partial class ChatDiffPanel : UserControl, IDisposable
     private string? _displayedSession;
     private string? _turnKey;
     private bool? _allFilesExpanded;
+    private int _documentRevision;
     private readonly DispatcherTimer _filterDebounce = new() { Interval = TimeSpan.FromMilliseconds(120) };
     public event EventHandler? CloseRequested;
 
@@ -48,9 +49,9 @@ public partial class ChatDiffPanel : UserControl, IDisposable
         _filterDebounce.Stop();
         FileSearch.Clear();
         _allFilesExpanded = null;
-        UpdateAllFilesButton(false);
+        UpdateAllFilesButton(null);
         Browser.Visibility = Visibility.Hidden;
-        if (Browser.CoreWebView2 is not null) { _navigation.Show(Browser.CoreWebView2, "<html></html>"); }
+        ++_documentRevision;
         Notice.Text = "Select a turn to view changes."; Notice.Visibility = Visibility.Visible;
     }
 
@@ -59,22 +60,27 @@ public partial class ChatDiffPanel : UserControl, IDisposable
         string cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OmniKey", "DiffViewer");
         var environment = await CoreWebView2Environment.CreateAsync(null, cache);
         if (_disposed) return;
-        // WebView2 needs a realized visible host to create its controller.
-        Browser.Visibility = Visibility.Visible;
         await Browser.EnsureCoreWebView2Async(environment);
         if (_disposed) return;
         Browser.CoreWebView2.Settings.AreDevToolsEnabled = false;
         Browser.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
         Browser.CoreWebView2.NavigationCompleted += async (_, e) =>
         {
-            if (_disposed || !e.IsSuccess) return;
+            if (_disposed || !e.IsSuccess || _selection is null) return;
+            int documentRevision = _documentRevision;
             try
             {
                 await Browser.ExecuteScriptAsync(DiffViewerScript.EnhanceScrolling);
                 await ApplyFilterAsync();
                 if (_allFilesExpanded is bool expanded)
                     await Browser.ExecuteScriptAsync(DiffViewerScript.SetAllFilesExpanded(expanded));
-                UpdateAllFilesButton(true);
+                bool? open = ReadExpansionState(await Browser.ExecuteScriptAsync(DiffViewerScript.FileExpansionState));
+                if (!_disposed && documentRevision == _documentRevision)
+                {
+                    UpdateAllFilesButton(open);
+                    Browser.Visibility = Visibility.Visible;
+                    Notice.Visibility = Visibility.Collapsed;
+                }
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException or ObjectDisposedException) { }
         };
@@ -92,8 +98,9 @@ public partial class ChatDiffPanel : UserControl, IDisposable
         {
             if (!selected.UseSaved && !selected.HasPatch)
             {
+                ++_documentRevision;
                 Browser.Visibility = Visibility.Hidden;
-                UpdateAllFilesButton(false);
+                UpdateAllFilesButton(null);
                 Notice.Visibility = Visibility.Visible;
                 Notice.Text = selected.Live?.Detail ?? selected.Saved?.Detail ?? "No file changes captured.";
                 return;
@@ -121,8 +128,10 @@ public partial class ChatDiffPanel : UserControl, IDisposable
                 usedFallback = true;
             }
             if (_disposed || revision != _revision) return;
-            _navigation.Show(Browser.CoreWebView2, doc.Html); Browser.Visibility = Visibility.Visible;
-            Notice.Visibility = Visibility.Collapsed; _displayedSession = selected.SessionId;
+            ++_documentRevision;
+            UpdateAllFilesButton(null);
+            _navigation.Show(Browser.CoreWebView2, doc.Html);
+            _displayedSession = selected.SessionId;
             Status.Text = $"{(usedFallback ? "Saved diff unavailable — showing local capture" : selected.Status)} · +{doc.Added} −{doc.Deleted}";
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
@@ -150,26 +159,33 @@ public partial class ChatDiffPanel : UserControl, IDisposable
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException or ObjectDisposedException) { }
     }
 
-    private void UpdateAllFilesButton(bool enabled)
+    private static bool? ReadExpansionState(string result) => result switch { "true" => true, "false" => false, _ => null };
+
+    private void UpdateAllFilesButton(bool? anyOpen)
     {
-        AllFilesButton.IsEnabled = enabled;
-        string label = _allFilesExpanded == true ? "Collapse all files" : "Expand all files";
+        AllFilesButton.IsEnabled = anyOpen.HasValue;
+        string label = anyOpen == true ? "Collapse all files" : "Expand all files";
         AllFilesButton.ToolTip = label;
         System.Windows.Automation.AutomationProperties.SetName(AllFilesButton, label);
-        AllFilesIcon.Symbol = _allFilesExpanded == true ? Wpf.Ui.Controls.SymbolRegular.ChevronUp24 : Wpf.Ui.Controls.SymbolRegular.ChevronDown24;
+        AllFilesIcon.Symbol = anyOpen == true ? Wpf.Ui.Controls.SymbolRegular.ChevronUp24 : Wpf.Ui.Controls.SymbolRegular.ChevronDown24;
     }
 
     private async void ToggleAllFilesClicked(object sender, RoutedEventArgs e)
     {
-        if (_disposed || Browser.CoreWebView2 is null) return;
-        bool expanded = _allFilesExpanded != true;
+        if (_disposed || !AllFilesButton.IsEnabled || Browser.CoreWebView2 is null) return;
+        int documentRevision = _documentRevision;
+        AllFilesButton.IsEnabled = false;
         try
         {
-            await Browser.ExecuteScriptAsync(DiffViewerScript.SetAllFilesExpanded(expanded));
+            bool? expanded = ReadExpansionState(await Browser.ExecuteScriptAsync(DiffViewerScript.ToggleAllFiles));
+            if (_disposed || documentRevision != _documentRevision) return;
             _allFilesExpanded = expanded;
-            UpdateAllFilesButton(true);
+            UpdateAllFilesButton(expanded);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException or ObjectDisposedException) { }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException or ObjectDisposedException)
+        {
+            if (!_disposed && documentRevision == _documentRevision) AllFilesButton.IsEnabled = true;
+        }
     }
 
     private async void RetryClicked(object sender, RoutedEventArgs e) => await RenderAsync();
