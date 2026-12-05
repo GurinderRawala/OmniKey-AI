@@ -122,6 +122,9 @@ describe('database test isolation', () => {
     const link = path.join(root, 'escape');
     fs.symlinkSync(os.tmpdir(), link, process.platform === 'win32' ? 'junction' : 'dir');
     expect(() => assertTestPath(path.join(link, 'not-created.sqlite'), 'database')).toThrow();
+    expect(() => assertTestPath(`${link}/../config.json`, 'local config')).toThrow(
+      'parent traversal',
+    );
     fs.unlinkSync(link);
     fs.symlinkSync(
       path.join(os.tmpdir(), 'not-created-directory'),

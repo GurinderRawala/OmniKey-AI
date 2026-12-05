@@ -25,6 +25,9 @@ function canonicalPath(target: string, links = 0): string {
 
 export function assertTestPath(target: string, purpose: string): void {
   if (!isTestRuntime()) return;
+  if (target.split(/[\\/]/).includes('..')) {
+    throw new Error(`Unsafe test ${purpose}: parent traversal is not permitted`);
+  }
   const root = process.env.OMNIKEY_TEST_ROOT;
   if (!root || !fs.existsSync(root)) {
     throw new Error(`Unsafe test ${purpose}: isolated test setup is required`);
