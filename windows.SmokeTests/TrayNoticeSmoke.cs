@@ -19,6 +19,8 @@ internal static partial class Program
             if (Math.Abs(notice.Width - 299) > 0.1 || card.LayoutTransform is not ScaleTransform scale ||
                 scale.ScaleX != 0.65 || scale.ScaleY != 0.65)
                 throw new Exception($"Tray scale mismatch: width={notice.Width}, min={notice.MinWidth}, transform={card.LayoutTransform.Value}.");
+            if (notice.Details.FontSize * scale.ScaleY < 13 || notice.MoreButton.FontSize * scale.ScaleY < 13)
+                throw new Exception("Compact tray card must retain readable body and button text.");
             if (!notice.ExtendsContentIntoTitleBar || notice.WindowCornerPreference != Wpf.Ui.Controls.WindowCornerPreference.Round)
                 throw new Exception("Tray notice must use rounded, chromeless Fluent styling.");
             foreach (var theme in new[] { ApplicationTheme.Light, ApplicationTheme.Dark })

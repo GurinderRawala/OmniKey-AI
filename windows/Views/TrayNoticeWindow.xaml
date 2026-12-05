@@ -30,8 +30,8 @@
                         <ui:SymbolIcon Symbol="Apps24" FontSize="22" Foreground="{DynamicResource Nord.AccentBrush}" />
                     </Border>
                     <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
-                        <TextBlock Text="OmniKey AI" FontSize="14" FontWeight="SemiBold" />
-                        <TextBlock Text="Still here, in your tray" FontSize="12" Margin="0,2,0,0"
+                        <TextBlock Text="OmniKey AI" FontSize="22" FontWeight="SemiBold" />
+                        <TextBlock Text="Still here, in your tray" FontSize="20" TextWrapping="Wrap" Margin="0,2,0,0"
                                    Foreground="{DynamicResource Nord.SecondaryTextBrush}" />
                     </StackPanel>
                     <ui:Button x:Name="CloseAction" Grid.Column="2" Appearance="Transparent"
@@ -41,28 +41,28 @@
                     </ui:Button>
                 </Grid>
                 <TextBlock Text="This window will be minimized to the tray area."
-                           FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                           FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
                 <TextBlock Text="OmniKey keeps running in the background."
                            Foreground="{DynamicResource Nord.SecondaryTextBrush}"
-                           FontSize="13" Margin="0,8,0,0" TextWrapping="Wrap" />
+                           FontSize="20" Margin="0,8,0,0" TextWrapping="Wrap" />
                 <Border x:Name="GuidancePanel" Visibility="Collapsed" Margin="0,16,0,0" Padding="14"
                         CornerRadius="8" Background="{DynamicResource Nord.WindowBackgroundBrush}"
                         BorderBrush="{DynamicResource Nord.BorderBrush}" BorderThickness="1">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                             <ui:SymbolIcon Symbol="Info24" FontSize="16" Foreground="{DynamicResource Nord.AccentBrush}" />
-                            <TextBlock Text="Where is the tray area?" Margin="8,0,0,0" FontWeight="SemiBold" />
+                            <TextBlock Text="Where is the tray area?" FontSize="20" Margin="8,0,0,0" FontWeight="SemiBold" />
                         </StackPanel>
-                        <TextBlock x:Name="HelpDescription" FontSize="13" TextWrapping="Wrap" LineHeight="20"
+                        <TextBlock x:Name="HelpDescription" FontSize="20" TextWrapping="Wrap" LineHeight="28"
                                    Foreground="{DynamicResource Nord.SecondaryTextBrush}"
                                    Text="The tray area is on the taskbar near the clock, usually at the bottom-right of your screen. If the OmniKey icon is hidden, select the up arrow (Show hidden icons).&#10;&#10;Click the OmniKey icon and choose Agent Chat to reopen the window. To quit OmniKey completely, choose Exit from its tray menu." />
                     </StackPanel>
                 </Border>
                 <Grid Margin="0,18,0,0">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <ui:Button x:Name="MoreAction" Content="Show More" Appearance="Secondary"
+                    <ui:Button x:Name="MoreAction" Content="Show More" FontSize="20" Appearance="Secondary"
                                Padding="14,8" HorizontalAlignment="Left" AutomationProperties.Name="Tray location details" />
-                    <ui:Button x:Name="DismissAction" Grid.Column="1" Content="Got it" Appearance="Primary"
+                    <ui:Button x:Name="DismissAction" Grid.Column="1" Content="Got it" FontSize="20" Appearance="Primary"
                                Padding="20,8" IsCancel="True" />
                 </Grid>
             </StackPanel>
