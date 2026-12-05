@@ -89,3 +89,17 @@ SDK retries and error usage, Anthropic stream merging, migration preservation,
 duplicate/concurrent event delivery, rollback after each counter failure, durable
 replay, and cross-owner refusal. See `api/src/__tests__/usageRecorder.consistency.test.ts`,
 `ai-client.adapters.test.ts`, and `usageRoutes.tokenMetrics.test.ts`.
+
+Run `pnpm --filter omnikey-ai-api test` normally; no manual database environment
+overrides are required. The Vitest setup creates a fresh temporary config, SQLite
+database, and usage outbox for each test file, replacing inherited application
+paths and credentials. Neither the runner nor application config loads `.env`
+during tests. Application database/config access fails closed if setup is absent
+or a path escapes the worker directory (including symlinks). Tests that need
+file-backed application state must create it under `OMNIKEY_TEST_ROOT`.
+
+PostgreSQL integration suites remain explicitly opt-in through `SKILLS_TEST_PG_URL`
+or `SKILLS_TEST_PG_SOCKET`, which must identify a disposable test service; the
+application `DATABASE_URL` is never used. `databaseIsolation.test.ts` launches real
+Vitest workers with fake live targets and checks that destructive schema setup
+leaves the sentinel database and config byte-for-byte unchanged.

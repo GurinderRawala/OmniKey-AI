@@ -1,7 +1,11 @@
 import { Sequelize } from 'sequelize';
 import { config } from './config';
+import { assertTestDatabase } from './testSafety';
 import { Logger } from 'winston';
 import { configureSQLiteReliability, enableSQLiteWAL } from './sqliteReliability';
+
+// Check before constructing Sequelize, even when a test mocks config.
+assertTestDatabase(config);
 
 let sequelize!: Sequelize;
 if (config.isSelfHosted) {
