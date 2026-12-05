@@ -29,6 +29,7 @@ internal static partial class Program
                 apply.Invoke(vm, new object[] { metrics });
                 vm.HasMetrics = true;
                 host.Show(); Pump();
+                Capture(host, $"usage-{theme.ToString().ToLowerInvariant()}");
                 if (vm.CachedTokensDisplay != "60" || vm.ReasoningTokensDisplay != "50" || vm.TotalTokensDisplay != "170")
                     throw new Exception("Usage subset counts were not projected correctly.");
                 if (!Descendants(page).OfType<TextBlock>().Any(t => t.Text == "Cache & token details"))
