@@ -1,0 +1,5 @@
+title: Windows 1.22.5 and CLI/API 1.8.29
+date: 2026-12-05
+url: /windows/download
+description: Cache-aware usage panels and a compact Fluent tray notification with readable text and expandable guidance. CLI/API fixes Gemini reasoning counts, helper metering, duplicate-safe transactional recording, durable recovery, and test data isolation.
+label: Windows 1.22.5 · CLI/API 1.8.29

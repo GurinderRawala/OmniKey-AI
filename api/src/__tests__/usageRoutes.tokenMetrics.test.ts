@@ -92,6 +92,53 @@ beforeEach(() => {
 });
 
 describe('GET /api/usage — token metrics', () => {
+  it('aggregates cache-inclusive input and reasoning across summaries and breakdowns', async () => {
+    mocks.usageFindAll.mockResolvedValue([
+      {
+        ...usageRow(100, 70, new Date().toISOString(), { provider: 'anthropic', sessionId: 's1' }),
+        cachedPromptTokens: 60,
+        cacheWritePromptTokens: 20,
+        reasoningTokens: 50,
+      },
+      usageRow(50, 10, new Date().toISOString(), { provider: 'openai' }),
+      { ...usageRow(0, 0, new Date().toISOString()), usageAvailable: false },
+    ]);
+    const res = await request(makeApp()).get('/api/usage?range=all&timeZone=UTC');
+    expect(res.status).toBe(200);
+    expect(res.body.totals).toMatchObject({
+      promptTokens: 150,
+      completionTokens: 80,
+      totalTokens: 230,
+      cachedPromptTokens: 60,
+      cacheWritePromptTokens: 20,
+      uncachedPromptTokens: 70,
+      reasoningTokens: 50,
+      unavailableUsageRequests: 1,
+    });
+    for (const buckets of [res.body.byProvider, res.body.byModel, res.body.daily]) {
+      expect(
+        buckets.reduce(
+          (n: number, b: { cachedPromptTokens: number }) => n + b.cachedPromptTokens,
+          0,
+        ),
+      ).toBe(60);
+      expect(
+        buckets.reduce(
+          (n: number, b: { uncachedPromptTokens: number }) => n + b.uncachedPromptTokens,
+          0,
+        ),
+      ).toBe(70);
+    }
+    expect(mocks.usageFindAll.mock.calls[0][0].attributes).toEqual(
+      expect.arrayContaining([
+        'cachedPromptTokens',
+        'cacheWritePromptTokens',
+        'reasoningTokens',
+        'usageAvailable',
+      ]),
+    );
+  });
+
   it('returns total, input, output tokens and the daily average', async () => {
     mocks.usageFindAll.mockResolvedValue([
       usageRow(1_000, 500, '2024-05-01T10:00:00Z'),
@@ -102,6 +149,11 @@ describe('GET /api/usage — token metrics', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.totals).toEqual({
+      cachedPromptTokens: 0,
+      cacheWritePromptTokens: 0,
+      reasoningTokens: 0,
+      unavailableUsageRequests: 0,
+      uncachedPromptTokens: 3_000,
       promptTokens: 3_000,
       completionTokens: 2_000,
       totalTokens: 5_000,
@@ -221,6 +273,11 @@ describe('GET /api/usage — token metrics', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.totals).toEqual({
+      cachedPromptTokens: 0,
+      cacheWritePromptTokens: 0,
+      reasoningTokens: 0,
+      unavailableUsageRequests: 0,
+      uncachedPromptTokens: 0,
       promptTokens: 0,
       completionTokens: 0,
       totalTokens: 0,

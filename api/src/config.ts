@@ -3,8 +3,10 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { getLocalConfigPath } from './localConfigFile';
+import { isTestRuntime } from './testSafety';
 
-dotenv.config();
+// Test workers must never import developer credentials or database targets from .env.
+if (!isTestRuntime()) dotenv.config();
 
 function loadLocalConfigFileIntoEnv(): void {
   const configPath = getLocalConfigPath();

@@ -119,7 +119,7 @@ describe('aiProviderRouter', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useFakeTimers();
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'omnikey-provider-route-'));
+    tmpDir = fs.mkdtempSync(path.join(process.env.OMNIKEY_TEST_ROOT!, 'omnikey-provider-route-'));
     originalHome = process.env.HOME;
     originalUserProfile = process.env.USERPROFILE;
     originalOmnikeyConfigPath = process.env.OMNIKEY_CONFIG_PATH;

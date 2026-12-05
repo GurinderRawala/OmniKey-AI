@@ -48,6 +48,8 @@ internal static partial class Program
             ExerciseRunningSidebarStream(page);
             ExerciseHotkeyDraft(page);
             ExerciseDiffViewer(app);
+            ExerciseUsage(app);
+            ExerciseTrayNotice();
             Console.WriteLine("PASS: send, running tools, resize and completion render without dispatcher errors.");
             return 0;
         }

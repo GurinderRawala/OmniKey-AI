@@ -15,6 +15,11 @@ import { SubscriptionUsage } from './models/subscriptionUsage';
  */
 
 type UsageTotals = {
+  unavailableUsageRequests: number;
+  cachedPromptTokens: number;
+  cacheWritePromptTokens: number;
+  uncachedPromptTokens: number;
+  reasoningTokens: number;
   promptTokens: number;
   completionTokens: number;
   totalTokens: number;
@@ -25,6 +30,11 @@ type UsageRow = {
   model: string;
   provider: string;
   sessionId?: string | null;
+  unavailableUsageRequests: number;
+  cachedPromptTokens: number;
+  cacheWritePromptTokens: number;
+  uncachedPromptTokens: number;
+  reasoningTokens: number;
   promptTokens: number;
   completionTokens: number;
   totalTokens: number;
@@ -88,12 +98,27 @@ function modelLabel(model: string): string {
 }
 
 function emptyTotals(): UsageTotals {
-  return { promptTokens: 0, completionTokens: 0, totalTokens: 0, requests: 0 };
+  return {
+    unavailableUsageRequests: 0,
+    cachedPromptTokens: 0,
+    cacheWritePromptTokens: 0,
+    uncachedPromptTokens: 0,
+    reasoningTokens: 0,
+    promptTokens: 0,
+    completionTokens: 0,
+    totalTokens: 0,
+    requests: 0,
+  };
 }
 
 function summarizeRows(rows: UsageRow[]): UsageTotals {
   const totals = emptyTotals();
   for (const row of rows) {
+    totals.unavailableUsageRequests += row.unavailableUsageRequests;
+    totals.cachedPromptTokens += row.cachedPromptTokens;
+    totals.cacheWritePromptTokens += row.cacheWritePromptTokens;
+    totals.uncachedPromptTokens += row.uncachedPromptTokens;
+    totals.reasoningTokens += row.reasoningTokens;
     totals.promptTokens += row.promptTokens;
     totals.completionTokens += row.completionTokens;
     totals.totalTokens += row.totalTokens;
@@ -107,6 +132,11 @@ function emptyBucket(key: string, label: string): UsageBucket {
 }
 
 function addToBucket(bucket: UsageBucket, row: UsageRow): void {
+  bucket.unavailableUsageRequests += row.unavailableUsageRequests;
+  bucket.cachedPromptTokens += row.cachedPromptTokens;
+  bucket.cacheWritePromptTokens += row.cacheWritePromptTokens;
+  bucket.uncachedPromptTokens += row.uncachedPromptTokens;
+  bucket.reasoningTokens += row.reasoningTokens;
   bucket.promptTokens += row.promptTokens;
   bucket.completionTokens += row.completionTokens;
   bucket.totalTokens += row.totalTokens;
@@ -294,12 +324,22 @@ function buildRecentSessions(
   title: string;
   turns: number;
   totalTokens: number;
+  promptTokens: number;
+  completionTokens: number;
+  cachedPromptTokens: number;
+  cacheWritePromptTokens: number;
+  uncachedPromptTokens: number;
+  reasoningTokens: number;
+  unavailableUsageRequests: number;
   lastActiveAt: Date | string;
 }> {
-  const totalsBySession = new Map<string, number>();
+  const totalsBySession = new Map<string, UsageTotals>();
   for (const row of rows) {
     if (!row.sessionId) continue;
-    totalsBySession.set(row.sessionId, (totalsBySession.get(row.sessionId) ?? 0) + row.totalTokens);
+    const totals = totalsBySession.get(row.sessionId) ?? emptyTotals();
+    const sum = summarizeRows([row]);
+    for (const key of Object.keys(totals) as Array<keyof UsageTotals>) totals[key] += sum[key];
+    totalsBySession.set(row.sessionId, totals);
   }
 
   return sessions
@@ -309,7 +349,7 @@ function buildRecentSessions(
       id: session.id,
       title: session.title || 'Untitled Session',
       turns: Number(session.turns) || 0,
-      totalTokens: totalsBySession.get(session.id) ?? 0,
+      ...totalsBySession.get(session.id)!,
       lastActiveAt: session.lastActiveAt,
     }));
 }
@@ -377,6 +417,17 @@ function toUsageRows(rawRows: SubscriptionUsage[]): UsageRow[] {
     model: normalizeModel(row.model),
     provider: normalizeProvider(row.provider),
     sessionId: row.sessionId ?? null,
+    unavailableUsageRequests: row.usageAvailable === false ? 1 : 0,
+    cachedPromptTokens: Number(row.cachedPromptTokens) || 0,
+    cacheWritePromptTokens: Number(row.cacheWritePromptTokens) || 0,
+    // Normalized cache read/write counts are disjoint subsets of inclusive input.
+    uncachedPromptTokens: Math.max(
+      0,
+      (Number(row.promptTokens) || 0) -
+        (Number(row.cachedPromptTokens) || 0) -
+        (Number(row.cacheWritePromptTokens) || 0),
+    ),
+    reasoningTokens: Number(row.reasoningTokens) || 0,
     promptTokens: Number(row.promptTokens) || 0,
     completionTokens: Number(row.completionTokens) || 0,
     totalTokens: Number(row.totalTokens) || 0,
@@ -413,6 +464,10 @@ export function createUsageRouter(): express.Router {
             'model',
             'provider',
             'sessionId',
+            'usageAvailable',
+            'cachedPromptTokens',
+            'cacheWritePromptTokens',
+            'reasoningTokens',
             'promptTokens',
             'completionTokens',
             'totalTokens',

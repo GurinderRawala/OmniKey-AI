@@ -1,3 +1,4 @@
+import { withUsageContext, usageContext } from '../usageContext';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AIMessage } from '../ai-client';
 import type { SessionState } from '../agent/types';
@@ -84,7 +85,16 @@ describe('agent session memory compaction', () => {
     ]);
     const onUsage = vi.fn(async () => undefined);
 
-    await ensureSessionMemory(session, 'session-1', 'claude-haiku-4-5', mocks.log as any, onUsage);
+    const purposes: string[] = [];
+    const original = mocks.complete.getMockImplementation()!;
+    mocks.complete.mockImplementation(async (...args) => {
+      purposes.push(usageContext.getStore()?.mode ?? 'none');
+      return original(...args);
+    });
+    await withUsageContext({ subscriptionId: 'owner', sessionId: 'session-1', mode: 'agent' }, () =>
+      ensureSessionMemory(session, 'session-1', 'claude-haiku-4-5', mocks.log as any, onUsage),
+    );
+    expect(purposes).toEqual(['memory']);
 
     expect(mocks.complete).toHaveBeenCalledTimes(1);
     expect(mocks.complete.mock.calls[0][0]).toBe('fast-summary-model');

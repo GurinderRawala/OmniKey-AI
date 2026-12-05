@@ -251,7 +251,7 @@ namespace OmniKey.Windows
             {
                 // Shut down the WPF dispatcher loop; Program.Main's app.Run()
                 // returns, then the tray icon + hotkeys are torn down.
-                System.Windows.Application.Current?.Shutdown();
+                Program.Exit();
             };
             menu.Items.Add(exitItem);
 

@@ -1,5 +1,4 @@
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import type { Logger } from 'winston';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -46,7 +45,7 @@ describe('agent settings diffViewEnabled persistence', () => {
   const originalEnv = { ...process.env };
 
   beforeEach(() => {
-    configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'omnikey-diff-view-'));
+    configDir = fs.mkdtempSync(path.join(process.env.OMNIKEY_TEST_ROOT!, 'omnikey-diff-view-'));
     sqlitePath = path.join(configDir, 'settings.sqlite');
     process.env = { ...originalEnv, OMNIKEY_CONFIG_PATH: path.join(configDir, 'config.json') };
   });

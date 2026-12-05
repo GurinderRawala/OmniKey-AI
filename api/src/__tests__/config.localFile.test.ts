@@ -1,5 +1,4 @@
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -41,7 +40,7 @@ describe('config local file loading', () => {
   beforeEach(() => {
     vi.resetModules();
     resetEnv();
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'omnikey-config-'));
+    tmpDir = fs.mkdtempSync(path.join(process.env.OMNIKEY_TEST_ROOT!, 'omnikey-config-'));
   });
 
   afterEach(() => {
