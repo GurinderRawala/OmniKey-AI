@@ -27,7 +27,7 @@ to zero. No monetary cost or cache savings is inferred without pricing data.
 ## Attribution and attempt identities
 
 Async-local request context carries subscription, session (when applicable), and
-purpose through agent tools. Memory, classification, authentication, image,
+purpose through agent tools. Memory, grouping, classification, authentication, image,
 keyboard enhancement, scheduled-agent and normal agent work have distinct purposes.
 SDK HTTP retries get independent UUIDs, even on error responses. Response bodies
 pass through unchanged while usage is observed, including streaming final usage
@@ -49,7 +49,9 @@ transaction, the recorder inserts the event and increments subscription and
 owner-qualified session counters. Duplicates commit no additional changes. SQLite
 writers are serialized in-process with IMMEDIATE transactions; database locking
 protects other processes. PostgreSQL uses its primary-key uniqueness and atomic
-counter increments. A session belonging to another subscription is rejected.
+counter increments. A session belonging to another subscription is rejected. Deleted helper sessions
+have no remaining counter; their journaled usage still updates the subscription
+ledger and retains the original session ID.
 
 A failed transaction leaves the event journaled, logs the failure, and does not
 retry the already-billable provider operation. Startup and a non-overlapping,

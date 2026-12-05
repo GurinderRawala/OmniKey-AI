@@ -29,6 +29,7 @@ export type UsageMode =
   | 'grammar'
   | 'custom-task'
   | 'memory'
+  | 'grouping'
   | 'classification'
   | 'authentication'
   | 'image';
@@ -72,16 +73,16 @@ export async function persistUsageEvent(event: UsageEvent): Promise<void> {
       // counters commit together, so a journal replay is a no-op after commit.
       const existing = await SubscriptionUsage.findByPk(event.id, { transaction });
       if (existing) return;
-      // All session writers use this owner-qualified row lock. It also rejects
-      // a forged/foreign attribution before any usage ledger write commits.
+      // Lock any live parent row. Deleted helper sessions have no remaining
+      // counter to update, but must not prevent subscription-ledger recovery.
       if (event.sessionId) {
         const session = await AgentSession.findOne({
-          where: { id: event.sessionId, subscriptionId: event.subscriptionId },
+          where: { id: event.sessionId },
           transaction,
           ...(sequelize.getDialect() === 'postgres' ? { lock: transaction.LOCK.UPDATE } : {}),
         });
-        if (!session)
-          throw new Error('Usage session is missing or belongs to another subscription');
+        if (session && session.subscriptionId !== event.subscriptionId)
+          throw new Error('Usage session belongs to another subscription');
       }
       const u = event.usage;
       const total = u?.total_tokens ?? (u?.prompt_tokens ?? 0) + (u?.completion_tokens ?? 0);

@@ -922,7 +922,7 @@ export async function runAgentTurn(
     {
       subscriptionId: subscription.id,
       sessionId,
-      mode: options?.isCronJob ? 'scheduled-agent' : 'agent',
+      mode: options?.usagePurpose ?? (options?.isCronJob ? 'scheduled-agent' : 'agent'),
     },
     () => runAgentTurnWithContext(sessionId, subscription, clientMessage, send, log, options),
   );

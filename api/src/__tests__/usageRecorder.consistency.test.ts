@@ -122,6 +122,14 @@ describe('transactional usage events', () => {
     expect(await SubscriptionUsage.count()).toBe(0);
     expect((await session.reload()).totalTokensUsed).toBe(0);
   });
+  it('replays subscription usage after an ephemeral helper session is deleted', async () => {
+    const pending = event({ mode: 'grouping' });
+    await session.destroy();
+    await persistUsageEvent(pending);
+    await persistUsageEvent(pending);
+    expect(await SubscriptionUsage.count()).toBe(1);
+    expect((await subscription.reload()).totalTokensUsed).toBe(170);
+  });
   it('rejects cross-owner session attribution without touching either counter', async () => {
     const foreign = await Subscription.create({
       licenseKey: randomUUID(),
