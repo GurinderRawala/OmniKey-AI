@@ -1,0 +1,5 @@
+label: macOS 1.9.28
+date: 2026-12-05
+title: Cache-aware token usage on macOS
+url: /macos/download
+description: The macOS usage dashboard now shows cached input, cache writes, uncached input, and reasoning tokens, with clearer cards and explicit handling of unavailable usage. Build 90; CLI, API, and Windows package versions are unchanged.

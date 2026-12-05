@@ -1391,6 +1391,12 @@ final class APIClient: @unchecked Sendable {
         let completionTokens: Int
         let totalTokens: Int
         let requests: Int
+        // Optional for older backends: absent data is not a confirmed zero.
+        var cachedPromptTokens: Int? = nil
+        var cacheWritePromptTokens: Int? = nil
+        var uncachedPromptTokens: Int? = nil
+        var reasoningTokens: Int? = nil
+        var unavailableUsageRequests: Int? = nil
     }
 
     struct UsageBucketDTO: Codable, Identifiable {
@@ -1402,6 +1408,12 @@ final class APIClient: @unchecked Sendable {
         let requests: Int
 
         var id: String { key }
+        // Optional for older backends: absent data is not a confirmed zero.
+        var cachedPromptTokens: Int? = nil
+        var cacheWritePromptTokens: Int? = nil
+        var uncachedPromptTokens: Int? = nil
+        var reasoningTokens: Int? = nil
+        var unavailableUsageRequests: Int? = nil
     }
 
     struct UsageRangeDTO: Codable {
@@ -1426,6 +1438,12 @@ final class APIClient: @unchecked Sendable {
         let turns: Int
         let totalTokens: Int
         let lastActiveAt: String
+        // Optional for older backends: absent data is not a confirmed zero.
+        var cachedPromptTokens: Int? = nil
+        var cacheWritePromptTokens: Int? = nil
+        var uncachedPromptTokens: Int? = nil
+        var reasoningTokens: Int? = nil
+        var unavailableUsageRequests: Int? = nil
     }
 
     struct UsageMetricsResponse: Codable {

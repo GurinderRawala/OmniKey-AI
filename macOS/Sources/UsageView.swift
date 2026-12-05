@@ -232,6 +232,13 @@ struct UsageView: View {
             }
 
             summaryGrid(metrics)
+            cacheDetails(metrics)
+            if let missing = metrics.totals.unavailableUsageRequests, missing > 0 {
+                statusBanner(icon: "exclamationmark.triangle", title: "Some usage is unavailable",
+                    message: "\(missing) calls did not report usage. Token totals may be incomplete.",
+                    tint: NordTheme.accentAmber(colorScheme))
+            }
+
 
             ViewThatFits(in: .horizontal) {
                 VStack(alignment: .leading, spacing: 14) {
@@ -284,6 +291,46 @@ struct UsageView: View {
     }
 
     // MARK: - Sections
+
+    private func cacheDetails(_ metrics: APIClient.UsageMetricsResponse) -> some View {
+        sectionContainer(
+            title: "Cache & token details",
+            subtitle: metrics.totals.cachedPromptTokens == nil
+                ? "Cache details unavailable. Update the backend to see this breakdown."
+                : "Cache reads and writes are included in input. Reasoning is included in output.",
+            icon: "externaldrive.badge.checkmark", minHeight: 150
+        ) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
+                cacheMetric("Cached input", metrics.totals.cachedPromptTokens, tint: NordTheme.accentBlue(colorScheme))
+                cacheMetric("Cache writes", metrics.totals.cacheWritePromptTokens, tint: NordTheme.accentPurple(colorScheme))
+                cacheMetric("Uncached input", metrics.totals.uncachedPromptTokens, tint: NordTheme.accentGreen(colorScheme))
+                cacheMetric("Reasoning output", metrics.totals.reasoningTokens, tint: NordTheme.accentAmber(colorScheme))
+            }
+            Text("Token counts are not monetary cost or claimed savings. Historical cache detail may be unavailable.")
+                .font(.system(size: 11))
+                .foregroundColor(NordTheme.secondaryText(colorScheme))
+        }
+    }
+
+    private func cacheMetric(_ title: String, _ count: Int?, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Circle().fill(tint).frame(width: 6, height: 6)
+                Text(title).font(.system(size: 12, weight: .medium))
+                    .foregroundColor(NordTheme.secondaryText(colorScheme))
+            }
+            Text(count.map { formatTokens($0) } ?? "—")
+                .font(.system(size: 23, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundColor(NordTheme.primaryText(colorScheme))
+                .accessibilityLabel("\(title): \(count.map { String($0) } ?? "unavailable")")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(tint.opacity(colorScheme == .dark ? 0.10 : 0.06))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(tint.opacity(0.18), lineWidth: 1))
+    }
 
     private func dailyTokenTrend(_ metrics: APIClient.UsageMetricsResponse) -> some View {
         let buckets = Array(metrics.daily.suffix(32))
@@ -387,9 +434,9 @@ struct UsageView: View {
         }
         .padding(12)
         .background(NordTheme.sectionFill(accent: tint, scheme: colorScheme))
-        .cornerRadius(8)
+        .cornerRadius(12)
         .overlay(
-            RoundedRectangle(cornerRadius: 8)
+            RoundedRectangle(cornerRadius: 12)
                 .stroke(NordTheme.sectionBorder(accent: tint, scheme: colorScheme), lineWidth: 1)
         )
     }
@@ -423,9 +470,9 @@ struct UsageView: View {
         .padding(12)
         .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
         .background(NordTheme.panelBackground(colorScheme))
-        .cornerRadius(8)
+        .cornerRadius(12)
         .overlay(
-            RoundedRectangle(cornerRadius: 8)
+            RoundedRectangle(cornerRadius: 12)
                 .stroke(NordTheme.border(colorScheme), lineWidth: 1)
         )
     }
@@ -462,11 +509,15 @@ struct UsageView: View {
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
         .background(NordTheme.panelBackground(colorScheme))
-        .cornerRadius(8)
+        .cornerRadius(12)
         .overlay(
-            RoundedRectangle(cornerRadius: 8)
+            RoundedRectangle(cornerRadius: 12)
                 .stroke(NordTheme.border(colorScheme), lineWidth: 1)
         )
+    }
+
+    private func cacheSuffix(_ count: Int?) -> String {
+        count.map { " · cached \(formatTokens($0))" } ?? ""
     }
 
     private func miniEmpty(_ text: String) -> some View {
@@ -506,7 +557,7 @@ struct UsageView: View {
                 .frame(height: 8)
             }
 
-            Text("\(bucket.requests) call\(bucket.requests == 1 ? "" : "s")  |  input \(formatTokens(bucket.promptTokens)), output \(formatTokens(bucket.completionTokens))")
+            Text("\(bucket.requests) call\(bucket.requests == 1 ? "" : "s")  |  input \(formatTokens(bucket.promptTokens)), output \(formatTokens(bucket.completionTokens))" + cacheSuffix(bucket.cachedPromptTokens))
                 .font(.system(size: 11))
                 .foregroundColor(NordTheme.secondaryText(colorScheme))
                 .lineLimit(1)

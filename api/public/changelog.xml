@@ -6,6 +6,13 @@
     <description>New features, fixes, and improvements in OmniKey AI.</description>
     <language>en</language>
     <item>
+      <title>Cache-aware token usage on macOS</title>
+      <link>https://getomnikey.com/macos/download</link>
+      <guid isPermaLink="false">omnikey-website-macos-1-9-28</guid>
+      <pubDate>Sat, 05 Dec 2026 00:00:00 +0000</pubDate>
+      <description>The macOS usage dashboard now shows cached input, cache writes, uncached input, and reasoning tokens, with clearer cards and explicit handling of unavailable usage. Build 90; CLI, API, and Windows package versions are unchanged.</description>
+    </item>
+    <item>
       <title>Windows 1.22.5 and CLI/API 1.8.29</title>
       <link>https://getomnikey.com/windows/download</link>
       <guid isPermaLink="false">omnikey-website-windows-1-22-5</guid>
