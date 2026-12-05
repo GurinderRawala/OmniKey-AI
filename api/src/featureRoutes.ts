@@ -1,3 +1,4 @@
+import { withUsageContext } from './usageContext';
 import express, { NextFunction, Request, Response } from 'express';
 import { Logger } from 'winston';
 import zod from 'zod';
@@ -16,7 +17,7 @@ import { Subscription } from './models/subscription';
 import { decompressString } from './compression';
 import { SubscriptionTaskTemplate } from './models/subscriptionTaskTemplate';
 import { aiClient, AIMessage, getFixedHelperModel, modelSupportsTemperature } from './ai-client';
-import { recordTokenUsage, UsageMode } from './usageRecorder';
+import type { UsageMode } from './usageRecorder';
 import { getAgentSettings, selectedAgentModelForProvider } from './agentSettingsStore';
 
 function parseImprovedTextResponse(logger: Logger, response: string): string {
@@ -249,6 +250,18 @@ export async function runEnhancementModel(
   subscription: Subscription,
   onDelta?: (delta: string) => void,
 ): Promise<{ rawResponse: string; usage?: CompletionUsage; model: string } | OmniKeyError | null> {
+  return withUsageContext({ subscriptionId: subscription.id, mode: usageModeForCommand(cmd) }, () =>
+    runEnhancementModelInternal(logger, text, cmd, subscription, onDelta),
+  );
+}
+
+async function runEnhancementModelInternal(
+  logger: Logger,
+  text: string,
+  cmd: EnhanceCommand,
+  subscription: Subscription,
+  onDelta?: (delta: string) => void,
+): Promise<{ rawResponse: string; usage?: CompletionUsage; model: string } | OmniKeyError | null> {
   const trimmed = text.trim();
 
   const prompt = await getPromptForCommand(logger, cmd, subscription);
@@ -298,9 +311,8 @@ export async function enhanceText(
       return result instanceof OmniKeyError ? result : new OmniKeyError('Unknown error', 500);
     }
 
-    const { rawResponse, usage, model } = result;
+    const { rawResponse } = result;
 
-    await recordTokenUsage(logger, subscription, usage, model, usageModeForCommand(cmd));
     const enhanced = rawResponse.trim();
 
     if (!enhanced) {
@@ -321,6 +333,17 @@ export async function enhanceText(
 }
 
 export async function runOmniKeyDirectiveModel(
+  logger: Logger,
+  directive: OmniKeyDirective,
+  subscription: Subscription,
+  onDelta?: (delta: string) => void,
+): Promise<{ rawResponse: string; usage?: CompletionUsage; model: string } | null> {
+  return withUsageContext({ subscriptionId: subscription.id, mode: 'custom-task' }, () =>
+    runOmniKeyDirectiveModelInternal(logger, directive, subscription, onDelta),
+  );
+}
+
+async function runOmniKeyDirectiveModelInternal(
   logger: Logger,
   directive: OmniKeyDirective,
   subscription: Subscription,
@@ -359,7 +382,6 @@ async function handleOmniKeyDirectiveRequest(
     }
 
     const enhanced = result.rawResponse.trim();
-    await recordTokenUsage(logger, subscription, result.usage, result.model, 'custom-task');
 
     if (!enhanced) {
       logger.warn('LLM returned empty content for @omnikeyai directive.');
@@ -395,15 +417,11 @@ async function streamOmniKeyDirectiveResponse(
   };
 
   try {
-    const result = await runOmniKeyDirectiveModel(logger, directive, subscription, (delta) => {
+    await runOmniKeyDirectiveModel(logger, directive, subscription, (delta) => {
       if (!delta) return;
       ensureHeadersSent();
       res.write(delta);
     });
-
-    if (result?.usage) {
-      await recordTokenUsage(logger, subscription, result.usage, result.model, 'custom-task');
-    }
 
     if (!headersSent) ensureHeadersSent();
     res.end();
@@ -473,10 +491,6 @@ async function streamEnhanceResponse(
       res.end();
       return;
     }
-
-    const { usage, model } = result;
-
-    await recordTokenUsage(logger, subscription, usage, model, usageModeForCommand(cmd));
 
     if (!headersSent) {
       ensureHeadersSent();

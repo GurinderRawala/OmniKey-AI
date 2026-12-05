@@ -1,3 +1,4 @@
+import { withUsageContext } from '../../usageContext';
 import type { Logger } from 'winston';
 import { config } from '../../config';
 import { logger } from '../../logger';
@@ -314,22 +315,6 @@ async function runAgentTurnInternal(
     const usage = result.usage;
     if (!usage) return;
     session.lastModelPromptTokens = usage.prompt_tokens;
-
-    // Update the cumulative per-session token counters in the DB. The
-    // "context remaining" signal is refreshed from stored history in
-    // persistSessionToDB so it stays accurate after pruning.
-    try {
-      await AgentSession.increment(
-        {
-          promptTokensUsed: usage.prompt_tokens,
-          completionTokensUsed: usage.completion_tokens,
-          totalTokensUsed: usage.total_tokens,
-        },
-        { where: ownedSessionWhere(sessionId, subscription.id) },
-      );
-    } catch (err) {
-      log.error('Failed to update agent session token usage', { sessionId, error: err });
-    }
 
     await recordTokenUsage(
       log,
@@ -926,6 +911,24 @@ async function diffViewEnabledForRun(log: Logger): Promise<boolean> {
 }
 
 export async function runAgentTurn(
+  sessionId: string,
+  subscription: Subscription,
+  clientMessage: AgentMessage,
+  send: AgentSendFn,
+  log: Logger,
+  options?: AgentTurnOptions,
+): Promise<void> {
+  return withUsageContext(
+    {
+      subscriptionId: subscription.id,
+      sessionId,
+      mode: options?.isCronJob ? 'scheduled-agent' : 'agent',
+    },
+    () => runAgentTurnWithContext(sessionId, subscription, clientMessage, send, log, options),
+  );
+}
+
+async function runAgentTurnWithContext(
   sessionId: string,
   subscription: Subscription,
   clientMessage: AgentMessage,

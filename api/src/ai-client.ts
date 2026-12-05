@@ -1,3 +1,10 @@
+import {
+  captureUsage,
+  usageContext,
+  usageAttempt,
+  newUsageAttempt,
+  withUsagePurpose,
+} from './usageContext';
 import type { SessionDiffSummary } from './agent/gitDiff/contracts';
 import * as https from 'https';
 import { Readable } from 'stream';
@@ -43,11 +50,14 @@ export interface AITool {
 }
 
 export interface AIUsage {
+  event_id?: string;
+  provider?: string;
   prompt_tokens: number;
   completion_tokens: number;
   total_tokens: number;
   cached_tokens?: number;
   cache_write_tokens?: number;
+  reasoning_tokens?: number;
 }
 
 export interface AICompletionResult {
@@ -324,22 +334,24 @@ function readCacheTokens(details: any): { cached_tokens: number; cache_write_tok
 
 function usageFromOpenAIChatUsage(usage: any): AIUsage | undefined {
   if (!usage) return undefined;
-  return {
+  return captureUsage({
     prompt_tokens: usage.prompt_tokens ?? 0,
     completion_tokens: usage.completion_tokens ?? 0,
     total_tokens: usage.total_tokens ?? 0,
     ...readCacheTokens(usage.prompt_tokens_details),
-  };
+    reasoning_tokens: usage.completion_tokens_details?.reasoning_tokens ?? 0,
+  });
 }
 
 function usageFromOpenAIResponsesUsage(usage: any): AIUsage | undefined {
   if (!usage) return undefined;
-  return {
+  return captureUsage({
     prompt_tokens: usage.input_tokens ?? 0,
     completion_tokens: usage.output_tokens ?? 0,
     total_tokens: usage.total_tokens ?? 0,
     ...readCacheTokens(usage.input_tokens_details),
-  };
+    reasoning_tokens: usage.output_tokens_details?.reasoning_tokens ?? 0,
+  });
 }
 
 function usageFromAnthropicUsage(usage: any): AIUsage {
@@ -349,13 +361,13 @@ function usageFromAnthropicUsage(usage: any): AIUsage {
   const promptTokens = uncachedInput + cacheRead + cacheWrite;
   const completionTokens = usage?.output_tokens ?? 0;
 
-  return {
+  return captureUsage({
     prompt_tokens: promptTokens,
     completion_tokens: completionTokens,
     total_tokens: promptTokens + completionTokens,
     cached_tokens: cacheRead,
     cache_write_tokens: cacheWrite,
-  };
+  });
 }
 
 function usageFromGeminiMetadata(usageMeta: any): AIUsage | undefined {
@@ -367,13 +379,19 @@ function usageFromGeminiMetadata(usageMeta: any): AIUsage | undefined {
     usageMeta.cached_content_token_count ??
     0;
 
-  return {
-    prompt_tokens: usageMeta.promptTokenCount ?? 0,
-    completion_tokens: usageMeta.candidatesTokenCount ?? 0,
-    total_tokens: usageMeta.totalTokenCount ?? 0,
+  return captureUsage({
+    prompt_tokens: (usageMeta.promptTokenCount ?? 0) + (usageMeta.toolUsePromptTokenCount ?? 0),
+    completion_tokens: (usageMeta.candidatesTokenCount ?? 0) + (usageMeta.thoughtsTokenCount ?? 0),
+    reasoning_tokens: usageMeta.thoughtsTokenCount ?? 0,
+    total_tokens:
+      usageMeta.totalTokenCount ??
+      (usageMeta.promptTokenCount ?? 0) +
+        (usageMeta.toolUsePromptTokenCount ?? 0) +
+        (usageMeta.candidatesTokenCount ?? 0) +
+        (usageMeta.thoughtsTokenCount ?? 0),
     cached_tokens: cachedTokens,
     cache_write_tokens: 0,
-  };
+  });
 }
 
 function openAICacheRequestOptions(options: CompletionOptions): Record<string, unknown> {
@@ -395,7 +413,7 @@ class OpenAIAdapter {
   private client: OpenAI;
 
   constructor(apiKey: string) {
-    this.client = new OpenAI({ apiKey, fetch: http1Fetch as unknown as typeof fetch });
+    this.client = new OpenAI({ apiKey, fetch: meteredFetch as unknown as typeof fetch });
   }
 
   async complete(
@@ -530,7 +548,7 @@ class AnthropicAdapter {
   private client: Anthropic;
 
   constructor(apiKey: string) {
-    this.client = new Anthropic({ apiKey, fetch: http1Fetch as unknown as typeof fetch });
+    this.client = new Anthropic({ apiKey, fetch: meteredFetch as unknown as typeof fetch });
   }
 
   async complete(
@@ -787,6 +805,155 @@ function fromResponsesOutput(response: any, modelName: string): AICompletionResu
  * session. Using https.request forces HTTP/1.1 and bypasses undici entirely,
  * eliminating the error at its root. Applied to all AI provider adapters.
  */
+const geminiFetchMarker = Symbol.for('omnikey.usage.geminiFetch');
+function installGeminiUsageTransport(): void {
+  if ((globalThis.fetch as unknown as Record<symbol, boolean>)[geminiFetchMarker]) return;
+  const delegate = globalThis.fetch;
+  const wrapped: typeof fetch = (input, init) =>
+    usageAttempt.getStore()?.provider === 'gemini'
+      ? meteredFetch(input, init, delegate)
+      : delegate(input, init);
+  (wrapped as unknown as Record<symbol, boolean>)[geminiFetchMarker] = true;
+  globalThis.fetch = wrapped;
+}
+
+let meteringDependencies:
+  | Promise<
+      [
+        typeof import('./agentSettingsStore'),
+        typeof import('./usageRecorder'),
+        typeof import('./logger'),
+      ]
+    >
+  | undefined;
+async function persistAttempt(attempt: ReturnType<typeof newUsageAttempt>): Promise<void> {
+  const context = usageContext.getStore();
+  if (!context) return;
+  const [{ getAgentSettings }, { deliverUsageEvent }, { logger }] = await (meteringDependencies ??=
+    Promise.all([import('./agentSettingsStore'), import('./usageRecorder'), import('./logger')]));
+  if (!(await getAgentSettings()).usageRecordingEnabled) return;
+  await deliverUsageEvent(logger, {
+    ...context,
+    id: attempt.id,
+    provider: attempt.provider,
+    model: attempt.model,
+    usage: attempt.usage,
+    createdAt: new Date().toISOString(),
+  });
+}
+
+// SDK retries call fetch again. Each HTTP attempt gets its own durable identity;
+// observing a response never consumes or changes the SDK's copy of its payload.
+async function meteredFetch(
+  input: Parameters<typeof fetch>[0],
+  init?: Parameters<typeof fetch>[1],
+  transport: typeof fetch = http1Fetch,
+): ReturnType<typeof fetch> {
+  const parent = usageAttempt.getStore();
+  const context = usageContext.getStore();
+  if (!parent || !context) return transport(input, init);
+  parent.transportObserved = true;
+  const attempt = newUsageAttempt(parent.provider, parent.model);
+  let response: Response;
+  try {
+    response = await transport(input, init);
+  } catch (error) {
+    await persistAttempt(attempt);
+    throw error;
+  }
+  const parse = (value: any) => {
+    const u = value?.usage ?? value?.error?.usage;
+    const normalized =
+      attempt.provider === 'gemini'
+        ? usageFromGeminiMetadata(value?.usageMetadata ?? value?.error?.usageMetadata)
+        : attempt.provider === 'anthropic'
+          ? u && value?.type !== 'message_delta'
+            ? usageFromAnthropicUsage(u)
+            : undefined
+          : u
+            ? 'input_tokens' in u
+              ? usageFromOpenAIResponsesUsage(u)
+              : usageFromOpenAIChatUsage(u)
+            : undefined;
+    if (normalized) attempt.usage = normalized;
+    // Anthropic message_delta contains output totals, while message_start has input.
+    if (value?.message?.usage) attempt.usage = usageFromAnthropicUsage(value.message.usage);
+    if (value?.type === 'message_delta' && u && attempt.usage) {
+      attempt.usage.completion_tokens = u.output_tokens ?? attempt.usage.completion_tokens;
+      attempt.usage.total_tokens =
+        (attempt.usage.prompt_tokens ?? 0) + (attempt.usage.completion_tokens ?? 0);
+    }
+    if (value?.response?.usage) attempt.usage = usageFromOpenAIResponsesUsage(value.response.usage);
+    if (value?.model ?? value?.message?.model ?? value?.response?.model)
+      attempt.model = value.model ?? value.message?.model ?? value.response?.model;
+  };
+  const reader = response.body?.getReader();
+  if (!reader) {
+    await persistAttempt(attempt);
+    return response;
+  }
+  const decoder = new TextDecoder();
+  const sse = response.headers.get('content-type')?.includes('text/event-stream');
+  let buffer = '';
+  let done = false;
+  const finish = async () => {
+    if (done) return;
+    done = true;
+    if (buffer) {
+      try {
+        parse(JSON.parse(sse ? buffer.replace(/^data: /, '') : buffer));
+      } catch {
+        /* not a usage payload */
+      }
+    }
+    await usageContext.run(context, () => persistAttempt(attempt));
+  };
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const next = await reader.read();
+        if (next.done) {
+          await finish();
+          controller.close();
+          return;
+        }
+        buffer += decoder.decode(next.value, { stream: true });
+        if (sse) {
+          const lines = buffer.split('\n');
+          buffer = lines.pop() ?? '';
+          for (const line of lines)
+            if (line.startsWith('data: ')) {
+              try {
+                parse(JSON.parse(line.slice(6)));
+              } catch {
+                /* done marker/non-JSON */
+              }
+            }
+        }
+        controller.enqueue(next.value);
+      } catch (error) {
+        try {
+          await finish();
+        } finally {
+          controller.error(error);
+        }
+      }
+    },
+    async cancel(reason) {
+      try {
+        await reader.cancel(reason);
+      } finally {
+        await finish();
+      }
+    },
+  });
+  return new Response(body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
+
 async function http1Fetch(
   input: Parameters<typeof fetch>[0],
   init?: Parameters<typeof fetch>[1],
@@ -889,7 +1056,7 @@ class OpenAIResponsesAdapter {
   private client: OpenAI;
 
   constructor(apiKey: string) {
-    this.client = new OpenAI({ apiKey, fetch: http1Fetch as unknown as typeof fetch });
+    this.client = new OpenAI({ apiKey, fetch: meteredFetch as unknown as typeof fetch });
   }
 
   async complete(
@@ -977,7 +1144,7 @@ class NemotronAdapter {
   private useResponsesApi: boolean;
 
   constructor(apiKey: string, baseURL: string, useResponsesApi = false) {
-    this.client = new OpenAI({ apiKey, baseURL, fetch: http1Fetch as unknown as typeof fetch });
+    this.client = new OpenAI({ apiKey, baseURL, fetch: meteredFetch as unknown as typeof fetch });
     this.useResponsesApi = useResponsesApi;
   }
 
@@ -1163,6 +1330,7 @@ class GeminiAdapter {
   private client: GoogleGenAI;
 
   constructor(apiKey: string) {
+    installGeminiUsageTransport();
     this.client = new GoogleGenAI({ apiKey });
   }
 
@@ -1248,13 +1416,9 @@ class GeminiAdapter {
     let usage: AIUsage | undefined;
 
     for await (const chunk of stream) {
+      if (chunk.usageMetadata) usage = usageFromGeminiMetadata(chunk.usageMetadata);
       const text = chunk.text ?? '';
-      if (text) {
-        onDelta(text);
-      }
-      if (chunk.usageMetadata) {
-        usage = usageFromGeminiMetadata(chunk.usageMetadata);
-      }
+      if (text) onDelta(text);
     }
 
     return { usage, model };
@@ -1289,6 +1453,7 @@ class GeminiAdapter {
       },
     });
 
+    usageFromGeminiMetadata((response as { usageMetadata?: unknown }).usageMetadata);
     const generated = response.generatedImages?.[0]?.image;
     const imageBase64 = generated?.imageBytes;
     if (!imageBase64) {
@@ -1342,11 +1507,77 @@ export class AIClient {
     }
   }
 
+  private async metered<T>(model: string, run: () => Promise<T>): Promise<T> {
+    const context = usageContext.getStore();
+    if (!context) return run();
+    const attempt = newUsageAttempt(this.provider, model);
+    return usageAttempt.run(attempt, async () => {
+      let result: T | undefined;
+      try {
+        result = await run();
+        const reported = result as { usage?: AIUsage; model?: string };
+        if (reported.usage) attempt.usage = reported.usage;
+        if (reported.model) attempt.model = reported.model;
+        return result;
+      } catch (error) {
+        // Some providers attach final usage to an error/abort response.
+        const raw = error as { usage?: unknown; error?: { usage?: unknown } };
+        const u = raw?.usage ?? raw?.error?.usage;
+        if (u) {
+          attempt.usage =
+            this.provider === 'anthropic'
+              ? usageFromAnthropicUsage(u)
+              : this.provider === 'gemini'
+                ? usageFromGeminiMetadata(u)
+                : 'input_tokens' in (u as object)
+                  ? usageFromOpenAIResponsesUsage(u)
+                  : usageFromOpenAIChatUsage(u);
+        }
+        throw error;
+      } finally {
+        // Load persistence lazily: pure adapters and unscoped helpers must not
+        // initialize a database simply by importing AIClient.
+        if (attempt.usage) {
+          attempt.usage.event_id = attempt.id;
+          attempt.usage.provider = this.provider;
+        }
+        if (!attempt.transportObserved) await persistAttempt(attempt);
+      }
+    });
+  }
+
+  async complete(
+    model: string,
+    messages: AIMessage[],
+    options: CompletionOptions = {},
+  ): Promise<AICompletionResult> {
+    return this.metered(model, () => this.completeUnmetered(model, messages, options));
+  }
+
+  async streamComplete(
+    model: string,
+    messages: AIMessage[],
+    options: CompletionOptions = {},
+    onDelta: (delta: string) => void,
+  ): Promise<{ usage?: AIUsage; model: string }> {
+    return this.metered(model, () =>
+      this.streamCompleteUnmetered(model, messages, options, onDelta),
+    );
+  }
+
+  async generateImage(options: AIImageGenerateOptions): Promise<AIImageGenerateResult> {
+    return withUsagePurpose('image', () =>
+      this.metered(this.provider === 'openai' ? 'gpt-image-1' : 'imagen-4.0-generate-001', () =>
+        this.generateImageUnmetered(options),
+      ),
+    );
+  }
+
   getProvider(): AIProvider {
     return this.provider;
   }
 
-  async complete(
+  private async completeUnmetered(
     model: string,
     messages: AIMessage[],
     options: CompletionOptions = {},
@@ -1369,7 +1600,7 @@ export class AIClient {
     throw new Error(`AI provider "${this.provider}" is not configured.`);
   }
 
-  async streamComplete(
+  private async streamCompleteUnmetered(
     model: string,
     messages: AIMessage[],
     options: CompletionOptions = {},
@@ -1414,7 +1645,9 @@ export class AIClient {
    * @param options - Unified image-generation options.
    * @returns Provider-normalized image payload.
    */
-  async generateImage(options: AIImageGenerateOptions): Promise<AIImageGenerateResult> {
+  private async generateImageUnmetered(
+    options: AIImageGenerateOptions,
+  ): Promise<AIImageGenerateResult> {
     if (this.provider === 'openai' && this.openai) {
       return this.openai.generateImage(options);
     }

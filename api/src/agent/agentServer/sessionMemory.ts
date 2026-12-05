@@ -1,3 +1,4 @@
+import { withUsagePurpose } from '../../usageContext';
 import type { Logger } from 'winston';
 import {
   aiClient,
@@ -439,19 +440,21 @@ export async function ensureSessionMemory(
     let result!: AICompletionResult;
     for (let attempt = 0; attempt < 2; attempt++) {
       throwIfTurnCancelled(session.signal);
-      result = await aiClient.complete(
-        summaryModel,
-        attempt === 0
-          ? messages
-          : [
-              ...messages,
-              {
-                role: 'user',
-                content:
-                  'The previous checkpoint was incomplete or invalid. Rewrite from the supplied evidence in at most 300 words. Return all five JSON fields; omit low-priority history.',
-              },
-            ],
-        { temperature: 0, maxTokens: MEMORY_MAX_OUTPUT_TOKENS, signal: session.signal },
+      result = await withUsagePurpose('memory', () =>
+        aiClient.complete(
+          summaryModel,
+          attempt === 0
+            ? messages
+            : [
+                ...messages,
+                {
+                  role: 'user',
+                  content:
+                    'The previous checkpoint was incomplete or invalid. Rewrite from the supplied evidence in at most 300 words. Return all five JSON fields; omit low-priority history.',
+                },
+              ],
+          { temperature: 0, maxTokens: MEMORY_MAX_OUTPUT_TOKENS, signal: session.signal },
+        ),
       );
       if (onUsage) await onUsage(result);
       throwIfTurnCancelled(session.signal);

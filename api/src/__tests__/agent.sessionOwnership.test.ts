@@ -25,7 +25,22 @@ vi.mock('../db', async () => {
   return { sequelize: new Sequelize({ dialect: 'sqlite', storage: ':memory:', logging: false }) };
 });
 vi.mock('../logger', () => ({ logger: mocks.log }));
-vi.mock('../usageRecorder', () => ({ recordTokenUsage: vi.fn(async () => undefined) }));
+vi.mock('../usageRecorder', () => ({
+  recordTokenUsage: vi.fn(async (_log, subscription, usage, _model, _mode, sessionId) => {
+    // Provider is mocked in this ownership suite. Simulate the atomic recorder's
+    // owner-scoped session update rather than restoring a second production writer.
+    const { AgentSession } = await import('../models/agentSession');
+    if (usage)
+      await AgentSession.increment(
+        {
+          promptTokensUsed: usage.prompt_tokens,
+          completionTokensUsed: usage.completion_tokens,
+          totalTokensUsed: usage.total_tokens,
+        },
+        { where: { id: sessionId, subscriptionId: subscription.id } },
+      );
+  }),
+}));
 vi.mock('../agent/agentPrompts', () => ({ getAgentPrompt: vi.fn(() => 'system prompt') }));
 vi.mock('../agentSettingsStore', () => ({
   getAgentSettings: vi.fn(async () => ({
