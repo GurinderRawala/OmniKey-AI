@@ -1,5 +1,16 @@
 # Changelog
 
+## macOS 1.9.28 - 2026-12-05
+
+### Improved
+- Show cached input, cache writes, uncached input, and reasoning tokens in the usage dashboard.
+- Distinguish unavailable usage from confirmed zero counts and retain compatibility with older backends.
+- Refresh usage cards with native rounded styling and show cached input alongside usage breakdowns.
+
+### Release
+- macOS-only patch release, build 90. CLI, API, and Windows package versions are unchanged.
+
+
 ## Windows 1.22.5 · CLI/API 1.8.29 - 2026-12-05
 
 ### Improved

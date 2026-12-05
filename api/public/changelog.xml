@@ -6,18 +6,18 @@
     <description>New features, fixes, and improvements in OmniKey AI.</description>
     <language>en</language>
     <item>
+      <title>Cache-aware token usage on macOS</title>
+      <link>https://getomnikey.com/macos/download</link>
+      <guid isPermaLink="false">omnikey-website-macos-1-9-28</guid>
+      <pubDate>Sat, 05 Dec 2026 00:00:00 +0000</pubDate>
+      <description>The macOS usage dashboard now shows cached input, cache writes, uncached input, and reasoning tokens, with clearer cards and explicit handling of unavailable usage. Build 90; CLI, API, and Windows package versions are unchanged.</description>
+    </item>
+    <item>
       <title>Windows 1.22.5 and CLI/API 1.8.29</title>
       <link>https://getomnikey.com/windows/download</link>
       <guid isPermaLink="false">omnikey-website-windows-1-22-5</guid>
       <pubDate>Sat, 05 Dec 2026 00:00:00 +0000</pubDate>
       <description>Cache-aware usage panels and a compact Fluent tray notification with readable text and expandable guidance. CLI/API fixes Gemini reasoning counts, helper metering, duplicate-safe transactional recording, durable recovery, and test data isolation.</description>
-    </item>
-    <item>
-      <title>Windows 1.22.1 and CLI/API 1.8.28</title>
-      <link>https://getomnikey.com/windows/download</link>
-      <guid isPermaLink="false">omnikey-website-windows-1-22-1</guid>
-      <pubDate>Fri, 04 Dec 2026 00:00:00 +0000</pubDate>
-      <description>Windows onboarding waits for a healthy daemon, retries local sign-in without duplicate services, and installs NSSM non-interactively in machine scope. Provider/model choices stay aligned with the running daemon; missing task instructions can be saved and resumed, with pending requests isolated to their chat. Ctrl+T with @omniAgent opens an unsent Agent Chat draft without replacing existing drafts. Groups start collapsed while the active conversation stays open. Includes sign-in race fixes, session/tool-history reliability, and Markdown editor improvements.</description>
     </item>
     <item>
       <title>Windows 1.22.3</title>
@@ -27,6 +27,13 @@
       <description>Fix the light-mode flash when opening diffs, make collapse and expand work on the first click, and improve the file search layout. Keep session history visible on refresh failures and make older sessions reachable. Render large diffs and distinguish empty changes from failed captures.</description>
     </item>
     <item>
+      <title>Windows 1.22.4</title>
+      <link>https://getomnikey.com/windows/download</link>
+      <guid isPermaLink="false">omnikey-website-windows-1-22-4</guid>
+      <pubDate>Fri, 04 Dec 2026 00:00:00 +0000</pubDate>
+      <description>Fix diff viewers failing to open in dark mode by using opaque, theme-matched WebView2 backgrounds. Distinguish missing WebView2 Runtime, backend connection failures, and timeouts, and log diagnostic details for diff display failures.</description>
+    </item>
+    <item>
       <title>Windows 1.22.2</title>
       <link>https://getomnikey.com/windows/download</link>
       <guid isPermaLink="false">omnikey-website-windows-1-22-2</guid>
@@ -34,11 +41,11 @@
       <description>Choose Light or Dark in Settings &gt; Appearance. The theme applies immediately and is remembered across restarts. Improve readability on the MCP Servers page and across Windows controls in both themes. Respect active Windows contrast themes regardless of the app theme preference.</description>
     </item>
     <item>
-      <title>Windows 1.22.4</title>
+      <title>Windows 1.22.1 and CLI/API 1.8.28</title>
       <link>https://getomnikey.com/windows/download</link>
-      <guid isPermaLink="false">omnikey-website-windows-1-22-4</guid>
+      <guid isPermaLink="false">omnikey-website-windows-1-22-1</guid>
       <pubDate>Fri, 04 Dec 2026 00:00:00 +0000</pubDate>
-      <description>Fix diff viewers failing to open in dark mode by using opaque, theme-matched WebView2 backgrounds. Distinguish missing WebView2 Runtime, backend connection failures, and timeouts, and log diagnostic details for diff display failures.</description>
+      <description>Windows onboarding waits for a healthy daemon, retries local sign-in without duplicate services, and installs NSSM non-interactively in machine scope. Provider/model choices stay aligned with the running daemon; missing task instructions can be saved and resumed, with pending requests isolated to their chat. Ctrl+T with @omniAgent opens an unsent Agent Chat draft without replacing existing drafts. Groups start collapsed while the active conversation stays open. Includes sign-in race fixes, session/tool-history reliability, and Markdown editor improvements.</description>
     </item>
     <item>
       <title>Windows 1.22.0 and CLI/API 1.8.25</title>
@@ -67,6 +74,13 @@
       <guid isPermaLink="false">omnikey-website-omniagent-blog</guid>
       <pubDate>Tue, 10 Nov 2026 00:00:00 +0000</pubDate>
       <description>Five example workflows using OmniAgent with terminal access, authenticated browser sessions, and MCP integrations, plus permission and safety guidance.</description>
+    </item>
+    <item>
+      <title>OmniKey v1.8.29</title>
+      <link>https://getomnikey.com/changelog#v1.8.29</link>
+      <guid isPermaLink="false">omnikey-v1.8.29</guid>
+      <pubDate>Sat, 05 Dec 2026 00:00:00 +0000</pubDate>
+      <description><![CDATA[<ul><li>Reject symlink parent traversal before normalization</li><li>Prepare Windows 1.22.5 and CLI 1.8.29 with review fixes</li><li>Keep compact tray notification text readable</li><li>Isolate local data and reject unsafe database targets</li><li>Polish tray notice with compact rounded Fluent card</li><li>Explain close-to-tray behavior with expandable notice</li><li>Capture usage panel in light and dark smoke runs</li><li>Surface cache token details in usage dashboard</li><li>Retain grouping attribution through journal recovery</li><li>Reconcile provider usage with idempotent transactional metering</li><li>Ship 1.22.4 dark-mode diff fix</li><li>Ship OmniKey AI 1.22.3</li><li>Fix Windows diff viewer startup and file controls</li><li>Fix Windows diff rendering and session refresh regressions</li><li>Ship OmniKey AI 1.22.2</li><li>Add a theme icon to Windows Appearance settings</li><li>Address Windows theme review feedback</li><li>Fix Windows theme contrast and add appearance preference</li><li>Publish Windows onboarding and Agent Chat release details</li></ul>]]></description>
     </item>
     <item>
       <title>OmniKey v1.8.28</title>
@@ -200,13 +214,6 @@
       <guid isPermaLink="false">omnikey-v1.8.10</guid>
       <pubDate>Wed, 21 Oct 2026 00:00:00 +0000</pubDate>
       <description><![CDATA[<ul><li>Drop backend enhancement counting; remove README demo image</li><li>Bump CLI and API to 1.8.9</li><li>Add growth surfaces — changelog page, llms.txt, star CTA, demo README</li><li>Ship notarized 1.9.9 build 69</li><li>Show steering waiting for running scripts</li><li>Serialize terminal sending with turn completion</li><li>Keep steering acknowledgements flowing during shell commands</li><li>Route code copy above Textual selection overlay</li><li>Isolate code block copy tests</li><li>Make final-answer code block copy button clickable</li><li>Apply chat code block style inside the gitHub preset</li><li>Clear copy confirmation when code block disappears</li><li>Add copy button and horizontal scroll to chat code blocks</li></ul>]]></description>
-    </item>
-    <item>
-      <title>OmniKey v1.8.8</title>
-      <link>https://getomnikey.com/changelog#v1.8.8</link>
-      <guid isPermaLink="false">omnikey-v1.8.8</guid>
-      <pubDate>Tue, 29 Sep 2026 00:00:00 +0000</pubDate>
-      <description><![CDATA[<ul><li>Mcp server fix</li></ul>]]></description>
     </item>
   </channel>
 </rss>
