@@ -137,9 +137,10 @@ public partial class ChatDiffPanel : UserControl, IDisposable
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception ex)
         {
+            App.LogException("DiffViewer", ex);
             if (_disposed || revision != _revision) return;
             if (_initialization?.IsFaulted == true) _initialization = null;
-            Status.Text = ex is SessionDiffException ? ex.Message : "Cannot display changes. Check WebView2 Runtime and retry.";
+            Status.Text = DiffViewerError.Message(ex);
             if (_displayedSession != selected.SessionId) { Notice.Text = Status.Text; Notice.Visibility = Visibility.Visible; }
         }
         finally { if (ReferenceEquals(_request, request)) _request = null; }

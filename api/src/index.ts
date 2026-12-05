@@ -208,7 +208,7 @@ app.get('/macos/appcast', (req, res) => {
 // ── Windows distribution endpoints ───────────────────────────────────────────
 // These should match the values in windows/OmniKey.Windows.csproj
 // <Version> and windows/build_release_zip.ps1 $APP_VERSION.
-const WIN_VERSION = '1.22.3';
+const WIN_VERSION = '1.22.4';
 const WIN_ZIP_FILENAME = 'OmniKeyAI-windows-win-x64.zip';
 const WIN_ZIP_PATH = path.join(process.cwd(), 'windows', WIN_ZIP_FILENAME);
 
@@ -261,9 +261,8 @@ app.get('/windows/update', (req, res) => {
     releaseNotes: [
       `What's new in ${WIN_VERSION}`,
       ``,
-      `- Fix the light-mode flash when opening diffs, make collapse and expand work on the first click, and improve the file search layout.`,
-      `- Keep session history visible on refresh failures and make older sessions reachable.`,
-      `- Render large diffs and distinguish empty changes from failed captures.`,
+      `- Fix diff viewers failing to open in dark mode by using opaque, theme-matched WebView2 backgrounds.`,
+      `- Distinguish missing WebView2 Runtime, backend connection failures, and timeouts, and log diagnostic details for diff display failures.`,
     ].join('\n'),
   });
 });
