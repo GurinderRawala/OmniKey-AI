@@ -71,6 +71,7 @@ describe('grouping helper session lifecycle', () => {
     await regroupSubscriptionViaAgent('subscription-1');
     expect(mocks.findByPk).toHaveBeenCalledTimes(1);
     expect(mocks.runAgentTurn).toHaveBeenCalledTimes(1);
+    expect(mocks.runAgentTurn.mock.calls[0][5]).toMatchObject({ usagePurpose: 'grouping' });
     expect(mocks.destroy).toHaveBeenCalledTimes(1);
 
     finishRun?.();

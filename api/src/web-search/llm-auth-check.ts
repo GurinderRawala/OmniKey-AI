@@ -1,3 +1,4 @@
+import { withUsagePurpose } from '../usageContext';
 import type { Logger } from 'winston';
 import { aiClient, AIMessage, getFixedHelperModel } from '../ai-client';
 
@@ -125,7 +126,9 @@ export async function isPageAuthenticated(
     { role: 'user', content: `URL: ${url}\n\nPage content:\n${content}` },
   ];
   try {
-    const result = await aiClient.complete(model, messages, { temperature: 0, maxTokens: 16 });
+    const result = await withUsagePurpose('authentication', () =>
+      aiClient.complete(model, messages, { temperature: 0, maxTokens: 16 }),
+    );
     const answer = result.content.trim().toLowerCase();
     log.info('llm-auth-check: LLM response', { url, answer });
     return result.finish_reason === 'stop' && !result.tool_calls?.length && answer === 'yes';

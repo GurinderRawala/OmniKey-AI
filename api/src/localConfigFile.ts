@@ -1,10 +1,13 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { assertTestPath } from './testSafety';
 
 export function getLocalConfigPath(): string {
   const home = process.env.HOME || process.env.USERPROFILE || os.homedir();
-  return process.env.OMNIKEY_CONFIG_PATH || path.join(home, '.omnikey', 'config.json');
+  const configPath = process.env.OMNIKEY_CONFIG_PATH || path.join(home, '.omnikey', 'config.json');
+  assertTestPath(configPath, 'local config');
+  return configPath;
 }
 
 export function writeLocalConfigJson(data: Record<string, any>): void {

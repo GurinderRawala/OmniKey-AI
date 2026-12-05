@@ -230,6 +230,7 @@ export async function regroupSubscriptionViaAgent(subscriptionId: string): Promi
       {
         isCronJob: true,
         skipGrouping: true,
+        usagePurpose: 'grouping',
         extraTools: [ASSIGN_SESSION_GROUPS_TOOL],
         toolHandlers: new Map([['assign_session_groups', handler]]),
       },

@@ -17,6 +17,27 @@ namespace OmniKey.Windows
     {
         private static App? _wpfApp;
         private static MainWindow? _mainWindow;
+        private static TrayNoticeWindow? _trayNotice;
+        private static bool _trayAvailable;
+        private static bool _exiting;
+
+        internal static void Exit()
+        {
+            _exiting = true;
+            _trayNotice?.Close();
+            _wpfApp?.Shutdown();
+        }
+
+        private static void ShowTrayNotice()
+        {
+            if (!_trayAvailable || _exiting || _wpfApp?.Dispatcher.HasShutdownStarted != false) return;
+            _trayNotice?.Close();
+            var notice = new TrayNoticeWindow();
+            _trayNotice = notice;
+            notice.Closed += (_, _) => { if (ReferenceEquals(_trayNotice, notice)) _trayNotice = null; };
+            notice.Show();
+        }
+
 
         public static event Action? AuthorizationSucceeded;
 
@@ -34,6 +55,7 @@ namespace OmniKey.Windows
 
             _wpfApp = new App();
             _wpfApp.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            _wpfApp.SessionEnding += (_, _) => _exiting = true;
 
             if (previewOnly)
             {
@@ -52,6 +74,7 @@ namespace OmniKey.Windows
             hotkeyForm.Show();
             hotkeyForm.WindowState = System.Windows.Forms.FormWindowState.Minimized;
             hotkeyForm.Visible = false;
+            _trayAvailable = true;
 
             // Also open the WPF MainWindow on startup so the user lands in
             // the new shell immediately. The tray icon still owns process
@@ -78,7 +101,7 @@ namespace OmniKey.Windows
                 if (_mainWindow == null)
                 {
                     _mainWindow = new MainWindow();
-                    _mainWindow.Closed += (_, _) => _mainWindow = null;
+                    _mainWindow.Closed += (_, _) => { _mainWindow = null; ShowTrayNotice(); };
                 }
 
                 if (pageType != null)
@@ -91,6 +114,7 @@ namespace OmniKey.Windows
                         _mainWindow.Loaded += DeferredNavigate;
                 }
 
+                _trayNotice?.Close();
                 _mainWindow.Show();
                 if (_mainWindow.WindowState == WindowState.Minimized)
                     _mainWindow.WindowState = WindowState.Normal;

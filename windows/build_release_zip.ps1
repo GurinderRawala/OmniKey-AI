@@ -83,8 +83,9 @@ OmniKey AI $APP_VERSION – Windows ($Runtime)
 
 What's new in $APP_VERSION
 --------------------------
-- Fix diff viewers failing to open in dark mode by using opaque, theme-matched WebView2 backgrounds.
-- Distinguish missing WebView2 Runtime, backend connection failures, and timeouts, and log diagnostic details for diff display failures.
+- See cached input, cache writes, uncached input and reasoning tokens in the refreshed Usage dashboard.
+- Closing the window shows a compact, themed tray notification with readable text and Show More guidance.
+- CLI/API 1.8.29 fixes reasoning-token accounting, helper metering and transactional usage recovery.
 
 Updates
 -------

@@ -10,8 +10,14 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
 
 const mocks = vi.hoisted(() => ({
+  settings: vi.fn(async () => ({ usageRecordingEnabled: true })),
+  httpRequest: vi.fn(),
+  openaiFetch: undefined as unknown,
+  anthropicFetch: undefined as unknown,
   openaiCreate: vi.fn(),
   openaiImage: vi.fn(),
   geminiImage: vi.fn(),
@@ -23,19 +29,25 @@ const mocks = vi.hoisted(() => ({
   geminiGenerateStream: vi.fn(),
 }));
 
+vi.mock('https', () => ({ request: mocks.httpRequest }));
+
 vi.mock('openai', () => ({
   default: class MockOpenAI {
     chat = { completions: { create: mocks.openaiCreate } };
     responses = { create: mocks.responsesCreate, stream: mocks.responsesStream };
     images = { generate: mocks.openaiImage };
-    constructor(_opts: unknown) {}
+    constructor(opts: { fetch: unknown }) {
+      mocks.openaiFetch = opts.fetch;
+    }
   },
 }));
 
 vi.mock('@anthropic-ai/sdk', () => ({
   default: class MockAnthropic {
     messages = { create: mocks.anthropicCreate, stream: mocks.anthropicStream };
-    constructor(_opts: unknown) {}
+    constructor(opts: { fetch: unknown }) {
+      mocks.anthropicFetch = opts.fetch;
+    }
   },
 }));
 
@@ -54,6 +66,12 @@ vi.mock('@google/genai', () => ({
 }));
 
 import { AIClient, type AIMessage } from '../ai-client';
+import { withUsageContext } from '../usageContext';
+import { deliverUsageEvent } from '../usageRecorder';
+vi.mock('../usageRecorder', () => ({ deliverUsageEvent: vi.fn(async () => undefined) }));
+vi.mock('../agentSettingsStore', () => ({
+  getAgentSettings: mocks.settings,
+}));
 
 const messages = [{ role: 'user' as const, content: 'hello' }];
 
@@ -66,6 +84,8 @@ function asAsyncIterable<T>(chunks: T[]): AsyncIterable<T> {
 }
 
 beforeEach(() => {
+  mocks.settings.mockReset().mockResolvedValue({ usageRecordingEnabled: true });
+  vi.mocked(deliverUsageEvent).mockClear();
   mocks.openaiImage.mockReset();
   mocks.geminiImage.mockReset();
   mocks.openaiCreate.mockReset();
@@ -566,5 +586,336 @@ describe('image generation cancellation', () => {
     if (provider === 'openai')
       expect(mocks.openaiImage.mock.calls[0][1].signal).toBe(controller.signal);
     else expect(mocks.geminiImage.mock.calls[0][0].config.abortSignal).toBe(controller.signal);
+  });
+});
+
+describe('Gemini inclusive reasoning usage', () => {
+  it.each([false, true])(
+    'normalizes reasoning without adding it to provider total twice (stream=%s)',
+    async (stream) => {
+      const client = new AIClient('gemini', 'test');
+      const chunk = {
+        text: 'hello',
+        candidates: [{ content: { parts: [{ text: 'hello' }] }, finishReason: 'STOP' }],
+        usageMetadata: {
+          promptTokenCount: 100,
+          candidatesTokenCount: 20,
+          thoughtsTokenCount: 50,
+          totalTokenCount: 170,
+        },
+      };
+      mocks.geminiGenerate.mockResolvedValue(chunk);
+      mocks.geminiGenerateStream.mockResolvedValue(asAsyncIterable([chunk]));
+      const result = stream
+        ? await client.streamComplete('gemini-test', messages, {}, () => undefined)
+        : await client.complete('gemini-test', messages);
+      expect(result.usage).toMatchObject({
+        prompt_tokens: 100,
+        completion_tokens: 70,
+        reasoning_tokens: 50,
+        total_tokens: 170,
+      });
+    },
+  );
+  it('handles absent optional fields and derives a missing total', async () => {
+    const client = new AIClient('gemini', 'test');
+    mocks.geminiGenerate.mockResolvedValue({
+      text: '',
+      usageMetadata: {
+        promptTokenCount: 100,
+        candidatesTokenCount: 20,
+        thoughtsTokenCount: 50,
+        toolUsePromptTokenCount: 5,
+      },
+      candidates: [],
+    });
+    expect((await client.complete('gemini-test', messages)).usage).toMatchObject({
+      prompt_tokens: 105,
+      completion_tokens: 70,
+      reasoning_tokens: 50,
+      total_tokens: 175,
+    });
+    mocks.geminiGenerate.mockResolvedValue({ text: '', usageMetadata: {}, candidates: [] });
+    expect((await client.complete('gemini-test', messages)).usage).toMatchObject({
+      prompt_tokens: 0,
+      completion_tokens: 0,
+      reasoning_tokens: 0,
+      total_tokens: 0,
+    });
+  });
+});
+
+describe('request-scoped provider metering', () => {
+  const context = { subscriptionId: 'owner', sessionId: 'session', mode: 'agent' as const };
+  const events = () => vi.mocked(deliverUsageEvent).mock.calls.map((call) => call[1]);
+  it('records usage once and marks results so existing callbacks cannot double count', async () => {
+    const client = new AIClient('openai', 'key');
+    mocks.openaiCreate.mockResolvedValue({
+      model: 'gpt-4',
+      choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 },
+    });
+    const result = await withUsageContext(context, () => client.complete('gpt-4', messages));
+    expect(events()).toHaveLength(1);
+    expect(events()[0]).toMatchObject({
+      ...context,
+      provider: 'openai',
+      usage: { total_tokens: 120 },
+    });
+    expect(result.usage?.event_id).toBe(events()[0].id);
+  });
+  it('meters classification and authentication under distinct purposes', async () => {
+    const { classifyGroup } = await import('../agent/sessionGrouping/llm/classifyGroup');
+    const { isPageAuthenticated } = await import('../web-search/llm-auth-check');
+    const { logger } = await import('../logger');
+    const reply = (content: string) => ({
+      model: 'helper',
+      output: [{ type: 'message', content: [{ type: 'output_text', text: content }] }],
+      usage: { input_tokens: 10, output_tokens: 2, total_tokens: 12 },
+    });
+    mocks.responsesCreate
+      .mockResolvedValueOnce(reply('{"groupName":"Widget"}'))
+      .mockResolvedValueOnce(reply('yes'));
+    await withUsageContext({ ...context, mode: 'classification' }, () =>
+      classifyGroup(['Implement widgets for the Widget application'], []),
+    );
+    await withUsageContext(context, () =>
+      isPageAuthenticated(
+        'Private project details',
+        'https://internal.example.test/private',
+        logger,
+      ),
+    );
+    expect(events().map((e) => e.mode)).toEqual(['classification', 'authentication']);
+    expect(events().every((e) => e.subscriptionId === 'owner' && e.sessionId === 'session')).toBe(
+      true,
+    );
+  });
+  it('retains supplied usage on provider failures and records unknown usage separately', async () => {
+    const client = new AIClient('openai', 'key');
+    mocks.openaiCreate.mockRejectedValueOnce(
+      Object.assign(new Error('cancelled'), {
+        usage: { prompt_tokens: 10, completion_tokens: 3, total_tokens: 13 },
+      }),
+    );
+    await expect(
+      withUsageContext(context, () => client.complete('gpt-4', messages)),
+    ).rejects.toThrow('cancelled');
+    mocks.openaiCreate.mockRejectedValueOnce(new Error('network'));
+    await expect(
+      withUsageContext(context, () => client.complete('gpt-4', messages)),
+    ).rejects.toThrow('network');
+    expect(events()[0].usage?.total_tokens).toBe(13);
+    expect(events()[1].usage).toBeUndefined();
+    expect(events()[0].id).not.toBe(events()[1].id);
+  });
+  it('retains Gemini stream usage if the consumer cancels after receiving a chunk', async () => {
+    const client = new AIClient('gemini', 'key');
+    mocks.geminiGenerateStream.mockResolvedValue(
+      asAsyncIterable([
+        {
+          text: 'answer',
+          usageMetadata: {
+            promptTokenCount: 100,
+            candidatesTokenCount: 20,
+            thoughtsTokenCount: 50,
+            totalTokenCount: 170,
+          },
+        },
+      ]),
+    );
+    await expect(
+      withUsageContext(context, () =>
+        client.streamComplete('gemini-test', messages, {}, () => {
+          throw new Error('consumer cancelled');
+        }),
+      ),
+    ).rejects.toThrow('consumer cancelled');
+    expect(events()[0].usage).toMatchObject({
+      completion_tokens: 70,
+      reasoning_tokens: 50,
+      total_tokens: 170,
+    });
+  });
+  it('keeps concurrent owners isolated', async () => {
+    const client = new AIClient('gemini', 'key');
+    mocks.geminiGenerate.mockResolvedValue({
+      candidates: [],
+      usageMetadata: { promptTokenCount: 1, totalTokenCount: 1 },
+    });
+    await Promise.all(
+      ['alice', 'bob'].map((subscriptionId) =>
+        withUsageContext({ ...context, subscriptionId }, () =>
+          client.complete('gemini-test', messages),
+        ),
+      ),
+    );
+    expect(
+      events()
+        .map((e) => e.subscriptionId)
+        .sort(),
+    ).toEqual(['alice', 'bob']);
+  });
+});
+
+describe('SDK transport attempt recording', () => {
+  const context = { subscriptionId: 'owner', sessionId: 'session', mode: 'agent' as const };
+  function response(body: string, contentType = 'application/json', statusCode = 200) {
+    mocks.httpRequest.mockImplementationOnce(
+      (_options: unknown, callback: (res: unknown) => void) => {
+        const request = new EventEmitter() as EventEmitter & {
+          end: () => void;
+          write: () => void;
+          destroy: () => void;
+        };
+        request.write = () => undefined;
+        request.destroy = () => undefined;
+        request.end = () => {
+          const stream = new PassThrough();
+          Object.assign(stream, {
+            statusCode,
+            statusMessage: 'OK',
+            headers: { 'content-type': contentType },
+          });
+          callback(stream);
+          stream.end(body);
+        };
+        return request;
+      },
+    );
+  }
+  it('records separate retry attempts, retaining usage on HTTP error responses', async () => {
+    const client = new AIClient('openai', 'key');
+    response(
+      JSON.stringify({
+        error: { usage: { prompt_tokens: 2, completion_tokens: 1, total_tokens: 3 } },
+      }),
+      'application/json',
+      500,
+    );
+    response(
+      JSON.stringify({ usage: { prompt_tokens: 10, completion_tokens: 4, total_tokens: 14 } }),
+    );
+    mocks.openaiCreate.mockImplementationOnce(async () => {
+      const fetch = mocks.openaiFetch as typeof globalThis.fetch;
+      await (await fetch('https://api.openai.com/v1/chat/completions')).json();
+      const data = await (await fetch('https://api.openai.com/v1/chat/completions')).json();
+      return { ...data, choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] };
+    });
+    await withUsageContext(context, () => client.complete('gpt-4', messages));
+    const events = vi.mocked(deliverUsageEvent).mock.calls.map((c) => c[1]);
+    expect(events).toHaveLength(2);
+    expect(events.map((e) => e.usage?.total_tokens)).toEqual([3, 14]);
+    expect(events[0].id).not.toBe(events[1].id);
+  });
+  it('observes Google SDK fetch retries without recording a second logical event', async () => {
+    const previous = globalThis.fetch;
+    const delegate = vi.fn<typeof fetch>();
+    globalThis.fetch = delegate;
+    try {
+      const client = new AIClient('gemini', 'key');
+      delegate
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              error: { usageMetadata: { promptTokenCount: 2, totalTokenCount: 2 } },
+            }),
+            { status: 500 },
+          ),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              usageMetadata: {
+                promptTokenCount: 100,
+                candidatesTokenCount: 20,
+                thoughtsTokenCount: 50,
+                totalTokenCount: 170,
+              },
+            }),
+          ),
+        );
+      mocks.geminiGenerate.mockImplementationOnce(async () => {
+        await (await globalThis.fetch('https://generativelanguage.googleapis.com/retry')).json();
+        const data = await (
+          await globalThis.fetch('https://generativelanguage.googleapis.com/complete')
+        ).json();
+        return { ...data, candidates: [] };
+      });
+      await withUsageContext(context, () => client.complete('gemini-test', messages));
+      const events = vi.mocked(deliverUsageEvent).mock.calls.map((c) => c[1]);
+      expect(events).toHaveLength(2);
+      expect(events.map((e) => e.usage?.total_tokens)).toEqual([2, 170]);
+      expect(events[1].usage).toMatchObject({ completion_tokens: 70, reasoning_tokens: 50 });
+      expect(delegate).toHaveBeenCalledTimes(2);
+    } finally {
+      globalThis.fetch = previous;
+    }
+  });
+
+  it('captures SSE usage without a space or trailing newline after settings become unavailable', async () => {
+    const client = new AIClient('openai', 'key');
+    response(
+      'data:{"usage":{"prompt_tokens":10,"completion_tokens":4,"total_tokens":14}}',
+      'text/event-stream',
+    );
+    mocks.openaiCreate.mockImplementationOnce(async () => {
+      mocks.settings.mockRejectedValue(new Error('database unavailable'));
+      const fetch = mocks.openaiFetch as typeof globalThis.fetch;
+      await (await fetch('https://api.openai.com/v1/chat/completions')).text();
+      return {
+        choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 10, completion_tokens: 4, total_tokens: 14 },
+      };
+    });
+    await withUsageContext(context, () => client.complete('gpt-4', messages));
+    expect(mocks.settings).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(deliverUsageEvent).mock.calls[0][1].usage?.total_tokens).toBe(14);
+  });
+
+  it('merges Anthropic streaming input/cache and output totals without replacing input', async () => {
+    const client = new AIClient('anthropic', 'key');
+    const data = [
+      {
+        type: 'message_start',
+        message: {
+          model: 'claude-test',
+          usage: {
+            input_tokens: 20,
+            cache_read_input_tokens: 60,
+            cache_creation_input_tokens: 20,
+            output_tokens: 0,
+          },
+        },
+      },
+      { type: 'message_delta', usage: { output_tokens: 10 } },
+    ]
+      .map((v) => `data: ${JSON.stringify(v)}\n\n`)
+      .join('');
+    response(data, 'text/event-stream');
+    mocks.anthropicCreate.mockImplementationOnce(async () => {
+      const fetch = mocks.anthropicFetch as typeof globalThis.fetch;
+      await (await fetch('https://api.anthropic.com/v1/messages')).text();
+      return {
+        content: [{ type: 'text', text: 'ok' }],
+        stop_reason: 'end_turn',
+        usage: {
+          input_tokens: 20,
+          cache_read_input_tokens: 60,
+          cache_creation_input_tokens: 20,
+          output_tokens: 10,
+        },
+      };
+    });
+    await withUsageContext(context, () => client.complete('claude-test', messages));
+    expect(vi.mocked(deliverUsageEvent).mock.calls.map((c) => c[1].usage)).toEqual([
+      expect.objectContaining({
+        prompt_tokens: 100,
+        completion_tokens: 10,
+        total_tokens: 110,
+        cached_tokens: 60,
+        cache_write_tokens: 20,
+      }),
+    ]);
   });
 });

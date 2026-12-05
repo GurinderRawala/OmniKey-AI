@@ -1,7 +1,11 @@
 import { Sequelize } from 'sequelize';
 import { config } from './config';
+import { assertTestDatabase } from './testSafety';
 import { Logger } from 'winston';
 import { configureSQLiteReliability, enableSQLiteWAL } from './sqliteReliability';
+
+// Check before constructing Sequelize, even when a test mocks config.
+assertTestDatabase(config);
 
 let sequelize!: Sequelize;
 if (config.isSelfHosted) {
@@ -46,6 +50,16 @@ interface ColumnMigration {
 }
 
 const COLUMN_MIGRATIONS: ColumnMigration[] = [
+  {
+    table: 'subscription_usages',
+    column: 'usage_available',
+    definition: 'BOOLEAN NOT NULL DEFAULT 1',
+  },
+  {
+    table: 'subscription_usages',
+    column: 'reasoning_tokens',
+    definition: 'INTEGER NOT NULL DEFAULT 0',
+  },
   // DB-backed runtime/Agent Access settings. Older self-hosted databases may
   // have an agent_settings table created before some or all of these fields.
   {
@@ -191,7 +205,7 @@ const COLUMN_MIGRATIONS: ColumnMigration[] = [
   },
 ];
 
-async function runSQLiteMigrations(logger: Logger): Promise<void> {
+export async function runSQLiteMigrations(logger: Logger): Promise<void> {
   const addedAgentSettingsColumns = new Set<string>();
   const transaction = await sequelize.transaction();
   try {
@@ -364,6 +378,14 @@ export async function initDatabase(logger: Logger): Promise<void> {
       await sequelize.sync({ alter: true });
       logger.info('Database connection established and models synchronized (alter: true).');
     }
+
+    const usageRecorder = await import('./usageRecorder');
+    try {
+      await usageRecorder.replayUsageEvents(logger);
+    } catch (error) {
+      logger.error('Initial usage replay failed; periodic recovery remains enabled', { error });
+    }
+    usageRecorder.startUsageReplay(logger);
 
     // One-shot backfill for `task_instruction_id` + `task_instruction_heading`
     // on sessions created before those columns existed. Skips itself on
