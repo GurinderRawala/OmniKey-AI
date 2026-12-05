@@ -15,7 +15,9 @@ namespace OmniKey.Windows.Views.Pages
     {
         private readonly UsageViewModel _vm;
 
-        public UsagePage()
+        public UsagePage() : this(true) { }
+
+        internal UsagePage(bool loadOnOpen)
         {
             InitializeComponent();
             _vm = new UsageViewModel();
@@ -24,7 +26,7 @@ namespace OmniKey.Windows.Views.Pages
             // F5 refreshes, matching the rest of the shell's list pages.
             InputBindings.Add(new KeyBinding(_vm.RefreshCommand, Key.F5, ModifierKeys.None));
 
-            Loaded += async (_, _) =>
+            if (loadOnOpen) Loaded += async (_, _) =>
             {
                 if (_vm.RefreshCommand.CanExecute(null))
                     await _vm.RefreshCommand.ExecuteAsync(null);

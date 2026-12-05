@@ -130,6 +130,13 @@ namespace OmniKey.Windows.ViewModels
         [ObservableProperty] private string rangeLabel = "Last 30 days";
         [ObservableProperty] private string providerLabel = "All Providers";
         [ObservableProperty] private string totalTokensDisplay = "0";
+        [ObservableProperty] private string cachedTokensDisplay = "—";
+        [ObservableProperty] private string cacheWriteTokensDisplay = "—";
+        [ObservableProperty] private string uncachedTokensDisplay = "—";
+        [ObservableProperty] private string reasoningTokensDisplay = "—";
+        [ObservableProperty] private string cacheStatus = "Cache details are unavailable from this backend.";
+        [ObservableProperty] private string usageQualityMessage = "";
+
         [ObservableProperty] private string promptTokensDisplay = "0";
         [ObservableProperty] private string completionTokensDisplay = "0";
         [ObservableProperty] private string requestsSubtitle = "No calls recorded";
@@ -268,6 +275,16 @@ namespace OmniKey.Windows.ViewModels
                 ? "All Providers"
                 : m.Provider.ProviderLabel;
 
+            CachedTokensDisplay = OptionalTokens(m.Totals.CachedPromptTokens);
+            CacheWriteTokensDisplay = OptionalTokens(m.Totals.CacheWritePromptTokens);
+            UncachedTokensDisplay = OptionalTokens(m.Totals.UncachedPromptTokens);
+            ReasoningTokensDisplay = OptionalTokens(m.Totals.ReasoningTokens);
+            CacheStatus = m.Totals.CachedPromptTokens.HasValue
+                ? "Cache reads and writes are included in input; reasoning is included in output. Counts are not cost savings. Historical cache detail may be unavailable."
+                : "Cache details unavailable. Update the backend to see this breakdown; totals above remain valid.";
+            UsageQualityMessage = m.Totals.UnavailableUsageRequests is > 0
+                ? $"{m.Totals.UnavailableUsageRequests} calls did not report usage. Token totals may be incomplete."
+                : "";
             int total = m.Totals.TotalTokens;
             TotalTokensDisplay = FormatTokens(total);
             PromptTokensDisplay = FormatTokens(m.Totals.PromptTokens);
@@ -304,7 +321,8 @@ namespace OmniKey.Windows.ViewModels
                     Label = string.IsNullOrWhiteSpace(b.Label) ? b.Key : b.Label,
                     TokensDisplay = FormatTokens(b.TotalTokens),
                     DetailDisplay = $"{b.Requests} {(b.Requests == 1 ? "call" : "calls")}  ·  "
-                                    + $"in {FormatTokens(b.PromptTokens)}  ·  out {FormatTokens(b.CompletionTokens)}",
+                                    + $"in {FormatTokens(b.PromptTokens)}  ·  out {FormatTokens(b.CompletionTokens)}"
+                                    + CacheDetail(b.CachedPromptTokens),
                     // Guard against a divide-by-zero when every bucket is empty.
                     Percent = max > 0 ? b.TotalTokens * 100d / max : 0d,
                     Accent = MeterAccent(i),
@@ -339,7 +357,8 @@ namespace OmniKey.Windows.ViewModels
                     PromptHeight = Math.Round(b.PromptTokens * scale, 2),
                     CompletionHeight = Math.Round(b.CompletionTokens * scale, 2),
                     Tooltip = $"{ShortDate(b.Key)} — {FormatTokens(b.TotalTokens)} tokens "
-                              + $"(in {FormatTokens(b.PromptTokens)}, out {FormatTokens(b.CompletionTokens)})",
+                              + $"(in {FormatTokens(b.PromptTokens)}, out {FormatTokens(b.CompletionTokens)})"
+                              + CacheDetail(b.CachedPromptTokens),
                 });
             }
             OnPropertyChanged(nameof(HasTrendBars));
@@ -354,7 +373,8 @@ namespace OmniKey.Windows.ViewModels
                 {
                     Title = string.IsNullOrWhiteSpace(s.Title) ? "Untitled Session" : s.Title,
                     TokensDisplay = FormatTokens(s.TotalTokens),
-                    DetailDisplay = $"{s.Turns} {(s.Turns == 1 ? "turn" : "turns")}  ·  {ShortDate(s.LastActiveAt)}",
+                    DetailDisplay = $"{s.Turns} {(s.Turns == 1 ? "turn" : "turns")}  ·  {ShortDate(s.LastActiveAt)}"
+                                    + CacheDetail(s.CachedPromptTokens),
                 });
             }
             OnPropertyChanged(nameof(HasSessionRows));
@@ -363,6 +383,9 @@ namespace OmniKey.Windows.ViewModels
         // ---- Formatting ------------------------------------------------------
         // Mirrors macOS UsageView.formatTokens: thousands as "12.3k", millions
         // as "1.24M", so the metric cards never overflow their fixed width.
+
+        private static string OptionalTokens(int? tokens) => tokens.HasValue ? FormatTokens(tokens.Value) : "—";
+        private static string CacheDetail(int? cached) => cached.HasValue ? $"  ·  cached {FormatTokens(cached.Value)}" : "";
 
         private static string FormatTokens(double tokens)
         {
