@@ -14,6 +14,7 @@ export interface UsageAttempt {
   model: string;
   usage?: TokenUsagePayload;
   transportObserved?: boolean;
+  recordingEnabled?: boolean;
 }
 export const usageAttempt = new AsyncLocalStorage<UsageAttempt>();
 export function captureUsage<T extends TokenUsagePayload | undefined>(usage: T): T {

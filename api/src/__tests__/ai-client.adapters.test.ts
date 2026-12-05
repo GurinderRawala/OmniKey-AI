@@ -14,6 +14,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 
 const mocks = vi.hoisted(() => ({
+  settings: vi.fn(async () => ({ usageRecordingEnabled: true })),
   httpRequest: vi.fn(),
   openaiFetch: undefined as unknown,
   anthropicFetch: undefined as unknown,
@@ -69,7 +70,7 @@ import { withUsageContext } from '../usageContext';
 import { deliverUsageEvent } from '../usageRecorder';
 vi.mock('../usageRecorder', () => ({ deliverUsageEvent: vi.fn(async () => undefined) }));
 vi.mock('../agentSettingsStore', () => ({
-  getAgentSettings: async () => ({ usageRecordingEnabled: true }),
+  getAgentSettings: mocks.settings,
 }));
 
 const messages = [{ role: 'user' as const, content: 'hello' }];
@@ -83,6 +84,7 @@ function asAsyncIterable<T>(chunks: T[]): AsyncIterable<T> {
 }
 
 beforeEach(() => {
+  mocks.settings.mockReset().mockResolvedValue({ usageRecordingEnabled: true });
   vi.mocked(deliverUsageEvent).mockClear();
   mocks.openaiImage.mockReset();
   mocks.geminiImage.mockReset();
@@ -849,6 +851,26 @@ describe('SDK transport attempt recording', () => {
     } finally {
       globalThis.fetch = previous;
     }
+  });
+
+  it('captures SSE usage without a space or trailing newline after settings become unavailable', async () => {
+    const client = new AIClient('openai', 'key');
+    response(
+      'data:{"usage":{"prompt_tokens":10,"completion_tokens":4,"total_tokens":14}}',
+      'text/event-stream',
+    );
+    mocks.openaiCreate.mockImplementationOnce(async () => {
+      mocks.settings.mockRejectedValue(new Error('database unavailable'));
+      const fetch = mocks.openaiFetch as typeof globalThis.fetch;
+      await (await fetch('https://api.openai.com/v1/chat/completions')).text();
+      return {
+        choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 10, completion_tokens: 4, total_tokens: 14 },
+      };
+    });
+    await withUsageContext(context, () => client.complete('gpt-4', messages));
+    expect(mocks.settings).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(deliverUsageEvent).mock.calls[0][1].usage?.total_tokens).toBe(14);
   });
 
   it('merges Anthropic streaming input/cache and output totals without replacing input', async () => {

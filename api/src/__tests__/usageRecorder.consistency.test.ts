@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import winston from 'winston';
+const settings = vi.hoisted(() => ({ enabled: true }));
 vi.mock('../agentSettingsStore', () => ({
-  getAgentSettings: async () => ({ usageRecordingEnabled: true }),
+  getAgentSettings: async () => ({ usageRecordingEnabled: settings.enabled }),
 }));
 import { sequelize, runSQLiteMigrations } from '../db';
 import { Subscription } from '../models/subscription';
@@ -49,6 +50,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   vi.restoreAllMocks();
+  settings.enabled = true;
   await sequelize.sync({ force: true });
   subscription = await Subscription.create({
     licenseKey: randomUUID(),
@@ -130,6 +132,31 @@ describe('transactional usage events', () => {
     expect(await SubscriptionUsage.count()).toBe(1);
     expect((await subscription.reload()).totalTokensUsed).toBe(170);
   });
+  it('pauses durable replay while recording is disabled', async () => {
+    const pending = event();
+    await writeFile(join(directory, `${pending.id}.json`), JSON.stringify(pending));
+    settings.enabled = false;
+    await replayUsageEvents(log);
+    expect(await SubscriptionUsage.count()).toBe(0);
+    expect(await readdir(directory)).toContain(`${pending.id}.json`);
+    settings.enabled = true;
+    await replayUsageEvents(log);
+    expect(await SubscriptionUsage.count()).toBe(1);
+  });
+
+  it('preserves provider success and falls back to the atomic ledger when journal storage fails', async () => {
+    const invalid = join(directory, 'not-a-directory');
+    await writeFile(invalid, 'file');
+    process.env.OMNIKEY_USAGE_OUTBOX_DIR = invalid;
+    try {
+      await expect(deliverUsageEvent(log, event())).resolves.toBeUndefined();
+      expect(await SubscriptionUsage.count()).toBe(1);
+    } finally {
+      process.env.OMNIKEY_USAGE_OUTBOX_DIR = directory;
+      await rm(invalid);
+    }
+  });
+
   it('rejects cross-owner session attribution without touching either counter', async () => {
     const foreign = await Subscription.create({
       licenseKey: randomUUID(),

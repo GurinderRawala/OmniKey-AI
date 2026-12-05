@@ -380,7 +380,11 @@ export async function initDatabase(logger: Logger): Promise<void> {
     }
 
     const usageRecorder = await import('./usageRecorder');
-    await usageRecorder.replayUsageEvents(logger);
+    try {
+      await usageRecorder.replayUsageEvents(logger);
+    } catch (error) {
+      logger.error('Initial usage replay failed; periodic recovery remains enabled', { error });
+    }
     usageRecorder.startUsageReplay(logger);
 
     // One-shot backfill for `task_instruction_id` + `task_instruction_heading`

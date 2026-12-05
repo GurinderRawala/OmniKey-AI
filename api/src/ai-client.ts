@@ -828,18 +828,27 @@ let meteringDependencies:
   | undefined;
 async function persistAttempt(attempt: ReturnType<typeof newUsageAttempt>): Promise<void> {
   const context = usageContext.getStore();
-  if (!context) return;
-  const [{ getAgentSettings }, { deliverUsageEvent }, { logger }] = await (meteringDependencies ??=
-    Promise.all([import('./agentSettingsStore'), import('./usageRecorder'), import('./logger')]));
-  if (!(await getAgentSettings()).usageRecordingEnabled) return;
-  await deliverUsageEvent(logger, {
-    ...context,
-    id: attempt.id,
-    provider: attempt.provider,
-    model: attempt.model,
-    usage: attempt.usage,
-    createdAt: new Date().toISOString(),
-  });
+  if (!context || !attempt.recordingEnabled) return;
+  const [, { deliverUsageEvent }, { logger }] = await (meteringDependencies ??= Promise.all([
+    import('./agentSettingsStore'),
+    import('./usageRecorder'),
+    import('./logger'),
+  ]));
+  try {
+    await deliverUsageEvent(logger, {
+      ...context,
+      id: attempt.id,
+      provider: attempt.provider,
+      model: attempt.model,
+      usage: attempt.usage,
+      createdAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    logger.error('Usage persistence failed; provider outcome preserved', {
+      eventId: attempt.id,
+      error,
+    });
+  }
 }
 
 // SDK retries call fetch again. Each HTTP attempt gets its own durable identity;
@@ -854,6 +863,7 @@ async function meteredFetch(
   if (!parent || !context) return transport(input, init);
   parent.transportObserved = true;
   const attempt = newUsageAttempt(parent.provider, parent.model);
+  attempt.recordingEnabled = parent.recordingEnabled;
   let response: Response;
   try {
     response = await transport(input, init);
@@ -901,7 +911,7 @@ async function meteredFetch(
     done = true;
     if (buffer) {
       try {
-        parse(JSON.parse(sse ? buffer.replace(/^data: /, '') : buffer));
+        parse(JSON.parse(sse ? buffer.replace(/^data: ?/, '') : buffer));
       } catch {
         /* not a usage payload */
       }
@@ -922,9 +932,9 @@ async function meteredFetch(
           const lines = buffer.split('\n');
           buffer = lines.pop() ?? '';
           for (const line of lines)
-            if (line.startsWith('data: ')) {
+            if (line.startsWith('data:')) {
               try {
-                parse(JSON.parse(line.slice(6)));
+                parse(JSON.parse(line.slice(5).replace(/^ /, '')));
               } catch {
                 /* done marker/non-JSON */
               }
@@ -1511,6 +1521,17 @@ export class AIClient {
     const context = usageContext.getStore();
     if (!context) return run();
     const attempt = newUsageAttempt(this.provider, model);
+    const [{ getAgentSettings }, , { logger }] = await (meteringDependencies ??= Promise.all([
+      import('./agentSettingsStore'),
+      import('./usageRecorder'),
+      import('./logger'),
+    ]));
+    try {
+      attempt.recordingEnabled = (await getAgentSettings()).usageRecordingEnabled;
+    } catch (error) {
+      logger.error('Usage recording decision unavailable before provider request', { error });
+    }
+
     return usageAttempt.run(attempt, async () => {
       let result: T | undefined;
       try {

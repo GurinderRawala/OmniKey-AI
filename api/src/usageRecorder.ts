@@ -183,12 +183,25 @@ export async function deliverUsageEvent(log: Logger, event: UsageEvent): Promise
   inFlight.set(event.id, delivery);
   try {
     await delivery;
+  } catch (error) {
+    log.error('Usage journal write failed; provider outcome preserved', {
+      eventId: event.id,
+      error,
+    });
+    // Journal storage itself failed. Try the atomic ledger directly before
+    // reporting unrecoverable accounting loss; never retry the provider call.
+    try {
+      await persistUsageEvent(event);
+    } catch (databaseError) {
+      log.error('Usage event could not be persisted', { eventId: event.id, error: databaseError });
+    }
   } finally {
     inFlight.delete(event.id);
   }
 }
 
 export async function replayUsageEvents(log: Logger): Promise<void> {
+  if (!(await getAgentSettings()).usageRecordingEnabled) return;
   const dir = journalDirectory();
   let files: string[];
   try {
