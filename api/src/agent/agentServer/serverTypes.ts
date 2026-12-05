@@ -15,6 +15,7 @@ export type CustomToolHandler = (args: Record<string, unknown>, log: Logger) => 
 // sessions. `skipGrouping` disables the end-of-turn group classification for
 // runs that are not real user sessions.
 export interface AgentTurnOptions {
+  usagePurpose?: 'grouping';
   signal?: AbortSignal;
   isCronJob?: boolean;
   skipGrouping?: boolean;

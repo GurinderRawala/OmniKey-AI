@@ -26,7 +26,7 @@ vi.mock('../agent/backfillTaskInstructions', () => ({
 }));
 
 const SECRET = 'TOP-SECRET-INSTRUCTION-BODY-7f3a';
-const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-store-'));
+const tmpRoot = fs.mkdtempSync(path.join(process.env.OMNIKEY_TEST_ROOT!, 'skills-store-'));
 const logs: unknown[] = [];
 const captureLogger = {
   info: (...args: unknown[]) => logs.push(args),

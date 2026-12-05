@@ -1,3 +1,4 @@
+import { withUsageContext } from '../../usageContext';
 /**
  * sessionGrouping.ts holds the public entry points that the rest of the app
  * calls:
@@ -226,7 +227,10 @@ export async function updateSessionGroup(sessionId: string, subscriptionId: stri
         groupDescription: s.groupDescription ?? null,
       }));
 
-    const result = await classifyGroup(inputs, existingGroups);
+    const result = await withUsageContext(
+      { subscriptionId, sessionId, mode: 'classification' },
+      () => classifyGroup(inputs, existingGroups),
+    );
     if (!result) return;
 
     const isExistingGroup = existingGroups.some(

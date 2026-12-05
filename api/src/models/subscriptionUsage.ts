@@ -13,6 +13,8 @@ interface SubscriptionUsageAttributes {
   promptTokens: number;
   completionTokens: number;
   totalTokens: number;
+  usageAvailable: boolean;
+  reasoningTokens: number;
   cachedPromptTokens: number;
   cacheWritePromptTokens: number;
   createdAt?: Date;
@@ -25,6 +27,8 @@ interface SubscriptionUsageCreationAttributes extends Optional<
   | 'promptTokens'
   | 'completionTokens'
   | 'totalTokens'
+  | 'usageAvailable'
+  | 'reasoningTokens'
   | 'cachedPromptTokens'
   | 'cacheWritePromptTokens'
   | 'createdAt'
@@ -47,6 +51,8 @@ export class SubscriptionUsage
   public promptTokens!: number;
   public completionTokens!: number;
   public totalTokens!: number;
+  public usageAvailable!: boolean;
+  public reasoningTokens!: number;
   public cachedPromptTokens!: number;
   public cacheWritePromptTokens!: number;
   public readonly createdAt!: Date;
@@ -108,6 +114,18 @@ SubscriptionUsage.init(
       allowNull: false,
       defaultValue: 0,
       field: 'total_tokens',
+    },
+    usageAvailable: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true,
+      field: 'usage_available',
+    },
+    reasoningTokens: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+      field: 'reasoning_tokens',
     },
     cachedPromptTokens: {
       type: DataTypes.INTEGER,

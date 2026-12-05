@@ -160,6 +160,7 @@ describe('OpenAI-compatible open-model adapter', () => {
       total_tokens: 5,
       cached_tokens: 0,
       cache_write_tokens: 0,
+      reasoning_tokens: 0,
     });
     const body = mocks.openaiCreate.mock.calls[0][0];
     expect(body).toMatchObject({ stream: true });
@@ -192,6 +193,7 @@ describe('OpenAI-compatible open-model adapter', () => {
       total_tokens: 7,
       cached_tokens: 0,
       cache_write_tokens: 0,
+      reasoning_tokens: 0,
     });
     const body = mocks.responsesStream.mock.calls[0][0];
     expect(body).toMatchObject({

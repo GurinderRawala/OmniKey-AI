@@ -10,6 +10,19 @@
 ### Release
 - macOS-only patch release, build 90. CLI, API, and Windows package versions are unchanged.
 
+
+## Windows 1.22.5 · CLI/API 1.8.29 - 2026-12-05
+
+### Improved
+- Show cache reads, cache writes, uncached input and reasoning tokens in the Windows Usage dashboard without inflating totals.
+- Explain close-to-tray behavior in a compact rounded Fluent notification with readable typography and expandable guidance.
+
+### Fixed
+- Include Gemini thinking tokens in output while retaining a separate reasoning subset.
+- Meter helper calls and provider attempts with idempotent, transactional usage recording and durable recovery.
+- Preserve provider responses during accounting storage failures and isolate tests from user databases and configuration.
+
+
 ## Windows 1.22.4 - 2026-12-04
 
 ### Fixed

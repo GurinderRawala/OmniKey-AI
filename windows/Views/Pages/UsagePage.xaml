@@ -19,8 +19,8 @@
         <Style x:Key="UsageCard" TargetType="Border">
             <Setter Property="Padding" Value="16" />
             <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="Background" Value="{StaticResource Nord.PanelBackgroundBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource Nord.BorderBrush}" />
+            <Setter Property="Background" Value="{DynamicResource Nord.PanelBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Nord.BorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
         </Style>
 
@@ -344,6 +344,41 @@
                             </StackPanel>
                         </Border>
                     </UniformGrid>
+
+                    <!-- Cache counts are subsets, never extra total tokens. -->
+                    <Border Style="{StaticResource UsageSection}" BorderBrush="{DynamicResource Nord.AccentBrush}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource SectionTitle}" Text="Cache &amp; token details" />
+                            <TextBlock Style="{StaticResource SectionSubtitle}" Text="{Binding CacheStatus}" />
+                            <UniformGrid Columns="2" Margin="0,16,0,4">
+                                <Border Padding="12" Margin="0,0,8,8" CornerRadius="8" Background="{DynamicResource Nord.WindowBackgroundBrush}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource CardEyebrow}" Text="Cached input" />
+                                        <TextBlock Style="{StaticResource CardValue}" Text="{Binding CachedTokensDisplay}" FontSize="24" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Padding="12" Margin="0,0,8,8" CornerRadius="8" Background="{DynamicResource Nord.WindowBackgroundBrush}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource CardEyebrow}" Text="Cache writes" />
+                                        <TextBlock Style="{StaticResource CardValue}" Text="{Binding CacheWriteTokensDisplay}" FontSize="24" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Padding="12" Margin="0,0,8,8" CornerRadius="8" Background="{DynamicResource Nord.WindowBackgroundBrush}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource CardEyebrow}" Text="Uncached input" />
+                                        <TextBlock Style="{StaticResource CardValue}" Text="{Binding UncachedTokensDisplay}" FontSize="24" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Padding="12" Margin="0,0,8,8" CornerRadius="8" Background="{DynamicResource Nord.WindowBackgroundBrush}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource CardEyebrow}" Text="Reasoning output" />
+                                        <TextBlock Style="{StaticResource CardValue}" Text="{Binding ReasoningTokensDisplay}" FontSize="24" />
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+                            <TextBlock Style="{StaticResource SectionSubtitle}" Text="{Binding UsageQualityMessage}" />
+                        </StackPanel>
+                    </Border>
 
                     <!-- ── Daily token split ── -->
                     <Border Style="{StaticResource UsageSection}">

@@ -1,5 +1,4 @@
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -40,7 +39,9 @@ describe('agentSettingsStore local config migration input', () => {
   beforeEach(() => {
     vi.resetModules();
     process.env = { ...originalEnv };
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'omnikey-agent-settings-config-'));
+    tmpDir = fs.mkdtempSync(
+      path.join(process.env.OMNIKEY_TEST_ROOT!, 'omnikey-agent-settings-config-'),
+    );
   });
 
   afterEach(() => {

@@ -1,5 +1,4 @@
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getLocalConfigPath, writeLocalConfigJson } from '../localConfigFile';
@@ -11,7 +10,7 @@ describe('localConfigFile', () => {
   let originalOmnikeyConfigPath: string | undefined;
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'omnikey-local-config-'));
+    tmpDir = fs.mkdtempSync(path.join(process.env.OMNIKEY_TEST_ROOT!, 'omnikey-local-config-'));
     originalHome = process.env.HOME;
     originalUserProfile = process.env.USERPROFILE;
     originalOmnikeyConfigPath = process.env.OMNIKEY_CONFIG_PATH;
