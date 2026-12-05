@@ -115,28 +115,28 @@
           <a href="/changelog.xml">Subscribe via RSS</a> or
           <a href="https://github.com/GurinderRawala/OmniKey-AI/releases" target="_blank" rel="noopener noreferrer">watch releases on GitHub</a>.
         </p>
-        <p class="chg-latest">Latest release <strong>v1.8.28</strong> &nbsp;&middot;&nbsp; December 3, 2026</p>
+        <p class="chg-latest">Latest release <strong>v1.8.29</strong> &nbsp;&middot;&nbsp; December 5, 2026</p>
       </section>
 
       <section class="docs-section" id="website-updates"><h2>Product and website updates</h2>        <article class="chg-release" id="windows-1-22-5">
           <div class="chg-meta"><span class="chg-version">Windows 1.22.5 · CLI/API 1.8.29</span><time datetime="2026-12-05">2026-12-05</time></div>
           <div class="chg-body"><h3><a href="/windows/download">Windows 1.22.5 and CLI/API 1.8.29</a></h3><p>Cache-aware usage panels and a compact Fluent tray notification with readable text and expandable guidance. CLI/API fixes Gemini reasoning counts, helper metering, duplicate-safe transactional recording, durable recovery, and test data isolation.</p></div>
         </article>
-        <article class="chg-release" id="windows-1-22-1">
-          <div class="chg-meta"><span class="chg-version">Windows 1.22.1 / CLI/API 1.8.28</span><time datetime="2026-12-04">2026-12-04</time></div>
-          <div class="chg-body"><h3><a href="/windows/download">Windows 1.22.1 and CLI/API 1.8.28</a></h3><p>Windows onboarding waits for a healthy daemon, retries local sign-in without duplicate services, and installs NSSM non-interactively in machine scope. Provider/model choices stay aligned with the running daemon; missing task instructions can be saved and resumed, with pending requests isolated to their chat. Ctrl+T with @omniAgent opens an unsent Agent Chat draft without replacing existing drafts. Groups start collapsed while the active conversation stays open. Includes sign-in race fixes, session/tool-history reliability, and Markdown editor improvements.</p></div>
-        </article>
         <article class="chg-release" id="windows-1-22-3">
           <div class="chg-meta"><span class="chg-version">Windows 1.22.3</span><time datetime="2026-12-04">2026-12-04</time></div>
           <div class="chg-body"><h3><a href="/windows/download">Windows 1.22.3</a></h3><p>Fix the light-mode flash when opening diffs, make collapse and expand work on the first click, and improve the file search layout. Keep session history visible on refresh failures and make older sessions reachable. Render large diffs and distinguish empty changes from failed captures.</p></div>
+        </article>
+        <article class="chg-release" id="windows-1-22-4">
+          <div class="chg-meta"><span class="chg-version">Windows 1.22.4</span><time datetime="2026-12-04">2026-12-04</time></div>
+          <div class="chg-body"><h3><a href="/windows/download">Windows 1.22.4</a></h3><p>Fix diff viewers failing to open in dark mode by using opaque, theme-matched WebView2 backgrounds. Distinguish missing WebView2 Runtime, backend connection failures, and timeouts, and log diagnostic details for diff display failures.</p></div>
         </article>
         <article class="chg-release" id="windows-1-22-2">
           <div class="chg-meta"><span class="chg-version">Windows 1.22.2</span><time datetime="2026-12-04">2026-12-04</time></div>
           <div class="chg-body"><h3><a href="/windows/download">Windows 1.22.2</a></h3><p>Choose Light or Dark in Settings &gt; Appearance. The theme applies immediately and is remembered across restarts. Improve readability on the MCP Servers page and across Windows controls in both themes. Respect active Windows contrast themes regardless of the app theme preference.</p></div>
         </article>
-        <article class="chg-release" id="windows-1-22-4">
-          <div class="chg-meta"><span class="chg-version">Windows 1.22.4</span><time datetime="2026-12-04">2026-12-04</time></div>
-          <div class="chg-body"><h3><a href="/windows/download">Windows 1.22.4</a></h3><p>Fix diff viewers failing to open in dark mode by using opaque, theme-matched WebView2 backgrounds. Distinguish missing WebView2 Runtime, backend connection failures, and timeouts, and log diagnostic details for diff display failures.</p></div>
+        <article class="chg-release" id="windows-1-22-1">
+          <div class="chg-meta"><span class="chg-version">Windows 1.22.1 / CLI/API 1.8.28</span><time datetime="2026-12-04">2026-12-04</time></div>
+          <div class="chg-body"><h3><a href="/windows/download">Windows 1.22.1 and CLI/API 1.8.28</a></h3><p>Windows onboarding waits for a healthy daemon, retries local sign-in without duplicate services, and installs NSSM non-interactively in machine scope. Provider/model choices stay aligned with the running daemon; missing task instructions can be saved and resumed, with pending requests isolated to their chat. Ctrl+T with @omniAgent opens an unsent Agent Chat draft without replacing existing drafts. Groups start collapsed while the active conversation stays open. Includes sign-in race fixes, session/tool-history reliability, and Markdown editor improvements.</p></div>
         </article>
         <article class="chg-release" id="windows-1-22-0">
           <div class="chg-meta"><span class="chg-version">Windows 1.22.0 · CLI/API 1.8.25</span><time datetime="2026-11-29">2026-11-29</time></div>
@@ -156,6 +156,36 @@
         </article></section>
 
       <section class="docs-section" id="releases">
+        <article class="chg-release" id="v1.8.29">
+          <div class="chg-meta">
+            <a class="chg-version" href="#v1.8.29">v1.8.29</a>
+            <time datetime="2026-12-05">December 5, 2026</time>
+            <a class="chg-compare" href="https://github.com/GurinderRawala/OmniKey-AI/compare/v1.8.28...v1.8.29" target="_blank" rel="noopener noreferrer">Compare on GitHub</a>
+          </div>
+          <div class="chg-body">
+          <ul class="chg-list">
+            <li><span class="chg-tag chg-fix">Fixed</span><span class="chg-text"><strong>test</strong> Reject symlink parent traversal before normalization</span></li>
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text">Prepare Windows 1.22.5 and CLI 1.8.29 with review fixes</span></li>
+            <li><span class="chg-tag chg-fix">Fixed</span><span class="chg-text"><strong>windows</strong> Keep compact tray notification text readable</span></li>
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text"><strong>api</strong> Isolate local data and reject unsafe database targets</span></li>
+            <li><span class="chg-tag chg-add">Added</span><span class="chg-text"><strong>windows</strong> Polish tray notice with compact rounded Fluent card</span></li>
+            <li><span class="chg-tag chg-add">Added</span><span class="chg-text"><strong>windows</strong> Explain close-to-tray behavior with expandable notice</span></li>
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text"><strong>windows</strong> Capture usage panel in light and dark smoke runs</span></li>
+            <li><span class="chg-tag chg-add">Added</span><span class="chg-text"><strong>windows</strong> Surface cache token details in usage dashboard</span></li>
+            <li><span class="chg-tag chg-fix">Fixed</span><span class="chg-text"><strong>api</strong> Retain grouping attribution through journal recovery</span></li>
+            <li><span class="chg-tag chg-fix">Fixed</span><span class="chg-text"><strong>api</strong> Reconcile provider usage with idempotent transactional metering</span></li>
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text"><strong>windows</strong> Ship 1.22.4 dark-mode diff fix</span></li>
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text"><strong>windows</strong> Ship OmniKey AI 1.22.3</span></li>
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text">Fix Windows diff viewer startup and file controls</span></li>
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text">Fix Windows diff rendering and session refresh regressions</span></li>
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text"><strong>windows</strong> Ship OmniKey AI 1.22.2</span></li>
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text">Add a theme icon to Windows Appearance settings</span></li>
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text">Address Windows theme review feedback</span></li>
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text">Fix Windows theme contrast and add appearance preference</span></li>
+            <li><span class="chg-tag chg-doc">Docs</span><span class="chg-text">Publish Windows onboarding and Agent Chat release details</span></li>
+          </ul>
+          </div>
+        </article>
         <article class="chg-release" id="v1.8.28">
           <div class="chg-meta">
             <a class="chg-version" href="#v1.8.28">v1.8.28</a>
@@ -624,21 +654,6 @@
           <div class="chg-body">
           <ul class="chg-list">
             <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text">Ship CLI 1.8.4 with agent token budgets</span></li>
-          </ul>
-          </div>
-        </article>
-        <article class="chg-release" id="v1.8.3">
-          <div class="chg-meta">
-            <a class="chg-version" href="#v1.8.3">v1.8.3</a>
-            <time datetime="2026-09-22">September 22, 2026</time>
-            <a class="chg-compare" href="https://github.com/GurinderRawala/OmniKey-AI/compare/v1.8.2...v1.8.3" target="_blank" rel="noopener noreferrer">Compare on GitHub</a>
-          </div>
-          <div class="chg-body">
-          <ul class="chg-list">
-            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text">Ship CLI 1.8.3 and macOS 1.9.4</span></li>
-            <li><span class="chg-tag chg-fix">Fixed</span><span class="chg-text"><strong>macOS</strong> Expose interrupted timeline steps</span></li>
-            <li><span class="chg-tag chg-fix">Fixed</span><span class="chg-text">Preserve interrupted agent chat history</span></li>
-            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text"><strong>macOS</strong> Ship blue milestone markers in 1.9.3</span></li>
           </ul>
           </div>
         </article>
