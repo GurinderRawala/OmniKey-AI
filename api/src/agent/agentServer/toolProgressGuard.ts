@@ -1,4 +1,5 @@
 import { createHash } from 'crypto';
+import { ProgressReportingPolicy } from './progressReportingPolicy';
 import type { AIToolCall } from '../../ai-client';
 
 const MAX_REPEATED_ROUNDS = 8;
@@ -22,8 +23,20 @@ function evidenceLines(output: string): string[] {
     .slice(0, MAX_EVIDENCE_LINES);
 }
 
+// Only the execution envelope is authoritative. Source code and logs can
+// contain timeout words (or exit codes) without the command timing out.
+export function legacyTimeoutHeader(result: string): boolean {
+  const match = /^COMMAND ERROR:[ \t]*([^\n]*)(?:\n([^\n]*))?/i.exec(result.trim());
+  if (!match) return false;
+  const header = (match[1] || match[2] || '').trim();
+  return /^(?:Exit (?:code|status):?\s*124\b|(?:command|query|script|execution) (?:timed out|timeout)\b|timeout\b)/i.test(
+    header,
+  );
+}
+
 /** Invocation-local evidence, shared by recovery and steering restarts. */
 export class ToolProgressGuard {
+  readonly progress = new ProgressReportingPolicy();
   private rounds = 0;
   private repeatedRounds = 0;
   private lastTimeoutRecoveryRound = -RECOVERY_COOLDOWN;
@@ -36,14 +49,19 @@ export class ToolProgressGuard {
     calls: AIToolCall[],
     results: { result: string; timedOut?: boolean }[],
   ): string | undefined {
+    // Reporting is not work evidence, including reports mixed with real tools.
+    const workIndexes = calls.flatMap((call, index) =>
+      call.name === 'report_progress' ? [] : [index],
+    );
+    if (!workIndexes.length) return undefined;
+    calls = workIndexes.map((index) => calls[index]);
+    results = workIndexes.map((index) => results[index]);
     this.rounds++;
     if (
       this.rounds - this.lastTimeoutRecoveryRound >= RECOVERY_COOLDOWN &&
       results.some(
         ({ result, timedOut }) =>
-          timedOut === true ||
-          (/^COMMAND ERROR:/i.test(result.trim()) &&
-            /\b(?:timed out|timeout|exit (?:code|status)[: ]+124)\b/i.test(result)),
+          timedOut === true || (timedOut === undefined && legacyTimeoutHeader(result)),
       )
     ) {
       this.lastTimeoutRecoveryRound = this.rounds;

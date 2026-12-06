@@ -1,3 +1,4 @@
+import { buildShellToolResult } from '../agent/agentServer/terminalOutput';
 import { describe, expect, it } from 'vitest';
 import { ToolProgressGuard } from '../agent/agentServer/toolProgressGuard';
 
@@ -100,4 +101,61 @@ it('composes timeout advice with a checkpoint in the same round', () => {
   expect(prompt).toContain('A command timed out');
   expect(prompt).toContain('Agent progress checkpoint');
   expect(guard.takeRecoveryPrompt()).toBeUndefined();
+});
+
+it.each([
+  'COMMAND ERROR:\nExit code: 2\nSource: A command timed out. Its execution outcome may be incomplete.',
+  'COMMAND ERROR:\nExit code: 1\nlog: timeout; Exit code: 124',
+  'TERMINAL OUTPUT:\nquery timed out',
+])('does not interpret output text as execution status: %s', (result) => {
+  const guard = new ToolProgressGuard();
+  observe(guard, 'read source', result);
+  expect(guard.takeRecoveryPrompt()).toBeUndefined();
+});
+it('respects explicit non-timeout status over legacy text', () => {
+  const guard = new ToolProgressGuard();
+  guard.afterRound(
+    [{ id: 'x', name: 'shell_script', arguments: {} }],
+    [{ result: 'COMMAND ERROR: query timed out', timedOut: false }],
+  );
+  expect(guard.takeRecoveryPrompt()).toBeUndefined();
+});
+it('supports the legacy exit-124 envelope', () => {
+  const guard = new ToolProgressGuard();
+  observe(guard, 'query', 'COMMAND ERROR:\nExit code: 124\n');
+  expect(guard.takeRecoveryPrompt()).toContain('A command timed out');
+});
+
+it('does not let changing reports reset repeated work, including mixed rounds', () => {
+  const guard = new ToolProgressGuard();
+  for (let i = 0; i < 8; i++) {
+    expect(
+      guard.afterRound(
+        [
+          { id: 'work', name: 'shell_script', arguments: { script: 'same query' } },
+          { id: 'report', name: 'report_progress', arguments: { summary: `Report ${i}` } },
+        ],
+        [{ result: 'same output' }, { result: `Report ${i}` }],
+      ),
+    ).toBeUndefined();
+    expect(
+      guard.afterRound(
+        [{ id: 'report', name: 'report_progress', arguments: { summary: `Next ${i}` } }],
+        [{ result: `Next ${i}` }],
+      ),
+    ).toBeUndefined();
+  }
+  expect(observe(guard, 'same query', 'same output')).toContain('evidence already seen');
+});
+it('preserves timeout status through filtered output without matching source text', () => {
+  const guard = new ToolProgressGuard();
+  observe(guard, 'query', buildShellToolResult('Exit code: 124\nquery details', true, ['details']));
+  expect(guard.takeRecoveryPrompt()).toContain('timed out');
+  const ordinary = new ToolProgressGuard();
+  observe(
+    ordinary,
+    'read source',
+    buildShellToolResult('Exit code: 2\nExit code: 124\ntimeout source example', true, ['timeout']),
+  );
+  expect(ordinary.takeRecoveryPrompt()).toBeUndefined();
 });
