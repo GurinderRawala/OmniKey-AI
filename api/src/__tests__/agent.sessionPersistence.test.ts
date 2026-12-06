@@ -161,6 +161,7 @@ function parsedHistoryFromCall(call: unknown[]) {
     role: string;
     content: string;
     tool_name?: string;
+    tool_call_id?: string;
   }>;
 }
 
@@ -990,6 +991,116 @@ describe('agent session persistence checkpoints', () => {
       send.mock.calls.some(([msg]) => String(msg.content).includes('Would otherwise finish.')),
     ).toBe(false);
   });
+
+  it.each(['claude-opus-5-5', 'gpt-6-astra'])(
+    'displays and persists structured progress before work for %s',
+    async (model) => {
+      const progress = {
+        id: 'progress-1',
+        name: 'report_progress',
+        arguments: { summary: '<b>Found the cause.</b> api_key=private-value' },
+      };
+      const shell = { id: 'work-1', name: 'web_search', arguments: { query: 'inspect' } };
+      mocks.complete
+        .mockResolvedValueOnce({
+          assistantMessage: {
+            role: 'assistant',
+            content: 'private scratch text',
+            tool_calls: [progress, shell],
+          },
+          content: 'private scratch text',
+          tool_calls: [progress, shell],
+          finish_reason: 'tool_calls',
+          model,
+        })
+        .mockResolvedValueOnce({
+          assistantMessage: { role: 'assistant', content: '<final_answer>Done</final_answer>' },
+          content: '<final_answer>Done</final_answer>',
+          finish_reason: 'stop',
+          model,
+        });
+      mocks.executeTool.mockResolvedValueOnce('evidence');
+      const send = vi.fn();
+      await runAgentTurn(
+        'session-1',
+        { id: 'subscription-1' } as any,
+        {
+          session_id: 'session-1',
+          sender: 'client',
+          content: 'Investigate.',
+          platform: 'macos',
+          model,
+        },
+        send,
+        mocks.log as any,
+        { skipGrouping: true },
+      );
+      const frames = send.mock.calls.map(([frame]) => frame);
+      expect(
+        frames.filter((frame) => frame.content === 'Found the cause. api_key=[REDACTED]'),
+      ).toHaveLength(1);
+      expect(
+        frames.findIndex((frame) => frame.content === 'Found the cause. api_key=[REDACTED]'),
+      ).toBeLessThan(frames.findIndex((frame) => frame.activity_id === 'work-1'));
+      expect(JSON.stringify(frames)).not.toContain('private scratch text');
+      expect(JSON.stringify(frames)).not.toContain('private-value');
+      const history = historyUpdateCalls().map(parsedHistoryFromCall).at(-1)!;
+      expect(
+        history.find((entry) => entry.role === 'tool' && entry.tool_name === 'report_progress')
+          ?.content,
+      ).toBe(JSON.stringify({ ok: true, summary: 'Found the cause. api_key=[REDACTED]' }));
+      expect(
+        mocks.complete.mock.calls[0][2].tools.some((tool: any) => tool.name === 'report_progress'),
+      ).toBe(true);
+      expect(mocks.complete).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it.each([false, true])(
+    'acknowledges progress-only calls, rejects invalid reports and suppresses duplicates (cron=%s)',
+    async (isCronJob) => {
+      const calls = [
+        { id: 'p1', name: 'report_progress', arguments: { summary: 'Confirmed the cause.' } },
+        { id: 'p2', name: 'report_progress', arguments: { summary: 'Confirmed the cause.' } },
+        { id: 'p3', name: 'report_progress', arguments: { summary: 42 } },
+      ];
+      mocks.complete
+        .mockResolvedValueOnce({
+          assistantMessage: { role: 'assistant', content: '', tool_calls: calls },
+          content: '',
+          tool_calls: calls,
+          finish_reason: 'tool_calls',
+          model: 'test-model',
+        })
+        .mockResolvedValueOnce({
+          assistantMessage: { role: 'assistant', content: '<final_answer>Done</final_answer>' },
+          content: '<final_answer>Done</final_answer>',
+          finish_reason: 'stop',
+          model: 'test-model',
+        });
+      const send = vi.fn();
+      await runAgentTurn(
+        'session-1',
+        { id: 'subscription-1' } as any,
+        { session_id: 'session-1', sender: 'client', content: 'Investigate.' },
+        send,
+        mocks.log as any,
+        { skipGrouping: true, isCronJob },
+      );
+      expect(
+        send.mock.calls.filter(([frame]) => frame.content === 'Confirmed the cause.'),
+      ).toHaveLength(isCronJob ? 0 : 1);
+      const history = historyUpdateCalls().map(parsedHistoryFromCall).at(-1)!;
+      expect(
+        history.filter((entry) => entry.role === 'tool' && entry.tool_name === 'report_progress'),
+      ).toHaveLength(3);
+      expect(history.find((entry) => entry.tool_call_id === 'p3')?.content).toContain(
+        'Error: summary',
+      );
+      expect(mocks.executeTool).not.toHaveBeenCalled();
+      expect(mocks.runScript).not.toHaveBeenCalled();
+    },
+  );
 
   it.each(['progress', ''])(
     'passes cron timeout metadata to the next completion for output %j',

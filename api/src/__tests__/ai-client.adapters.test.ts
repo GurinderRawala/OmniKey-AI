@@ -998,3 +998,72 @@ describe('Anthropic tool-aware completion streaming', () => {
     expect(mocks.anthropicCreate).not.toHaveBeenCalled();
   });
 });
+
+import { REPORT_PROGRESS_TOOL } from '../agent/agentServer/progressSummary';
+
+describe('structured progress provider adapters', () => {
+  it.each(['anthropic', 'openai'] as const)(
+    'preserves report_progress arguments and result history for %s',
+    async (provider) => {
+      const summary = 'Confirmed the cause; applying the fix.';
+      const content = [
+        { type: 'tool_use', id: 'progress-1', name: 'report_progress', input: { summary } },
+      ];
+      mocks.anthropicStream.mockReturnValue({
+        finalMessage: async () => ({
+          content,
+          stop_reason: 'tool_use',
+          usage: { input_tokens: 1, output_tokens: 1 },
+        }),
+      });
+      mocks.responsesCreate.mockResolvedValue({
+        output: [
+          {
+            type: 'function_call',
+            call_id: 'progress-1',
+            name: 'report_progress',
+            arguments: JSON.stringify({ summary }),
+          },
+        ],
+        status: 'completed',
+        usage: { input_tokens: 1, output_tokens: 1 },
+      });
+      const client = new AIClient(provider, 'test');
+      const model = provider === 'anthropic' ? 'claude-opus-5-5' : 'gpt-6-astra';
+      const result = await client.complete(model, messages, { tools: [REPORT_PROGRESS_TOOL] });
+      expect(result.finish_reason).toBe('tool_calls');
+      expect(result.tool_calls).toEqual([
+        { id: 'progress-1', name: 'report_progress', arguments: { summary } },
+      ]);
+      expect(result.content).toBe('');
+      await client.complete(
+        model,
+        [
+          ...messages,
+          result.assistantMessage,
+          {
+            role: 'tool',
+            tool_call_id: 'progress-1',
+            tool_name: 'report_progress',
+            content: JSON.stringify({ ok: true, summary }),
+          },
+        ],
+        { tools: [REPORT_PROGRESS_TOOL] },
+      );
+      const request =
+        provider === 'anthropic'
+          ? mocks.anthropicStream.mock.calls[1][0]
+          : mocks.responsesCreate.mock.calls[1][0];
+      expect(request.tools).toEqual(
+        expect.arrayContaining([expect.objectContaining({ name: 'report_progress' })]),
+      );
+      const serialized = JSON.stringify(
+        provider === 'anthropic' ? request.messages : request.input,
+      );
+      expect(serialized).toContain(
+        provider === 'anthropic' ? 'tool_result' : 'function_call_output',
+      );
+      expect(serialized).toContain('progress-1');
+    },
+  );
+});

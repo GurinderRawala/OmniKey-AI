@@ -2,7 +2,11 @@ import { createHash } from 'crypto';
 import { MCP_TOOL_PREFIX } from '../mcpRuntime';
 import { isInjectedUserPrompt } from '../injectedUserPrompts';
 import type { SessionState } from '../types';
-import { extractProgressSummary, isProgressOnlyResponse } from './progressSummary';
+import {
+  extractProgressSummary,
+  isProgressOnlyResponse,
+  progressReportFromResult,
+} from './progressSummary';
 import {
   cleanSessionDiffSummary,
   isSafeAbsolutePath,
@@ -560,6 +564,7 @@ export function buildTranscript(raw: RawHistoryMessage[]): TranscriptMessage[] {
     ensureAssistant().blocks?.push(block);
   };
 
+  const replayedProgressResults = new Set<number>();
   raw.forEach((entry, index) => {
     const content = contentToString(entry.content);
 
@@ -590,6 +595,12 @@ export function buildTranscript(raw: RawHistoryMessage[]): TranscriptMessage[] {
     }
 
     if (entry.role === 'tool') {
+      if (entry.tool_name === 'report_progress') {
+        if (!replayedProgressResults.has(index)) {
+          appendAssistantBlock('agentReasoning', progressReportFromResult(content) ?? '');
+        }
+        return;
+      }
       const failed = content.trimStart().startsWith('Error') || /^COMMAND ERROR:/i.test(content);
       appendAssistantBlock(
         toolBlockKind(entry.tool_name),
@@ -634,6 +645,30 @@ export function buildTranscript(raw: RawHistoryMessage[]): TranscriptMessage[] {
       appendAssistantBlock('agentReasoning', progressSummary ?? '');
       for (const rawCall of entry.tool_calls ?? []) {
         const call = toolInvocationText(rawCall);
+        if (call?.name === 'report_progress') {
+          // Place the accepted report before subsequent work invocations, just
+          // like live delivery. Never render unexecuted call arguments.
+          for (
+            let resultIndex = index + 1;
+            resultIndex < raw.length && raw[resultIndex].role === 'tool';
+            resultIndex++
+          ) {
+            const result = raw[resultIndex];
+            if (
+              call.id &&
+              result.tool_call_id === call.id &&
+              result.tool_name === 'report_progress'
+            ) {
+              appendAssistantBlock(
+                'agentReasoning',
+                progressReportFromResult(String(result.content ?? '')) ?? '',
+              );
+              replayedProgressResults.add(resultIndex);
+              break;
+            }
+          }
+          continue;
+        }
         if (!call) continue;
         appendAssistantBlock(
           toolInvocationKind(call.name),

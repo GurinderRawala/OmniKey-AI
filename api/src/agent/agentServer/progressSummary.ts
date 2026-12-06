@@ -1,3 +1,5 @@
+import type { AITool } from '../../ai-client';
+
 const MAX_PROGRESS_SUMMARY_WORDS = 150;
 
 /**
@@ -42,4 +44,37 @@ export function isProgressOnlyResponse(content: string): boolean {
     },
   );
   return found && !remainder.replace(/<\/?final_answer\b[^>]*>/gi, '').trim();
+}
+
+export const REPORT_PROGRESS_TOOL: AITool = {
+  name: 'report_progress',
+  description:
+    'Report a concise user-visible milestone grounded in observed results, then continue the task. Do not report routine commands, private reasoning, credentials, or a final answer. Call alongside the next work tool when possible.',
+  parameters: {
+    type: 'object',
+    properties: {
+      summary: {
+        type: 'string',
+        maxLength: 6000,
+        description:
+          'One paragraph describing the finding, completed work, or blocker and the next step. Maximum 150 words.',
+      },
+    },
+    required: ['summary'],
+    additionalProperties: false,
+  },
+};
+
+export function validateProgressReport(value: unknown): string | null {
+  return typeof value === 'string' && value.length <= 6000 ? sanitizeProgressSummary(value) : null;
+}
+
+/** Only accepted tool results are replayed, never unexecuted call arguments. */
+export function progressReportFromResult(content: string): string | null {
+  try {
+    const result = JSON.parse(content);
+    return result?.ok === true ? validateProgressReport(result.summary) : null;
+  } catch {
+    return null;
+  }
 }

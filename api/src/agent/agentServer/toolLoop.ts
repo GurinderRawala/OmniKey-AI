@@ -24,7 +24,7 @@ import {
 } from './steering';
 import { buildShellToolResult, collectShellOutputFilterKeywords } from './terminalOutput';
 import { completeWithContextRecovery } from './completionRecovery';
-import { extractProgressSummary } from './progressSummary';
+import { extractProgressSummary, validateProgressReport } from './progressSummary';
 import { ToolProgressGuard } from './toolProgressGuard';
 import { throwIfTurnCancelled } from './turnCancellation';
 import {
@@ -113,6 +113,7 @@ export async function runToolLoop(
   // future capability toggle) actually disables the tool at the execution
   // boundary, not just at registration.
   const allowedToolNames = new Set(tools.map((tool) => tool.name));
+  const reportedSummaries = new Set<string>();
   let toolIterations = 0;
   let result = initialResult;
 
@@ -177,6 +178,8 @@ export async function runToolLoop(
     }
 
     const progressSummary = extractProgressSummary(result.content ?? '');
+    let progressReportedThisRound = !!progressSummary;
+    if (progressSummary) reportedSummaries.add(progressSummary);
     if (progressSummary && !isCronJob) {
       log.info('Sending agent progress summary', { sessionId, source: 'model' });
       send({
@@ -233,6 +236,42 @@ export async function runToolLoop(
             `Error: Tool "${tc.name}" is not enabled for this session. ` +
             `Available tools: ${Array.from(allowedToolNames).join(', ') || '(none)'}.`,
         };
+      }
+
+      if (tc.name === 'report_progress') {
+        const summary = validateProgressReport(args?.summary);
+        if (!summary) {
+          return {
+            id: tc.id,
+            name: tc.name,
+            result:
+              'Error: summary must be a nonempty user-visible paragraph of at most 6000 characters.',
+          };
+        }
+        if (progressReportedThisRound || reportedSummaries.has(summary)) {
+          return {
+            id: tc.id,
+            name: tc.name,
+            result: JSON.stringify({
+              ok: true,
+              summary: null,
+              message: 'Progress already reported. Continue the task.',
+            }),
+          };
+        }
+        progressReportedThisRound = true;
+        reportedSummaries.add(summary);
+        if (!isCronJob) {
+          log.info('Sending agent progress summary', { sessionId, source: 'tool' });
+          send({
+            session_id: sessionId,
+            sender: 'agent',
+            content: summary,
+            is_terminal_output: false,
+            is_error: false,
+          });
+        }
+        return { id: tc.id, name: tc.name, result: JSON.stringify({ ok: true, summary }) };
       }
 
       if (tc.name === CONNECT_MCP_TOOL_NAME) {
@@ -514,7 +553,11 @@ export async function runToolLoop(
       // depend on, so execute them serially. The batch below intentionally
       // stops before either tool; handling both here also guarantees the
       // cursor advances instead of repeatedly processing an empty batch.
-      if (tc.name === 'shell_script' || tc.name === CONNECT_MCP_TOOL_NAME) {
+      if (
+        tc.name === 'report_progress' ||
+        tc.name === 'shell_script' ||
+        tc.name === CONNECT_MCP_TOOL_NAME
+      ) {
         toolResults[callIndex] = await executeOneToolCall(tc);
         callIndex++;
         continue;
@@ -524,6 +567,7 @@ export async function runToolLoop(
       const batch: typeof toolCalls = [];
       while (
         callIndex < toolCalls.length &&
+        toolCalls[callIndex].name !== 'report_progress' &&
         toolCalls[callIndex].name !== 'shell_script' &&
         toolCalls[callIndex].name !== CONNECT_MCP_TOOL_NAME
       ) {

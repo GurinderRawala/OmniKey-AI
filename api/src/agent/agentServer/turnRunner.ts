@@ -1,3 +1,4 @@
+import { REPORT_PROGRESS_TOOL } from './progressSummary';
 import { withUsageContext } from '../../usageContext';
 import type { Logger } from 'winston';
 import { config } from '../../config';
@@ -305,6 +306,7 @@ async function runAgentTurnInternal(
     session.gitRun ? withWorkingDirectoryParameter(shellTool) : shellTool,
   ];
   const tools = buildAvailableTools(toolSettings, [
+    REPORT_PROGRESS_TOOL,
     ...shellTools,
     ...mcpBundle.aiTools,
     ...(options?.extraTools ?? []),
