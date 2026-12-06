@@ -89,11 +89,11 @@ public sealed class ChatProgressAndDiffTests
     }
 
     [Theory]
-    [InlineData(ChatBlockKind.ShellCommand, "echo hi", true, "Shell command - running")]
-    [InlineData(ChatBlockKind.TerminalOutput, "[terminal success]\nok", false, "Shell command - completed")]
-    [InlineData(ChatBlockKind.TerminalOutput, "[terminal error (exit code: 1)]\nno", false, "Shell command - failed")]
-    public void ToolDisclosureTracksLatestToolState(ChatBlockKind kind, string text, bool active, string expected) =>
-        Assert.Equal(expected, ToolActivityPresentation.Label(kind, text, active));
+    [InlineData((int)ChatBlockKind.ShellCommand, "echo hi", true, "Shell command - running")]
+    [InlineData((int)ChatBlockKind.TerminalOutput, "[terminal success]\nok", false, "Shell command - completed")]
+    [InlineData((int)ChatBlockKind.TerminalOutput, "[terminal error (exit code: 1)]\nno", false, "Shell command - failed")]
+    public void ToolDisclosureTracksLatestToolState(int kind, string text, bool active, string expected) =>
+        Assert.Equal(expected, ToolActivityPresentation.Label((ChatBlockKind)kind, text, active));
 
     [Fact]
     public void LiveDiffCountsAddedRemovedAndModifiedLines()

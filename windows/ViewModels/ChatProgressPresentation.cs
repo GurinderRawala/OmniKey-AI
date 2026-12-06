@@ -26,10 +26,15 @@ internal static partial class ProgressMilestoneText
     public static bool TrySanitizeReasoning(string raw, out string text) =>
         TrySanitize(raw, out text) || TrySanitizeProse(raw, out text);
 
+    // Legacy daemons sometimes wrapped a milestone in a final-answer tag.
+    public static bool IsProgressOnly(string raw) => Tagged().IsMatch(raw) &&
+        Regex.Replace(Tagged().Replace(raw, ""), @"</?final_answer\b[^>]*>", "", RegexOptions.IgnoreCase).Trim().Length == 0;
+
     private static bool TrySanitizeProse(string candidate, out string text)
     {
         text = "";
         if (string.IsNullOrWhiteSpace(candidate)
+            || Regex.IsMatch(candidate, @"</?(?:thinking|reasoning|analysis)\b", RegexOptions.IgnoreCase)
             || candidate.Contains("<shell_script>", StringComparison.OrdinalIgnoreCase)
             || candidate.Contains("<final_answer>", StringComparison.OrdinalIgnoreCase)) return false;
         text = Regex.Replace(Secret().Replace(Markup().Replace(candidate, " "), "$1=[REDACTED]"), @"\s+", " ").Trim();

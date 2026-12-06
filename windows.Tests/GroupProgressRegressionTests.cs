@@ -34,7 +34,7 @@ public sealed class GroupProgressRegressionTests
         string runner=File.ReadAllText(Path.Combine(Root(),"windows","ChatSessionRunner.cs"));
         Assert.DoesNotContain("The latest command completed successfully.",runner);
         Assert.DoesNotContain("The latest command failed.",runner);
-        Assert.Contains("if (action.Display is { } displayText)", runner);
+        Assert.Contains("action.Kind == AgentFrameKind.AgentText && action.Display is { } displayText && milestones.Add(displayText)", runner);
         string vm=File.ReadAllText(Path.Combine(Root(),"windows","ViewModels","ChatViewModel.cs"));
         Assert.Contains("_contentBlocks.SequenceEqual(ids)",vm);
         Assert.Contains("Select(b => (b.Id, b.Text))",vm);
