@@ -86,6 +86,7 @@ struct AgentExecutionHistoryView: View {
             if !allActivities.isEmpty {
                 AgentCommandActivityPanel(
                     activities: allActivities,
+                    isStreaming: isStreaming,
                     expanded: $commandTimelineExpanded
                 )
             }
@@ -256,6 +257,8 @@ private struct AgentTaskStepRow: View, Equatable {
 
 struct AgentCommandActivityPanel: View {
     let activities: [AgentCommandActivity]
+    var isStreaming: Bool = true
+    @FocusState private var triggerFocused: Bool
     @Binding var expanded: Bool
 
     @State private var visibleActivityCount = AgentActivityPagination.pageSize
@@ -263,17 +266,12 @@ struct AgentCommandActivityPanel: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var status: AgentActivityStatus {
-        AgentTimelinePresentation.aggregateStatus(for: activities)
+    private var preview: AgentExecutionPreview {
+        AgentExecutionPreview.make(activities, isStreaming: isStreaming)
     }
 
-    private var displayTitle: String {
-        if let current = activities.last(where: { $0.status == .running || $0.status == .pending })
-        {
-            return "Using \(current.title)"
-        }
-        return "Command activity"
-    }
+    private var status: AgentActivityStatus { preview.status }
+    private var displayTitle: String { preview.title }
 
     private var activitySummary: String {
         AgentTimelinePresentation.compactActivityTitle(for: activities)
@@ -306,26 +304,27 @@ struct AgentCommandActivityPanel: View {
                             .frame(width: 18, height: 18)
                         activityStatusIcon
                     }
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(displayTitle)
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundColor(NordTheme.primaryText(colorScheme).opacity(0.88))
-                            .lineLimit(1)
-                        Text(activitySummary)
-                            .font(.system(size: 9.5))
-                            .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(0.68))
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 5)
-                    Text(statusLabel.capitalized)
-                        .font(.system(size: 9.5, weight: .semibold))
+                    (Text(displayTitle == "Shell script" ? "" : "\(displayTitle): ")
+                        .font(OKFont.captionSmall)
+                        .foregroundColor(NordTheme.primaryText(colorScheme))
+                     + Text(preview.lines.first ?? "No input preview available")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundColor(NordTheme.secondaryText(colorScheme)))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .clipped()
+                    Text(activities.isEmpty ? "Waiting" : statusLabel.capitalized)
+                        .font(.system(size: 10, weight: .medium))
                         .foregroundColor(statusColor)
-                    Text("\(activities.count)")
-                        .font(.system(size: 9.5, weight: .semibold).monospacedDigit())
-                        .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(0.58))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(NordTheme.badgeFill(colorScheme)))
+                        .fixedSize()
+                    if preview.additionalActive > 0 {
+                        Text("+\(preview.additionalActive)")
+                            .font(.system(size: 10).monospacedDigit())
+                            .foregroundColor(NordTheme.secondaryText(colorScheme))
+                            .fixedSize()
+                            .help("\(preview.additionalActive) other executions running or queued")
+                    }
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
                         .font(.system(size: 8.5, weight: .semibold))
                         .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(0.48))
@@ -335,15 +334,28 @@ struct AgentCommandActivityPanel: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .focusable(interactions: .activate)
+            .focusEffectDisabled()
+            .focused($triggerFocused)
+            .background(
+                RoundedRectangle(cornerRadius: 7)
+                    .fill(NordTheme.secondaryText(colorScheme).opacity(triggerFocused ? 0.10 : 0))
+            )
+            .accessibilityElement(children: .ignore)
+            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
             .help(expanded ? "Hide command details" : "Show command details")
             .accessibilityLabel("\(displayTitle), \(statusLabel)")
             .accessibilityHint(
-                "Press to \(expanded ? "hide" : "show") command inputs, outputs, logs, and metadata."
+                "\(preview.lines.joined(separator: "; ")). Press to \(expanded ? "hide" : "show") command inputs, outputs, logs, and metadata."
             )
 
             if expanded {
                 Divider().opacity(0.55)
                 LazyVStack(alignment: .leading, spacing: 8) {
+                    Text(activitySummary)
+                        .font(OKFont.captionSmall)
+                        .foregroundColor(NordTheme.secondaryText(colorScheme))
+                        .padding(.bottom, 2)
                     if AgentActivityPagination.hasMore(
                         totalCount: activities.count,
                         visibleCount: visibleActivityCount

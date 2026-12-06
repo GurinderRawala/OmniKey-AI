@@ -288,3 +288,10 @@ describe('getInputTokenBudget', () => {
     expect(getInputTokenBudget('anthropic', 'claude-opus-4-7')).toBe(1_000_000 - 40_000);
   });
 });
+
+it('uses the documented GPT-6.2 Sol window while respecting its separate input cap', () => {
+  expect(getContextWindowSize('openai', 'gpt-6.2-sol')).toBe(1_050_000);
+  expect(getMaxHistoryLength('openai', 'gpt-6.2-sol')).toBe(922_000 * 2);
+  expect(getInputTokenBudget('openai', 'gpt-6.2-sol')).toBe(922_000);
+  expect(getContextWindowSize('openai', 'gpt-6.2-solar')).toBe(128_000);
+});

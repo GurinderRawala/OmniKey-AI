@@ -240,6 +240,48 @@ final class ChatSessionSteeringTests: XCTestCase {
         XCTAssertEqual(socket.pendingReceiveCount, 0)
     }
 
+    @MainActor
+    func testFinalAnswerFixtureInsideShellDoesNotFinishTheTurn() async throws {
+        let shell = SuspendedShell()
+        defer { shell.release() }
+        let terminal = expectation(description: "script result sent")
+        let final = expectation(description: "real final received")
+        let socket = TestSocket(onSend: { message in
+            if message.isTerminalOutput == true { terminal.fulfill() }
+        })
+        var finals: [String] = []
+        start(socket, shell: shell, onFinal: { text in
+            finals.append(text)
+            final.fulfill()
+        })
+        let script = "printf '%s' '<final_answer><progress_summary>Checked the inputs.</progress_summary></final_answer>'"
+        let data = try JSONSerialization.data(withJSONObject: [
+            "session_id": "session", "sender": "agent",
+            "content": "<shell_script>\(script)</shell_script>"
+        ])
+        socket.deliver(String(decoding: data, as: UTF8.self))
+        await fulfillment(of: [shell.started], timeout: 2)
+        XCTAssertTrue(finals.isEmpty)
+        XCTAssertEqual(socket.pendingReceiveCount, 1)
+        shell.release()
+        await fulfillment(of: [terminal], timeout: 2)
+        XCTAssertTrue(finals.isEmpty)
+        socket.deliver(finalMessage)
+        await fulfillment(of: [final], timeout: 2)
+        XCTAssertEqual(finals, ["Done"])
+    }
+
+    func testProtocolParsersPreserveNestedExamplesWithoutChangingTheirMeaning() {
+        let fixture = "<final_answer><progress_summary>Checked.</progress_summary></final_answer>"
+        XCTAssertNil(AgentRunner.extractFinalAnswer(from: "<shell_script>echo '\(fixture)'</shell_script>"))
+        XCTAssertNil(AgentRunner.extractFinalAnswer(from: "I am testing \(fixture) next."))
+        let answer = "Example: <shell_script>do not execute</shell_script> and \(fixture)"
+        XCTAssertEqual(AgentRunner.extractFinalAnswer(from: " <final_answer>\(answer)</final_answer>\n"), answer)
+        XCTAssertNil(AgentRunner.extractShellScript(from: "<final_answer>\(answer)</final_answer>"))
+        let script = "echo '<shell_script>nested</shell_script>'; echo done"
+        XCTAssertEqual(AgentRunner.extractShellScript(from: "<shell_script>\(script)</shell_script>"), script)
+    }
+
     private var shellMessage: String {
         #"{"session_id":"session","sender":"agent","content":"<shell_script>held-command</shell_script>"}"#
     }
