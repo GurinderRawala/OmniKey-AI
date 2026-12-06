@@ -14,7 +14,7 @@ it.each(['openai', 'anthropic'])('bounds silent work for %s without retry loops'
   policy.completedWork();
   const request = policy.options(tools, provider, false);
   expect(request.toolChoice).toBe('report_progress');
-  expect(request.tools?.map((t) => t.name)).toEqual(['report_progress']);
+  expect(request.tools?.map((t) => t.name)).toEqual(['report_progress', 'shell_script']);
   expect(policy.options(tools, provider, false).toolChoice).toBeUndefined();
   expect(policy.options(tools, provider, false).tools).toHaveLength(2);
 });
@@ -45,4 +45,18 @@ it('does not force reports in cron, unsupported providers, or without the tool',
   expect(policy.options(tools, 'openai', true).toolChoice).toBeUndefined();
   expect(policy.options(tools, 'gemini', false).toolChoice).toBeUndefined();
   expect(policy.options(tools.slice(1), 'openai', false).toolChoice).toBeUndefined();
+});
+
+it('counts work after a report for elapsed silence without counting it as a silent round', () => {
+  let now = 0;
+  const policy = new ProgressReportingPolicy(() => now);
+  policy.add('Starting the build.');
+  now = 120_000;
+  policy.completedWork(false);
+  expect(policy.options(tools, 'anthropic', false).toolChoice).toBe('report_progress');
+  expect(policy.options(tools, 'anthropic', false).toolChoice).toBeUndefined();
+  policy.completedWork(false);
+  policy.add('Build completed.');
+  now += 120_000;
+  expect(policy.options(tools, 'anthropic', false).toolChoice).toBeUndefined();
 });

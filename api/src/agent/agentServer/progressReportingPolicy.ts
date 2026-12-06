@@ -6,6 +6,7 @@ export class ProgressReportingPolicy {
   private recent: string[] = [];
   private readonly accepted = new Set<string>();
   private rounds = 0;
+  private workSinceReport = false;
   private lastReportOrRequest: number;
   constructor(private readonly now: () => number = Date.now) {
     this.lastReportOrRequest = now();
@@ -21,11 +22,13 @@ export class ProgressReportingPolicy {
     this.recent.push(summary);
     this.recent = this.recent.slice(-3);
     this.rounds = 0;
+    this.workSinceReport = false;
     this.lastReportOrRequest = this.now();
   }
 
-  completedWork(): void {
-    this.rounds++;
+  completedWork(silentRound = true): void {
+    this.workSinceReport = true;
+    if (silentRound) this.rounds++;
   }
 
   options(tools: AITool[], provider: string, cron: boolean): CompletionOptions {
@@ -33,13 +36,14 @@ export class ProgressReportingPolicy {
     const due =
       !cron &&
       !!report &&
-      this.rounds > 0 &&
+      this.workSinceReport &&
       (this.rounds >= 8 || this.now() - this.lastReportOrRequest >= 90_000) &&
       (provider === 'openai' || provider === 'anthropic');
     if (due) {
       // One request per interval, even if rejected/duplicated. Never spin a
       // reporting-only retry loop or replay work to obtain a summary.
       this.rounds = 0;
+      this.workSinceReport = false;
       this.lastReportOrRequest = this.now();
     }
     const reportingTool = report && {
@@ -53,9 +57,8 @@ export class ProgressReportingPolicy {
           : ''),
     };
     return {
-      tools: due
-        ? [reportingTool!]
-        : tools.map((tool) => (tool.name === 'report_progress' ? reportingTool! : tool)),
+      // Keep historical tool names declared; named tool choice restricts this request.
+      tools: tools.map((tool) => (tool.name === 'report_progress' ? reportingTool! : tool)),
       temperature: 0.2,
       ...(due ? { toolChoice: 'report_progress' } : {}),
     };

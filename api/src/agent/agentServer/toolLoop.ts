@@ -578,6 +578,7 @@ export async function runToolLoop(
         tc.name === CONNECT_MCP_TOOL_NAME
       ) {
         toolResults[callIndex] = await executeOneToolCall(tc);
+        if (tc.name !== 'report_progress') reportedSummaries.completedWork(false);
         callIndex++;
         continue;
       }
@@ -594,6 +595,7 @@ export async function runToolLoop(
         callIndex++;
       }
       const batchResults = await Promise.all(batch.map(executeOneToolCall));
+      if (batch.length) reportedSummaries.completedWork(false);
       batchResults.forEach((toolResult, offset) => {
         toolResults[batchStart + offset] = toolResult;
       });

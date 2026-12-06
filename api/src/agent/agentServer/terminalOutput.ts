@@ -37,7 +37,10 @@ export function buildShellToolResult(
   filterKeywords: string[] = [],
 ): string {
   const prefix = isError ? 'COMMAND ERROR' : 'TERMINAL OUTPUT';
-  return `${prefix}:\n${refineTerminalOutputForAgent(rawOutput, isError, filterKeywords)}`;
+  // Execution status must remain ahead of the lossy refinement notice.
+  const status = /^(Exit (?:code|status):?[^\r\n]*)(?:\r?\n|$)/i.exec(rawOutput);
+  const body = status ? rawOutput.slice(status[0].length) : rawOutput;
+  return `${prefix}:\n${status ? status[1] + '\n' : ''}${refineTerminalOutputForAgent(body, isError, filterKeywords)}`;
 }
 
 export function collectShellOutputFilterKeywords(

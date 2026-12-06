@@ -2153,7 +2153,9 @@ describe('agent session persistence checkpoints', () => {
     mocks.complete.mockReset().mockImplementation(async (model, _history, options) => {
       let calls;
       if (options?.toolChoice === 'report_progress') {
-        expect(options.tools.map((t: any) => t.name)).toEqual(['report_progress']);
+        expect(options.tools.map((t: any) => t.name)).toEqual(
+          expect.arrayContaining(['report_progress', 'shell_script']),
+        );
         calls = [
           {
             id: 'milestone',

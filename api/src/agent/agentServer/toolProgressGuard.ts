@@ -49,6 +49,13 @@ export class ToolProgressGuard {
     calls: AIToolCall[],
     results: { result: string; timedOut?: boolean }[],
   ): string | undefined {
+    // Reporting is not work evidence, including reports mixed with real tools.
+    const workIndexes = calls.flatMap((call, index) =>
+      call.name === 'report_progress' ? [] : [index],
+    );
+    if (!workIndexes.length) return undefined;
+    calls = workIndexes.map((index) => calls[index]);
+    results = workIndexes.map((index) => results[index]);
     this.rounds++;
     if (
       this.rounds - this.lastTimeoutRecoveryRound >= RECOVERY_COOLDOWN &&

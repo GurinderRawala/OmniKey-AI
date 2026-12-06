@@ -9,7 +9,8 @@
 
 ### Fixed
 - Keep sessions running when scripts contain quoted final-answer tags or progress-summary fixtures.
-- Avoid false timeout recovery when source files or tool output mention timeouts.
+- Avoid false timeout recovery when source files or tool output mention timeouts, while preserving filtered execution status.
+- Preserve repeated-work protection across progress reports and retain tool declarations for Anthropic reporting requests.
 
 ### Release
 - macOS build 92; CLI and API 1.8.31. Windows version unchanged.
