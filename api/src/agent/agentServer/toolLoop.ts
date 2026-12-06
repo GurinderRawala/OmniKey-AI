@@ -626,7 +626,11 @@ export async function runToolLoop(
     );
     const recoveryPrompt = hasWebFailure ? undefined : progressGuard.takeRecoveryPrompt();
     if (recoveryPrompt) {
-      pushToSessionHistory(logger, session, { role: 'user', content: recoveryPrompt });
+      pushToSessionHistory(logger, session, {
+        role: 'user',
+        content: recoveryPrompt,
+        internal_instruction: true,
+      });
       await persistSessionToDB(sessionId, session);
       log.info('Added agent progress recovery checkpoint', { sessionId, toolIterations });
     }

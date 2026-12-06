@@ -33,6 +33,7 @@ export type RawHistoryMessage = {
   // Immutable Git snapshot summary attached to a final assistant answer.
   session_diff?: unknown;
   progress_summary?: unknown;
+  internal_instruction?: boolean;
 };
 
 export type TranscriptBlock = {
@@ -576,7 +577,7 @@ export function buildTranscript(raw: RawHistoryMessage[]): TranscriptMessage[] {
       // Server-injected recovery prompts live in the persisted history so the
       // model can react to them mid-turn, but they are not real user input and
       // must not surface in the resumed transcript.
-      if (isInjectedUserPrompt(content)) return;
+      if (entry.internal_instruction === true || isInjectedUserPrompt(content)) return;
 
       const terminalText = terminalFeedbackText(content);
       if (terminalText) {

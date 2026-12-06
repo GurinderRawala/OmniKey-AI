@@ -36,6 +36,8 @@ export interface AIMessage {
   session_diff?: SessionDiffSummary;
   /** Accepted UI-only progress; null records suppression. Never sent to a provider. */
   progress_summary?: string | null;
+  /** Internal recovery instruction, never a human chat message. */
+  internal_instruction?: boolean;
 }
 
 export interface AIToolCall {
