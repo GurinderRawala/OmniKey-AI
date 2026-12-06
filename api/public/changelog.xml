@@ -76,6 +76,13 @@
       <description>Five example workflows using OmniAgent with terminal access, authenticated browser sessions, and MCP integrations, plus permission and safety guidance.</description>
     </item>
     <item>
+      <title>OmniKey v1.8.31</title>
+      <link>https://getomnikey.com/changelog#v1.8.31</link>
+      <guid isPermaLink="false">omnikey-v1.8.31</guid>
+      <pubDate>Sun, 06 Dec 2026 00:00:00 +0000</pubDate>
+      <description><![CDATA[<ul><li>Preserve work safeguards around progress reporting</li><li>Ship macOS 1.9.30 and CLI/API 1.8.31</li><li>Keep execution previews on one line and soften keyboard focus</li><li>Show compact execution previews in the macOS chat dropdown</li><li>Do not finalize turns on tags inside shell fixtures</li><li>Bound silent agent work and distinguish timeout execution status</li></ul>]]></description>
+    </item>
+    <item>
       <title>OmniKey v1.8.30</title>
       <link>https://getomnikey.com/changelog#v1.8.30</link>
       <guid isPermaLink="false">omnikey-v1.8.30</guid>
@@ -207,13 +214,6 @@
       <guid isPermaLink="false">omnikey-v1.8.12</guid>
       <pubDate>Tue, 27 Oct 2026 00:00:00 +0000</pubDate>
       <description><![CDATA[<ul><li>Fix per-session model selection and lost context in long chats (#46)</li><li>Separate blog CTA buttons on mobile</li><li>Remove the redundant article eyebrow</li><li>Add the blog and publish the first article</li><li>Ignore SwiftPM .build scratch dirs at any level</li><li>Add a code of conduct</li></ul>]]></description>
-    </item>
-    <item>
-      <title>OmniKey v1.8.11</title>
-      <link>https://getomnikey.com/changelog#v1.8.11</link>
-      <guid isPermaLink="false">omnikey-v1.8.11</guid>
-      <pubDate>Wed, 21 Oct 2026 00:00:00 +0000</pubDate>
-      <description><![CDATA[<ul><li>Build the macOS app on macos-26</li><li>Build the macOS app on macos-15</li><li>Run build, tests, and native builds on every pull request</li><li>Apply Prettier to the seven files that had drifted</li><li>Add contributor on-ramp and correct stale DEVELOPMENT claims</li><li>Regenerate the changelog during the release job</li><li>Regenerate changelog for v1.8.10</li></ul>]]></description>
     </item>
   </channel>
 </rss>
