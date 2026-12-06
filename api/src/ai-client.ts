@@ -34,6 +34,8 @@ export interface AIMessage {
    * Never sent to a provider: see agent/gitDiff/providerMetadata.ts.
    */
   session_diff?: SessionDiffSummary;
+  /** Accepted UI-only progress; null records suppression. Never sent to a provider. */
+  progress_summary?: string | null;
 }
 
 export interface AIToolCall {
@@ -62,6 +64,8 @@ export interface AIUsage {
 
 export interface AICompletionResult {
   content: string;
+  /** Public Anthropic text accompanying work tools; never thinking/redacted-thinking blocks. */
+  publicToolText?: string;
   finish_reason: 'stop' | 'tool_calls' | 'length';
   tool_calls?: AIToolCall[];
   /** Internal guard used when the agent tool loop stopped itself for safety. */
@@ -609,6 +613,7 @@ class AnthropicAdapter {
 
     return {
       content: textContent,
+      ...(tool_calls?.length && textContent ? { publicToolText: textContent } : {}),
       finish_reason: finishReason,
       tool_calls: tool_calls?.length ? tool_calls : undefined,
       usage,

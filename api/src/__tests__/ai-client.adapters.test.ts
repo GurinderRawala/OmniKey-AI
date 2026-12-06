@@ -1067,3 +1067,48 @@ describe('structured progress provider adapters', () => {
     },
   );
 });
+
+describe('Anthropic public tool text fallback', () => {
+  it('exposes only public text accompanying tools, never thinking blocks', async () => {
+    mocks.anthropicStream.mockReturnValue({
+      finalMessage: async () => ({
+        content: [
+          { type: 'thinking', thinking: 'PRIVATE REASONING', signature: 'private-signature' },
+          { type: 'redacted_thinking', data: 'PRIVATE REDACTED' },
+          { type: 'text', text: 'The new tests pass. Next I will check the guards.' },
+          { type: 'tool_use', id: 'work', name: 'shell_script', input: { script: 'test' } },
+        ],
+        stop_reason: 'tool_use',
+        usage: { input_tokens: 1, output_tokens: 1 },
+      }),
+    });
+    const client = new AIClient('anthropic', 'test');
+    const result = await client.complete('claude-opus-5-5', messages, {
+      tools: [REPORT_PROGRESS_TOOL],
+    });
+    expect(result.publicToolText).toBe('The new tests pass. Next I will check the guards.');
+    expect(JSON.stringify(result)).not.toContain('PRIVATE');
+    expect(result.tool_calls?.[0].arguments).toEqual({ script: 'test' });
+    expect(mocks.anthropicStream).toHaveBeenCalledOnce();
+  });
+
+  it('does not label OpenAI assistant text as Anthropic public tool text', async () => {
+    mocks.responsesCreate.mockResolvedValue({
+      output: [
+        { type: 'message', content: [{ type: 'output_text', text: 'ordinary assistant text' }] },
+        {
+          type: 'function_call',
+          call_id: 'work',
+          name: 'shell_script',
+          arguments: '{"script":"test"}',
+        },
+      ],
+      status: 'completed',
+      usage: { input_tokens: 1, output_tokens: 1 },
+    });
+    const result = await new AIClient('openai', 'test').complete('gpt-6-astra', messages, {
+      tools: [REPORT_PROGRESS_TOOL],
+    });
+    expect(result.publicToolText).toBeUndefined();
+  });
+});

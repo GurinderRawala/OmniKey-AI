@@ -24,7 +24,11 @@ import {
 } from './steering';
 import { buildShellToolResult, collectShellOutputFilterKeywords } from './terminalOutput';
 import { completeWithContextRecovery } from './completionRecovery';
-import { extractProgressSummary, validateProgressReport } from './progressSummary';
+import {
+  extractProgressSummary,
+  publicToolProgress,
+  validateProgressReport,
+} from './progressSummary';
 import { ToolProgressGuard } from './toolProgressGuard';
 import { throwIfTurnCancelled } from './turnCancellation';
 import {
@@ -177,11 +181,20 @@ export async function runToolLoop(
       );
     }
 
-    const progressSummary = extractProgressSummary(result.content ?? '');
+    const taggedProgress = extractProgressSummary(result.content ?? '');
+    const fallback =
+      !taggedProgress && !toolCalls.some((call) => call.name === 'report_progress')
+        ? publicToolProgress(result.publicToolText)
+        : null;
+    const progressSummary =
+      taggedProgress || (fallback && !reportedSummaries.has(fallback) ? fallback : null);
     let progressReportedThisRound = !!progressSummary;
     if (progressSummary) reportedSummaries.add(progressSummary);
     if (progressSummary && !isCronJob) {
-      log.info('Sending agent progress summary', { sessionId, source: 'model' });
+      log.info('Sending agent progress summary', {
+        sessionId,
+        source: fallback ? 'anthropic-public-text' : 'model',
+      });
       send({
         session_id: sessionId,
         sender: 'agent',
@@ -191,7 +204,13 @@ export async function runToolLoop(
       });
     }
 
-    pushToSessionHistory(logger, session, result.assistantMessage);
+    pushToSessionHistory(
+      logger,
+      session,
+      fallback
+        ? { ...result.assistantMessage, progress_summary: progressSummary }
+        : result.assistantMessage,
+    );
     log.info('Agent executing tool calls', {
       sessionId,
       turn: session.turns,

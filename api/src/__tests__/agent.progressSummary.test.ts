@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isProgressOnlyResponse,
   validateProgressReport,
+  publicToolProgress,
 } from '../agent/agentServer/progressSummary';
 
 import {
@@ -478,4 +479,32 @@ it('keeps structured progress before its work tool in transcript replay', () => 
     'terminalOutput',
   ]);
   expect(transcript[1].blocks![0].text).toBe('Found the cause.');
+});
+
+describe('public text fallback boundaries', () => {
+  it.each([
+    '<thinking>private</thinking>',
+    '<final_answer>done</final_answer>',
+    '```sh\necho secret\n```',
+    '',
+    'x'.repeat(6001),
+  ])('rejects structured or oversized content %#', (text) => {
+    expect(publicToolProgress(text)).toBeNull();
+  });
+  it('bounds ordinary updates and redacts credentials', () => {
+    const summary = publicToolProgress('Tests passed. password=secret ' + 'evidence '.repeat(200));
+    expect(summary).toContain('password=[REDACTED]');
+    expect(summary?.split(/\s+/)).toHaveLength(150);
+  });
+  it('does not reinterpret old untagged history as progress', () => {
+    const transcript = buildTranscript([
+      { role: 'user', content: 'Inspect.' },
+      {
+        role: 'assistant',
+        content: 'untagged old scratch text',
+        tool_calls: [{ id: 's', name: 'shell_script', arguments: { script: 'inspect' } }],
+      },
+    ]);
+    expect(JSON.stringify(transcript)).not.toContain('untagged old scratch text');
+  });
 });

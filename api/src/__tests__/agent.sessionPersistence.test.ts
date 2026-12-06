@@ -992,6 +992,68 @@ describe('agent session persistence checkpoints', () => {
     ).toBe(false);
   });
 
+  it.each([false, true])(
+    'falls back to public Anthropic milestones without replay duplicates or extra requests (cron=%s)',
+    async (isCronJob) => {
+      const text = 'The new tests pass. api_key=private-value Next I will check the guards.';
+      const expected = 'The new tests pass. api_key=[REDACTED] Next I will check the guards.';
+      const work = { id: 'work-1', name: 'web_search', arguments: { query: 'inspect' } };
+      const response = {
+        assistantMessage: { role: 'assistant', content: text, tool_calls: [work] },
+        content: text,
+        publicToolText: text,
+        tool_calls: [work],
+        finish_reason: 'tool_calls',
+        model: 'claude-opus-5-5',
+      };
+      mocks.complete
+        .mockResolvedValueOnce(response)
+        .mockResolvedValueOnce({
+          ...response,
+          tool_calls: [{ ...work, id: 'work-2' }],
+          assistantMessage: {
+            ...response.assistantMessage,
+            tool_calls: [{ ...work, id: 'work-2' }],
+          },
+        })
+        .mockResolvedValueOnce({
+          assistantMessage: { role: 'assistant', content: '<final_answer>Done</final_answer>' },
+          content: '<final_answer>Done</final_answer>',
+          finish_reason: 'stop',
+          model: 'claude-opus-5-5',
+        });
+      mocks.executeTool.mockResolvedValue('evidence');
+      const send = vi.fn();
+      await runAgentTurn(
+        'session-1',
+        { id: 'subscription-1' } as any,
+        {
+          session_id: 'session-1',
+          sender: 'client',
+          content: 'Continue.',
+          model: 'claude-opus-5-5',
+        },
+        send,
+        mocks.log as any,
+        { skipGrouping: true, isCronJob },
+      );
+      expect(send.mock.calls.filter(([frame]) => frame.content === expected)).toHaveLength(
+        isCronJob ? 0 : 1,
+      );
+      const history = historyUpdateCalls().map(parsedHistoryFromCall).at(-1)!;
+      const blocks = buildTranscript(history).flatMap((message) => message.blocks ?? []);
+      expect(blocks.filter((block) => block.text === expected)).toHaveLength(1);
+      expect(JSON.stringify(blocks)).not.toContain('private-value');
+      expect(mocks.complete).toHaveBeenCalledTimes(3);
+      expect(mocks.executeTool).toHaveBeenCalledTimes(2);
+      expect(
+        mocks.complete.mock.calls[2][1].some(
+          (message: any) => message.progress_summary !== undefined,
+        ),
+      ).toBe(false);
+    },
+  );
+
   it.each(['claude-opus-5-5', 'gpt-6-astra'])(
     'displays and persists structured progress before work for %s',
     async (model) => {
@@ -1009,6 +1071,7 @@ describe('agent session persistence checkpoints', () => {
             tool_calls: [progress, shell],
           },
           content: 'private scratch text',
+          publicToolText: 'Public fallback must not duplicate an explicit report.',
           tool_calls: [progress, shell],
           finish_reason: 'tool_calls',
           model,
@@ -1043,6 +1106,7 @@ describe('agent session persistence checkpoints', () => {
         frames.findIndex((frame) => frame.content === 'Found the cause. api_key=[REDACTED]'),
       ).toBeLessThan(frames.findIndex((frame) => frame.activity_id === 'work-1'));
       expect(JSON.stringify(frames)).not.toContain('private scratch text');
+      expect(JSON.stringify(frames)).not.toContain('Public fallback must not duplicate');
       expect(JSON.stringify(frames)).not.toContain('private-value');
       const history = historyUpdateCalls().map(parsedHistoryFromCall).at(-1)!;
       expect(

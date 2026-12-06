@@ -78,3 +78,10 @@ export function progressReportFromResult(content: string): string | null {
     return null;
   }
 }
+
+/** Only adapter-labelled public text is eligible. Reject structured payloads
+ * and code rather than stripping their wrappers and displaying their contents. */
+export function publicToolProgress(value: unknown): string | null {
+  if (typeof value !== 'string' || /<[^>]*>|```/.test(value)) return null;
+  return validateProgressReport(value);
+}

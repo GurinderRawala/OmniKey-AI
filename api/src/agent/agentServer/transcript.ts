@@ -6,6 +6,7 @@ import {
   extractProgressSummary,
   isProgressOnlyResponse,
   progressReportFromResult,
+  validateProgressReport,
 } from './progressSummary';
 import {
   cleanSessionDiffSummary,
@@ -31,6 +32,7 @@ export type RawHistoryMessage = {
   tool_calls?: unknown[];
   // Immutable Git snapshot summary attached to a final assistant answer.
   session_diff?: unknown;
+  progress_summary?: unknown;
 };
 
 export type TranscriptBlock = {
@@ -639,9 +641,12 @@ export function buildTranscript(raw: RawHistoryMessage[]): TranscriptMessage[] {
 
     const hasToolCalls = Array.isArray(entry.tool_calls) && entry.tool_calls.length > 0;
     if (hasToolCalls) {
-      // Only a deliberately tagged, user-visible progress report may enter
-      // the timeline. Provider scratch text or hidden reasoning is discarded.
-      const progressSummary = extractProgressSummary(content);
+      // Replay accepted presentation metadata or deliberate legacy tags.
+      // Never infer progress from historical untagged text or hidden reasoning.
+      const progressSummary =
+        entry.progress_summary !== undefined
+          ? validateProgressReport(entry.progress_summary)
+          : extractProgressSummary(content);
       appendAssistantBlock('agentReasoning', progressSummary ?? '');
       for (const rawCall of entry.tool_calls ?? []) {
         const call = toolInvocationText(rawCall);
