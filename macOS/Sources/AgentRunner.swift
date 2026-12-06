@@ -67,8 +67,8 @@ actor AgentSessionState {
 /// Returns the path of the user's preferred login shell by reading $SHELL
 /// from the current process environment. Falls back to /bin/zsh then
 /// /bin/bash if the value is absent or points to a non-executable path.
-func resolvedLoginShell() -> String {
-    let envShell = ProcessInfo.processInfo.environment["SHELL"] ?? ""
+func resolvedLoginShell(environment: [String: String] = ProcessInfo.processInfo.environment) -> String {
+    let envShell = environment["SHELL"] ?? ""
     let candidates = [
         envShell,
         // zsh — default on macOS Catalina+; also available via Homebrew
@@ -327,12 +327,15 @@ func runShellCommandWithStatus(
     _ command: String,
     processRegistrar: (@Sendable (Process?) -> Void)? = nil,
     shellPathOverride: String? = nil,
+    environmentOverride: [String: String]? = nil,
     isCancelled: @Sendable () -> Bool = { false },
     makePipe: () throws -> ProcessPipe = { try ProcessPipe() }
 ) -> (output: String, status: Int32) {
     autoreleasepool {
         let firstLine = command.split(omittingEmptySubsequences: false, whereSeparator: { $0.isNewline }).first.map(String.init) ?? ""
-        var shell = shellPathOverride ?? resolvedLoginShell()
+        let environment = environmentOverride ?? ProcessInfo.processInfo.environment
+        let loginShell = resolvedLoginShell(environment: environment)
+        var shell = shellPathOverride ?? loginShell
         if shellPathOverride == nil, firstLine.hasPrefix("#!") {
             let parts = firstLine.dropFirst(2).split(whereSeparator: { $0.isWhitespace }).map(String.init)
             let name: String?
@@ -347,12 +350,14 @@ func runShellCommandWithStatus(
             shell = declaredShell
         }
         return runShellCommandScoped(command, processRegistrar: processRegistrar,
-                              shellPath: shell, isCancelled: isCancelled, makePipe: makePipe)
+                              shellPath: shell, loginShell: shellPathOverride == nil ? loginShell : shell,
+                              environment: environment, isCancelled: isCancelled, makePipe: makePipe)
     }
 }
 
 private func runShellCommandScoped(_ command: String, processRegistrar: (@Sendable (Process?) -> Void)?,
-                                   shellPath: String, isCancelled: @Sendable () -> Bool, makePipe: () throws -> ProcessPipe) -> (output: String, status: Int32) {
+                                   shellPath: String, loginShell: String, environment: [String: String],
+                                   isCancelled: @Sendable () -> Bool, makePipe: () throws -> ProcessPipe) -> (output: String, status: Int32) {
     let trimmedCommandForLog: String
     if command.count > 2000 {
         let prefix = command.prefix(2000)
@@ -366,9 +371,24 @@ private func runShellCommandScoped(_ command: String, processRegistrar: (@Sendab
     print("[AgentRunner] Using shell: \(shellPath)")
 
     let process = Process()
-    process.executableURL = URL(fileURLWithPath: shellPath)
     let shellName = URL(fileURLWithPath: shellPath).lastPathComponent
-    process.arguments = ["-l"] + (["bash", "zsh"].contains(shellName) ? ["-o", "pipefail"] : []) + ["-c", command]
+    let pipefail = ["bash", "zsh"].contains(shellName) ? ["-o", "pipefail"] : []
+    process.environment = environment
+    if shellPath != loginShell {
+        // A Finder-launched app has a minimal PATH. Load the user's preferred
+        // login environment first, then exec the declared interpreter without
+        // loading a different login profile that could replace that PATH.
+        // Pass the body as data, never interpolate it into the wrapper. exec
+        // preserves the registered PID/process group and cancellation behavior.
+        process.executableURL = URL(fileURLWithPath: loginShell)
+        process.environment?["OMNIKEY_SHELL_SCRIPT"] = command
+        let options = pipefail.isEmpty ? "" : " -o pipefail"
+        // shellPath is one of the fixed /bin paths validated above.
+        process.arguments = ["-l", "-c", "exec /usr/bin/env -u OMNIKEY_SHELL_SCRIPT \(shellPath)\(options) -c \"$OMNIKEY_SHELL_SCRIPT\""]
+    } else {
+        process.executableURL = URL(fileURLWithPath: shellPath)
+        process.arguments = ["-l"] + pipefail + ["-c", command]
+    }
 
     // Track the live process so it can be cancelled. Caller-provided
     // registrars own the lifecycle for parallel-safe per-turn cancellation;
