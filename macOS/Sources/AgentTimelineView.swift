@@ -304,37 +304,27 @@ struct AgentCommandActivityPanel: View {
                             .frame(width: 18, height: 18)
                         activityStatusIcon
                     }
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
-                            Text(displayTitle)
-                                .font(OKFont.captionSmall)
-                                .foregroundColor(NordTheme.primaryText(colorScheme))
-                                .lineLimit(1).truncationMode(.tail)
-                            Spacer(minLength: 2)
-                            Text(activities.isEmpty ? "Waiting" : statusLabel.capitalized)
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundColor(statusColor)
-                                .fixedSize()
-                            if preview.additionalActive > 0 {
-                                Text("+\(preview.additionalActive)")
-                                    .font(.system(size: 10).monospacedDigit())
-                                    .foregroundColor(NordTheme.secondaryText(colorScheme))
-                                    .help("\(preview.additionalActive) other executions running or queued")
-                            }
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            ForEach(0..<2, id: \.self) { index in
-                                Text(index < preview.lines.count ? preview.lines[index] : " ")
-                                    .font(.system(size: 11, design: .monospaced))
-                                    .foregroundColor(NordTheme.secondaryText(colorScheme))
-                                    .lineLimit(1).truncationMode(.tail)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                        }
-                        .frame(height: 30, alignment: .topLeading)
+                    (Text(displayTitle == "Shell script" ? "" : "\(displayTitle): ")
+                        .font(OKFont.captionSmall)
+                        .foregroundColor(NordTheme.primaryText(colorScheme))
+                     + Text(preview.lines.first ?? "No input preview available")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundColor(NordTheme.secondaryText(colorScheme)))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .clipped()
+                    Text(activities.isEmpty ? "Waiting" : statusLabel.capitalized)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundColor(statusColor)
+                        .fixedSize()
+                    if preview.additionalActive > 0 {
+                        Text("+\(preview.additionalActive)")
+                            .font(.system(size: 10).monospacedDigit())
+                            .foregroundColor(NordTheme.secondaryText(colorScheme))
+                            .fixedSize()
+                            .help("\(preview.additionalActive) other executions running or queued")
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .clipped()
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
                         .font(.system(size: 8.5, weight: .semibold))
                         .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(0.48))
@@ -344,9 +334,13 @@ struct AgentCommandActivityPanel: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .focusable()
+            .focusable(interactions: .activate)
+            .focusEffectDisabled()
             .focused($triggerFocused)
-            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(triggerFocused ? NordTheme.accentBlue(colorScheme) : .clear, lineWidth: 2))
+            .background(
+                RoundedRectangle(cornerRadius: 7)
+                    .fill(NordTheme.secondaryText(colorScheme).opacity(triggerFocused ? 0.10 : 0))
+            )
             .accessibilityElement(children: .ignore)
             .accessibilityValue(expanded ? "Expanded" : "Collapsed")
             .help(expanded ? "Hide command details" : "Show command details")

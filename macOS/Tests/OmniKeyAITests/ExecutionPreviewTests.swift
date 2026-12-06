@@ -124,7 +124,7 @@ final class ExecutionPreviewTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         XCTAssertEqual(size.width, width, accuracy: 1)
         XCTAssertGreaterThan(size.height, 0)
-        XCTAssertLessThan(size.height, 400)
+        XCTAssertLessThan(size.height, 180)
         if let directory = ProcessInfo.processInfo.environment["EXECUTION_PREVIEW_SNAPSHOTS"] {
           try FileManager.default.createDirectory(
             atPath: directory, withIntermediateDirectories: true)
