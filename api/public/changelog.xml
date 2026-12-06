@@ -76,6 +76,13 @@
       <description>Five example workflows using OmniAgent with terminal access, authenticated browser sessions, and MCP integrations, plus permission and safety guidance.</description>
     </item>
     <item>
+      <title>OmniKey v1.8.30</title>
+      <link>https://getomnikey.com/changelog#v1.8.30</link>
+      <guid isPermaLink="false">omnikey-v1.8.30</guid>
+      <pubDate>Sun, 06 Dec 2026 00:00:00 +0000</pubDate>
+      <description><![CDATA[<ul><li>Ship macOS 1.9.29 and CLI/API 1.8.30</li><li>Hide internal recovery instructions in current and cached history</li><li>Show Anthropic public tool text as progress fallback</li><li>Add structured progress reports across agent providers</li><li>Preserve preferred login environment for declared shell interpreters</li><li>Address PR review: preserve timeout recovery and CRLF shell semantics</li><li>Fix agent evidence loss, shell lifecycle, and Anthropic tool requests</li><li>Prepare 1.9.28 cache-aware usage dashboard</li><li>Show cache token details in a refreshed usage dashboard</li></ul>]]></description>
+    </item>
+    <item>
       <title>OmniKey v1.8.29</title>
       <link>https://getomnikey.com/changelog#v1.8.29</link>
       <guid isPermaLink="false">omnikey-v1.8.29</guid>
@@ -207,13 +214,6 @@
       <guid isPermaLink="false">omnikey-v1.8.11</guid>
       <pubDate>Wed, 21 Oct 2026 00:00:00 +0000</pubDate>
       <description><![CDATA[<ul><li>Build the macOS app on macos-26</li><li>Build the macOS app on macos-15</li><li>Run build, tests, and native builds on every pull request</li><li>Apply Prettier to the seven files that had drifted</li><li>Add contributor on-ramp and correct stale DEVELOPMENT claims</li><li>Regenerate the changelog during the release job</li><li>Regenerate changelog for v1.8.10</li></ul>]]></description>
-    </item>
-    <item>
-      <title>OmniKey v1.8.10</title>
-      <link>https://getomnikey.com/changelog#v1.8.10</link>
-      <guid isPermaLink="false">omnikey-v1.8.10</guid>
-      <pubDate>Wed, 21 Oct 2026 00:00:00 +0000</pubDate>
-      <description><![CDATA[<ul><li>Drop backend enhancement counting; remove README demo image</li><li>Bump CLI and API to 1.8.9</li><li>Add growth surfaces — changelog page, llms.txt, star CTA, demo README</li><li>Ship notarized 1.9.9 build 69</li><li>Show steering waiting for running scripts</li><li>Serialize terminal sending with turn completion</li><li>Keep steering acknowledgements flowing during shell commands</li><li>Route code copy above Textual selection overlay</li><li>Isolate code block copy tests</li><li>Make final-answer code block copy button clickable</li><li>Apply chat code block style inside the gitHub preset</li><li>Clear copy confirmation when code block disappears</li><li>Add copy button and horizontal scroll to chat code blocks</li></ul>]]></description>
     </item>
   </channel>
 </rss>
