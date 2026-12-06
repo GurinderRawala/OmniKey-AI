@@ -2147,6 +2147,70 @@ describe('agent session persistence checkpoints', () => {
     expect(send.mock.calls.some(([m]) => String(m.content).includes('Paused'))).toBe(false);
   });
 
+  it('requests a milestone after eight silent work rounds and replays it exactly once', async () => {
+    let work = 0;
+    const send = vi.fn();
+    mocks.complete.mockReset().mockImplementation(async (model, _history, options) => {
+      let calls;
+      if (options?.toolChoice === 'report_progress') {
+        expect(options.tools.map((t: any) => t.name)).toEqual(['report_progress']);
+        calls = [
+          {
+            id: 'milestone',
+            name: 'report_progress',
+            arguments: {
+              summary: 'The eight checks located the failing history path. Next I will fix it.',
+            },
+          },
+        ];
+      } else if (work < 8) {
+        calls = [
+          {
+            id: `w${++work}`,
+            name: 'web_search',
+            arguments: { query: `different evidence ${work}` },
+          },
+        ];
+      } else {
+        expect(options.tools.find((t: any) => t.name === 'report_progress').description).toContain(
+          'The eight checks',
+        );
+        return {
+          content: '<final_answer>Done</final_answer>',
+          finish_reason: 'stop',
+          model,
+          assistantMessage: { role: 'assistant', content: '<final_answer>Done</final_answer>' },
+        };
+      }
+      return {
+        content: '',
+        finish_reason: 'tool_calls',
+        model,
+        tool_calls: calls,
+        assistantMessage: { role: 'assistant', content: '', tool_calls: calls },
+      };
+    });
+    await runAgentTurn(
+      'session-1',
+      { id: 'subscription-1' } as any,
+      { session_id: 'session-1', sender: 'client', content: 'Fix history', platform: 'macos' },
+      send,
+      mocks.log as any,
+      { skipGrouping: true },
+    );
+    expect(mocks.executeTool).toHaveBeenCalledTimes(8);
+    expect(mocks.complete).toHaveBeenCalledTimes(10);
+    expect(send.mock.calls.filter(([m]) => m.content.startsWith('The eight checks'))).toHaveLength(
+      1,
+    );
+    const history = parsedHistoryFromCall(historyUpdateCalls().at(-1)!);
+    const blocks = buildTranscript(history).flatMap((m) => m.blocks ?? []);
+    expect(
+      blocks.filter((b) => b.kind === 'agentReasoning' && b.text.startsWith('The eight checks')),
+    ).toHaveLength(1);
+    expect(history.filter((m) => m.role === 'user')).toHaveLength(1);
+  });
+
   it('finishes productive work beyond 120 tool rounds', async () => {
     const send = vi.fn();
     mocks.executeTool.mockImplementation(async (_name, args) => `New evidence: ${args.query}`);

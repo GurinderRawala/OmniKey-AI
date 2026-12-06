@@ -82,6 +82,8 @@ export interface CompletionOptions {
   signal?: AbortSignal;
   temperature?: number;
   tools?: AITool[];
+  /** Force a named reporting tool on supported agent providers. */
+  toolChoice?: string;
   maxTokens?: number;
   promptCacheKey?: string;
   promptCacheRetention?: 'in_memory' | '24h';
@@ -212,6 +214,8 @@ function contextWindowForModel(model: string, provider: AIProvider): number {
   // https://developers.openai.com/api/docs/models/gpt-6.1-sol
   // https://developers.openai.com/api/docs/models/gpt-6.1-terra
   if (/^gpt-6\.1-(?:sol|terra)(?:$|[._-])/.test(m)) return 1_050_000;
+  // https://developers.openai.com/api/docs/models/gpt-6.2-sol
+  if (/^gpt-6\.2-sol(?:$|[._-])/.test(m)) return 1_050_000;
   // OpenAI
   if (/^gpt-6-astra(?:$|[._-])/.test(m)) return 1_050_000;
   if (/^gpt-5\.[456]/.test(m)) return 1_000_000;
@@ -278,7 +282,7 @@ export function getContextWindowSize(provider: AIProvider, model?: string): numb
  * real context window: (window − output reserve) input tokens × chars/token.
  */
 export function getMaxHistoryLength(provider: AIProvider, model?: string): number {
-  const inputTokens = Math.max(0, getContextWindowSize(provider, model) - OUTPUT_TOKEN_RESERVE);
+  const inputTokens = getInputTokenBudget(provider, model);
   return inputTokens * CHARS_PER_TOKEN;
 }
 
@@ -328,7 +332,9 @@ export function estimateHistoryTokens(history: AIMessage[]): number {
  * trimmed before being sent.
  */
 export function getInputTokenBudget(provider: AIProvider, model?: string): number {
-  return Math.max(0, getContextWindowSize(provider, model) - OUTPUT_TOKEN_RESERVE);
+  const budget = Math.max(0, getContextWindowSize(provider, model) - OUTPUT_TOKEN_RESERVE);
+  const resolved = model ?? getDefaultModel(provider, 'smart');
+  return /^gpt-6\.2-sol(?:$|[._-])/i.test(resolved) ? Math.min(budget, 922_000) : budget;
 }
 
 function readCacheTokens(details: any): { cached_tokens: number; cache_write_tokens: number } {
@@ -435,6 +441,9 @@ class OpenAIAdapter {
         model,
         messages: oaiMessages,
         tools: tools?.length ? tools : undefined,
+        ...(options.toolChoice
+          ? { tool_choice: { type: 'function', function: { name: options.toolChoice } } }
+          : {}),
         ...(modelSupportsTemperature(model) ? { temperature: options.temperature ?? 0.2 } : {}),
         max_tokens: options.maxTokens,
         ...openAICacheRequestOptions(options),
@@ -571,6 +580,7 @@ class AnthropicAdapter {
       ...(system ? { system } : {}),
       messages: anthropicMessages,
       ...(tools?.length ? { tools } : {}),
+      ...(options.toolChoice ? { tool_choice: { type: 'tool', name: options.toolChoice } } : {}),
       ...(modelSupportsTemperature(model) ? { temperature: options.temperature ?? 0.2 } : {}),
       ...(options.enablePromptCache ? { cache_control: { type: 'ephemeral' } } : {}),
     } as any;
@@ -1097,6 +1107,9 @@ class OpenAIResponsesAdapter {
         ...(instructions ? { instructions } : {}),
         input,
         tools,
+        ...(options.toolChoice
+          ? { tool_choice: { type: 'function', name: options.toolChoice } }
+          : {}),
         ...(modelSupportsTemperature(model) ? { temperature: options.temperature ?? 0.2 } : {}),
         ...(options.maxTokens ? { max_output_tokens: options.maxTokens } : {}),
         ...openAICacheRequestOptions(options),
@@ -1211,6 +1224,9 @@ class NemotronAdapter {
         model,
         messages: oaiMessages,
         tools: tools?.length ? tools : undefined,
+        ...(options.toolChoice
+          ? { tool_choice: { type: 'function', function: { name: options.toolChoice } } }
+          : {}),
         ...(modelSupportsTemperature(model) ? { temperature: options.temperature ?? 0.2 } : {}),
         max_tokens: options.maxTokens,
       } as any,

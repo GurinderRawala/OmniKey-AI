@@ -1,3 +1,4 @@
+import { config } from '../../config';
 import type { Logger } from 'winston';
 import { logger } from '../../logger';
 import { runScript } from '../../shellRunner';
@@ -117,7 +118,8 @@ export async function runToolLoop(
   // future capability toggle) actually disables the tool at the execution
   // boundary, not just at registration.
   const allowedToolNames = new Set(tools.map((tool) => tool.name));
-  const reportedSummaries = new Set<string>();
+  const reportedSummaries = progressGuard.progress;
+  const completionOptions = () => reportedSummaries.options(tools, config.aiProvider, isCronJob);
   let toolIterations = 0;
   let result = initialResult;
 
@@ -150,10 +152,7 @@ export async function runToolLoop(
         session,
         sessionId,
         model,
-        {
-          tools: tools.length ? tools : undefined,
-          temperature: 0.2,
-        },
+        completionOptions(),
         log,
         onUsage,
       );
@@ -186,8 +185,9 @@ export async function runToolLoop(
       !taggedProgress && !toolCalls.some((call) => call.name === 'report_progress')
         ? publicToolProgress(result.publicToolText)
         : null;
+    const candidateProgress = taggedProgress || fallback;
     const progressSummary =
-      taggedProgress || (fallback && !reportedSummaries.has(fallback) ? fallback : null);
+      candidateProgress && !reportedSummaries.has(candidateProgress) ? candidateProgress : null;
     let progressReportedThisRound = !!progressSummary;
     if (progressSummary) reportedSummaries.add(progressSummary);
     if (progressSummary && !isCronJob) {
@@ -207,7 +207,7 @@ export async function runToolLoop(
     pushToSessionHistory(
       logger,
       session,
-      fallback
+      candidateProgress
         ? { ...result.assistantMessage, progress_summary: progressSummary }
         : result.assistantMessage,
     );
@@ -614,6 +614,9 @@ export async function runToolLoop(
     // stop can lose all completed work from this turn.
     await persistSessionToDB(sessionId, session);
     throwIfTurnCancelled(session.signal);
+    if (toolCalls.some((call) => call.name !== 'report_progress') && !progressReportedThisRound) {
+      reportedSummaries.completedWork();
+    }
     const repeated = progressGuard.afterRound(toolCalls, toolResults);
     if (repeated) {
       log.warn('Stopped repeated agent tool results', { sessionId, toolIterations });
@@ -673,10 +676,7 @@ export async function runToolLoop(
       session,
       sessionId,
       model,
-      {
-        tools: tools.length ? tools : undefined,
-        temperature: 0.2,
-      },
+      completionOptions(),
       log,
       onUsage,
     );
@@ -709,10 +709,7 @@ export async function runToolLoop(
         session,
         sessionId,
         model,
-        {
-          tools: tools.length ? tools : undefined,
-          temperature: 0.2,
-        },
+        completionOptions(),
         log,
         onUsage,
       );

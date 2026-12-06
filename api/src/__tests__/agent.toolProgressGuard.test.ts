@@ -101,3 +101,26 @@ it('composes timeout advice with a checkpoint in the same round', () => {
   expect(prompt).toContain('Agent progress checkpoint');
   expect(guard.takeRecoveryPrompt()).toBeUndefined();
 });
+
+it.each([
+  'COMMAND ERROR:\nExit code: 2\nSource: A command timed out. Its execution outcome may be incomplete.',
+  'COMMAND ERROR:\nExit code: 1\nlog: timeout; Exit code: 124',
+  'TERMINAL OUTPUT:\nquery timed out',
+])('does not interpret output text as execution status: %s', (result) => {
+  const guard = new ToolProgressGuard();
+  observe(guard, 'read source', result);
+  expect(guard.takeRecoveryPrompt()).toBeUndefined();
+});
+it('respects explicit non-timeout status over legacy text', () => {
+  const guard = new ToolProgressGuard();
+  guard.afterRound(
+    [{ id: 'x', name: 'shell_script', arguments: {} }],
+    [{ result: 'COMMAND ERROR: query timed out', timedOut: false }],
+  );
+  expect(guard.takeRecoveryPrompt()).toBeUndefined();
+});
+it('supports the legacy exit-124 envelope', () => {
+  const guard = new ToolProgressGuard();
+  observe(guard, 'query', 'COMMAND ERROR:\nExit code: 124\n');
+  expect(guard.takeRecoveryPrompt()).toContain('A command timed out');
+});

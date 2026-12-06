@@ -1112,3 +1112,59 @@ describe('Anthropic public tool text fallback', () => {
     expect(result.publicToolText).toBeUndefined();
   });
 });
+
+it('forces only the requested reporting tool through the OpenAI Responses API', async () => {
+  mocks.responsesCreate.mockResolvedValueOnce({
+    output: [
+      {
+        type: 'function_call',
+        call_id: 'p',
+        name: 'report_progress',
+        arguments: '{"summary":"Tests passed"}',
+      },
+    ],
+    usage: { input_tokens: 1, output_tokens: 1 },
+  });
+  const client = new AIClient('openai', 'sk-test');
+  const result = await client.complete('gpt-6.2-sol', messages, {
+    tools: [
+      {
+        name: 'report_progress',
+        description: 'Report',
+        parameters: { type: 'object', properties: {} },
+      },
+    ],
+    toolChoice: 'report_progress',
+  });
+  expect(mocks.responsesCreate.mock.calls[0][0].tool_choice).toEqual({
+    type: 'function',
+    name: 'report_progress',
+  });
+  expect(result.tool_calls?.[0].name).toBe('report_progress');
+});
+it('forwards named reporting choice to Anthropic', async () => {
+  mocks.anthropicStream.mockReturnValueOnce({
+    finalMessage: vi.fn().mockResolvedValue({
+      content: [
+        { type: 'tool_use', id: 'p', name: 'report_progress', input: { summary: 'Tests passed' } },
+      ],
+      stop_reason: 'tool_use',
+      usage: { input_tokens: 1, output_tokens: 1 },
+    }),
+  });
+  const client = new AIClient('anthropic', 'sk-test');
+  await client.complete('claude-sonnet-4-5', messages, {
+    tools: [
+      {
+        name: 'report_progress',
+        description: 'Report',
+        parameters: { type: 'object', properties: {} },
+      },
+    ],
+    toolChoice: 'report_progress',
+  });
+  expect(mocks.anthropicStream.mock.calls[0][0].tool_choice).toEqual({
+    type: 'tool',
+    name: 'report_progress',
+  });
+});
