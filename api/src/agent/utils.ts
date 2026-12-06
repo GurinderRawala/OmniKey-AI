@@ -35,7 +35,7 @@ export const SHELL_SCRIPT_TOOL: AITool = {
         type: 'array',
         items: { type: 'string' },
         description:
-          'Optional keywords, filenames, test names, IDs, or error codes that should be prioritized when refining verbose terminal output before it is returned as the tool result.',
+          'Optional LOSSY filtering for verbose logs only. Omit for source code, instructions, and file reads: unmatched lines are removed.',
       },
     },
     required: ['script'],
@@ -69,7 +69,7 @@ export const SHELL_SCRIPT_TOOL_LIMITED: AITool = {
         type: 'array',
         items: { type: 'string' },
         description:
-          'Optional keywords, filenames, test names, IDs, or error codes that should be prioritized when refining verbose terminal output before it is returned as the tool result.',
+          'Optional LOSSY filtering for verbose logs only. Omit for source code, instructions, and file reads: unmatched lines are removed.',
       },
     },
     required: ['script'],

@@ -2,7 +2,12 @@ import { createHash } from 'crypto';
 import { MCP_TOOL_PREFIX } from '../mcpRuntime';
 import { isInjectedUserPrompt } from '../injectedUserPrompts';
 import type { SessionState } from '../types';
-import { extractProgressSummary, isProgressOnlyResponse } from './progressSummary';
+import {
+  extractProgressSummary,
+  isProgressOnlyResponse,
+  progressReportFromResult,
+  validateProgressReport,
+} from './progressSummary';
 import {
   cleanSessionDiffSummary,
   isSafeAbsolutePath,
@@ -27,6 +32,8 @@ export type RawHistoryMessage = {
   tool_calls?: unknown[];
   // Immutable Git snapshot summary attached to a final assistant answer.
   session_diff?: unknown;
+  progress_summary?: unknown;
+  internal_instruction?: boolean;
 };
 
 export type TranscriptBlock = {
@@ -560,6 +567,7 @@ export function buildTranscript(raw: RawHistoryMessage[]): TranscriptMessage[] {
     ensureAssistant().blocks?.push(block);
   };
 
+  const replayedProgressResults = new Set<number>();
   raw.forEach((entry, index) => {
     const content = contentToString(entry.content);
 
@@ -569,7 +577,7 @@ export function buildTranscript(raw: RawHistoryMessage[]): TranscriptMessage[] {
       // Server-injected recovery prompts live in the persisted history so the
       // model can react to them mid-turn, but they are not real user input and
       // must not surface in the resumed transcript.
-      if (isInjectedUserPrompt(content)) return;
+      if (entry.internal_instruction === true || isInjectedUserPrompt(content)) return;
 
       const terminalText = terminalFeedbackText(content);
       if (terminalText) {
@@ -590,6 +598,12 @@ export function buildTranscript(raw: RawHistoryMessage[]): TranscriptMessage[] {
     }
 
     if (entry.role === 'tool') {
+      if (entry.tool_name === 'report_progress') {
+        if (!replayedProgressResults.has(index)) {
+          appendAssistantBlock('agentReasoning', progressReportFromResult(content) ?? '');
+        }
+        return;
+      }
       const failed = content.trimStart().startsWith('Error') || /^COMMAND ERROR:/i.test(content);
       appendAssistantBlock(
         toolBlockKind(entry.tool_name),
@@ -628,12 +642,39 @@ export function buildTranscript(raw: RawHistoryMessage[]): TranscriptMessage[] {
 
     const hasToolCalls = Array.isArray(entry.tool_calls) && entry.tool_calls.length > 0;
     if (hasToolCalls) {
-      // Only a deliberately tagged, user-visible progress report may enter
-      // the timeline. Provider scratch text or hidden reasoning is discarded.
-      const progressSummary = extractProgressSummary(content);
+      // Replay accepted presentation metadata or deliberate legacy tags.
+      // Never infer progress from historical untagged text or hidden reasoning.
+      const progressSummary =
+        entry.progress_summary !== undefined
+          ? validateProgressReport(entry.progress_summary)
+          : extractProgressSummary(content);
       appendAssistantBlock('agentReasoning', progressSummary ?? '');
       for (const rawCall of entry.tool_calls ?? []) {
         const call = toolInvocationText(rawCall);
+        if (call?.name === 'report_progress') {
+          // Place the accepted report before subsequent work invocations, just
+          // like live delivery. Never render unexecuted call arguments.
+          for (
+            let resultIndex = index + 1;
+            resultIndex < raw.length && raw[resultIndex].role === 'tool';
+            resultIndex++
+          ) {
+            const result = raw[resultIndex];
+            if (
+              call.id &&
+              result.tool_call_id === call.id &&
+              result.tool_name === 'report_progress'
+            ) {
+              appendAssistantBlock(
+                'agentReasoning',
+                progressReportFromResult(String(result.content ?? '')) ?? '',
+              );
+              replayedProgressResults.add(resultIndex);
+              break;
+            }
+          }
+          continue;
+        }
         if (!call) continue;
         appendAssistantBlock(
           toolInvocationKind(call.name),

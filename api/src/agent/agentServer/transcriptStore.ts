@@ -1,3 +1,4 @@
+import { isInjectedUserPrompt } from '../injectedUserPrompts';
 import { Transaction } from 'sequelize';
 import { sequelize } from '../../db';
 import { withTranscriptTransaction } from '../../sqliteReliability';
@@ -132,7 +133,11 @@ export async function readFreshNormalizedTranscript(
   // IDs. Force one safe legacy backfill instead of returning previews whose
   // deferred-content request can no longer be verified. Rows holding a
   // known-partial diff card (written before that filter) are rebuilt too.
-  return !hasLegacyDeferredContentIds(messages) && !hasKnownPartialSessionDiff(messages)
+  return !messages.some(
+    (message) => message.role === 'user' && isInjectedUserPrompt(message.text),
+  ) &&
+    !hasLegacyDeferredContentIds(messages) &&
+    !hasKnownPartialSessionDiff(messages)
     ? messages
     : null;
 }

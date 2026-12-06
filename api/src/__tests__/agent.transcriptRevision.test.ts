@@ -47,6 +47,44 @@ describe('normalized transcript source revisions', () => {
     mocks.sessionFindOne.mockResolvedValue({ id: 'owned' });
   });
 
+  it('rebuilds matching-revision cached history that misattributes timeout recovery', async () => {
+    const timeout =
+      'A command timed out. Its execution outcome may be incomplete. Inspect current state before retrying mutations.';
+    const history = [
+      { role: 'user', content: '<user_input>Keep working</user_input>' },
+      { role: 'assistant', content: '<progress_summary>Checking</progress_summary>' },
+      { role: 'user', content: timeout },
+      { role: 'user', content: 'Future internal wording', internal_instruction: true },
+      { role: 'assistant', content: '<final_answer>Done</final_answer>' },
+    ];
+    mocks.findAll.mockResolvedValue([
+      {
+        previewJson: JSON.stringify({ id: '0-user', role: 'user', text: 'Keep working' }),
+        sourceRevision: 'legacy',
+      },
+      {
+        previewJson: JSON.stringify({ id: '2-user', role: 'user', text: timeout }),
+        sourceRevision: 'legacy',
+      },
+    ]);
+    const result = await readOrBackfillNormalizedTranscript(
+      'session-1',
+      JSON.stringify(history),
+      'legacy',
+      'sub-a',
+    );
+    expect(
+      result.filter((message) => message.role === 'user').map((message) => message.text),
+    ).toEqual(['Keep working']);
+    expect(result.at(-1)?.text).toContain('Done');
+    expect(mocks.destroy).toHaveBeenCalled();
+    expect(mocks.sessionUpdate).toHaveBeenCalled();
+    // A real request quoting the same instruction remains visible.
+    expect(
+      buildTranscript([{ role: 'user', content: `<user_input>${timeout}</user_input>` }])[0]?.text,
+    ).toBe(timeout);
+  });
+
   it('publishes nothing when the session id is not owned by the publisher', async () => {
     const history = [
       { role: 'user', content: '<user_input>Owner question</user_input>' },

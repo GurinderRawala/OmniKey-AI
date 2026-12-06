@@ -67,8 +67,8 @@ actor AgentSessionState {
 /// Returns the path of the user's preferred login shell by reading $SHELL
 /// from the current process environment. Falls back to /bin/zsh then
 /// /bin/bash if the value is absent or points to a non-executable path.
-func resolvedLoginShell() -> String {
-    let envShell = ProcessInfo.processInfo.environment["SHELL"] ?? ""
+func resolvedLoginShell(environment: [String: String] = ProcessInfo.processInfo.environment) -> String {
+    let envShell = environment["SHELL"] ?? ""
     let candidates = [
         envShell,
         // zsh — default on macOS Catalina+; also available via Homebrew
@@ -315,9 +315,9 @@ final class ClosureBox<T>: @unchecked Sendable { var call: T? }
 /// output and the exit status of the command.
 ///
 /// - Parameters:
-///   - command: Shell script body to run via the user's login shell.
-///   - processRegistrar: Optional sink invoked with the live `Process` once it
-///     has launched, and again with `nil` after it has exited. Callers that
+///   - command: Shell script body. Honors a supported shell shebang; otherwise uses the login shell.
+///   - processRegistrar: Optional sink invoked with the `Process` before launch,
+///     and again with `nil` after execution or a launch failure. Callers that
 ///     need per-turn cancellation (e.g. `ChatSessionRunner`) pass a closure
 ///     that attaches the process to their own handle, so cancellation only
 ///     touches their own running script. When `nil`, the helper falls back to
@@ -327,16 +327,37 @@ func runShellCommandWithStatus(
     _ command: String,
     processRegistrar: (@Sendable (Process?) -> Void)? = nil,
     shellPathOverride: String? = nil,
+    environmentOverride: [String: String]? = nil,
+    isCancelled: @Sendable () -> Bool = { false },
     makePipe: () throws -> ProcessPipe = { try ProcessPipe() }
 ) -> (output: String, status: Int32) {
     autoreleasepool {
-        runShellCommandScoped(command, processRegistrar: processRegistrar,
-                              shellPath: shellPathOverride ?? resolvedLoginShell(), makePipe: makePipe)
+        let firstLine = command.split(omittingEmptySubsequences: false, whereSeparator: { $0.isNewline }).first.map(String.init) ?? ""
+        let environment = environmentOverride ?? ProcessInfo.processInfo.environment
+        let loginShell = resolvedLoginShell(environment: environment)
+        var shell = shellPathOverride ?? loginShell
+        if shellPathOverride == nil, firstLine.hasPrefix("#!") {
+            let parts = firstLine.dropFirst(2).split(whereSeparator: { $0.isWhitespace }).map(String.init)
+            let name: String?
+            if parts.count == 2, parts[0] == "/usr/bin/env" { name = parts[1] }
+            else if parts.count == 1 { name = parts[0] }
+            else { name = nil }
+            let shells = ["bash": "/bin/bash", "sh": "/bin/sh", "zsh": "/bin/zsh",
+                          "/bin/bash": "/bin/bash", "/bin/sh": "/bin/sh", "/bin/zsh": "/bin/zsh"]
+            guard let name, let declaredShell = shells[name] else {
+                return ("COMMAND ERROR: Unsupported shell shebang. Use #!/bin/bash, #!/bin/sh, or #!/bin/zsh (or /usr/bin/env with one of these names).\n", -1)
+            }
+            shell = declaredShell
+        }
+        return runShellCommandScoped(command, processRegistrar: processRegistrar,
+                              shellPath: shell, loginShell: shellPathOverride == nil ? loginShell : shell,
+                              environment: environment, isCancelled: isCancelled, makePipe: makePipe)
     }
 }
 
 private func runShellCommandScoped(_ command: String, processRegistrar: (@Sendable (Process?) -> Void)?,
-                                   shellPath: String, makePipe: () throws -> ProcessPipe) -> (output: String, status: Int32) {
+                                   shellPath: String, loginShell: String, environment: [String: String],
+                                   isCancelled: @Sendable () -> Bool, makePipe: () throws -> ProcessPipe) -> (output: String, status: Int32) {
     let trimmedCommandForLog: String
     if command.count > 2000 {
         let prefix = command.prefix(2000)
@@ -350,8 +371,24 @@ private func runShellCommandScoped(_ command: String, processRegistrar: (@Sendab
     print("[AgentRunner] Using shell: \(shellPath)")
 
     let process = Process()
-    process.executableURL = URL(fileURLWithPath: shellPath)
-    process.arguments = ["-l", "-c", command]
+    let shellName = URL(fileURLWithPath: shellPath).lastPathComponent
+    let pipefail = ["bash", "zsh"].contains(shellName) ? ["-o", "pipefail"] : []
+    process.environment = environment
+    if shellPath != loginShell {
+        // A Finder-launched app has a minimal PATH. Load the user's preferred
+        // login environment first, then exec the declared interpreter without
+        // loading a different login profile that could replace that PATH.
+        // Pass the body as data, never interpolate it into the wrapper. exec
+        // preserves the registered PID/process group and cancellation behavior.
+        process.executableURL = URL(fileURLWithPath: loginShell)
+        process.environment?["OMNIKEY_SHELL_SCRIPT"] = command
+        let options = pipefail.isEmpty ? "" : " -o pipefail"
+        // shellPath is one of the fixed /bin paths validated above.
+        process.arguments = ["-l", "-c", "exec /usr/bin/env -u OMNIKEY_SHELL_SCRIPT \(shellPath)\(options) -c \"$OMNIKEY_SHELL_SCRIPT\""]
+    } else {
+        process.executableURL = URL(fileURLWithPath: shellPath)
+        process.arguments = ["-l"] + pipefail + ["-c", command]
+    }
 
     // Track the live process so it can be cancelled. Caller-provided
     // registrars own the lifecycle for parallel-safe per-turn cancellation;
@@ -378,7 +415,15 @@ private func runShellCommandScoped(_ command: String, processRegistrar: (@Sendab
         process.standardInput = input
         process.standardOutput = pipe.fileHandleForWriting
         process.standardError = pipe.fileHandleForWriting
+        guard !isCancelled() else { return ("COMMAND ERROR: Cancelled before shell launch.\n", 130) }
         try process.run()
+        // Cancellation can arrive between registration and launch. The handle
+        // cannot terminate a Process that was not running yet.
+        if isCancelled(), process.isRunning {
+            let pid = process.processIdentifier
+            if getpgid(pid) == pid { kill(-pid, SIGTERM) }
+            process.terminate()
+        }
         try? pipe.fileHandleForWriting.close()
         // Drain before waiting so output larger than the pipe buffer cannot
         // deadlock the child. Explicit closure avoids an outer pool retaining FDs.
