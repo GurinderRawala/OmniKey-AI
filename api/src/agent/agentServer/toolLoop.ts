@@ -198,7 +198,7 @@ export async function runToolLoop(
 
     const executeOneToolCall = async (
       tc: NonNullable<AICompletionResult['tool_calls']>[number],
-    ): Promise<{ id: string; name: string; result: string }> => {
+    ): Promise<{ id: string; name: string; result: string; timedOut?: boolean }> => {
       if (session.signal?.aborted) {
         return {
           id: tc.id,
@@ -382,7 +382,7 @@ export async function runToolLoop(
             scriptLength: script.length,
             filterKeywords,
           });
-          const { output, isError } = await runScript(script);
+          const { output, isError, timedOut } = await runScript(script);
           const result = buildShellToolResult(output, isError, filterKeywords);
           log.info('Cron job: shell_script finished', {
             sessionId,
@@ -394,6 +394,7 @@ export async function runToolLoop(
             id: tc.id,
             name: tc.name,
             result,
+            timedOut,
           };
         }
 
@@ -503,7 +504,9 @@ export async function runToolLoop(
       return { id: tc.id, name: tc.name, result: toolResult };
     };
 
-    const toolResults = new Array<{ id: string; name: string; result: string }>(toolCalls.length);
+    const toolResults = new Array<{ id: string; name: string; result: string; timedOut?: boolean }>(
+      toolCalls.length,
+    );
     let callIndex = 0;
     while (callIndex < toolCalls.length) {
       const tc = toolCalls[callIndex];

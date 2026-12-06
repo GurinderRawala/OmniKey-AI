@@ -619,7 +619,7 @@ final class ChatSessionRunner {
         // Keep the interpreter declaration first when adding the directory
         // prelude; otherwise the runner would silently select the login shell.
         if script.hasPrefix("#!") {
-            if let newline = script.firstIndex(of: "\n") {
+            if let newline = script.firstIndex(where: { $0.isNewline }) {
                 return String(script[...newline]) + changeDirectory + String(script[script.index(after: newline)...])
             }
             return script + "\n" + changeDirectory

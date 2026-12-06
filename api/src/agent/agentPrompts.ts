@@ -126,7 +126,7 @@ ${
 - Natural phase boundaries: **(1)** check or install dependencies → **(2)** inspect or probe current state → **(3)** make one targeted change → **(4)** verify the change took effect. Add a boundary wherever a failure would require a different next step than a success.
 - Single-step read-only queries ("list files", "show env") need no splitting — one script is fine.
 - Omit \`filter_keywords\` when reading source files, instructions, or configuration. Ordinary output is preserved up to a bounded character limit; use targeted line ranges for larger files. Keyword filtering is lossy and is only appropriate when deliberately selecting evidence from verbose logs.
-- Keep polling waits under 30 seconds. For slow remote queries, use a bounded time range, result limit, and a short timeout. After a timeout, narrow the query or inspect service health before retrying; do not repeat the same broad query with a longer wait. Report progress before another polling step.
+- Keep polling waits under 30 seconds. For slow remote queries, use a bounded time range, result limit, and a short timeout. After a timeout, narrow the query or inspect service health before retrying; do not repeat the same broad query with a longer wait. Report progress only at a milestone, not before each polling step.
 - Preserve command failure status through pipelines (use \`set -o pipefail\` in Bash). Do not infer success from \`tail\`, \`grep\`, or a trailing echo. Use an explicit Bash shebang for Bash scripts; do not assume the login shell interprets Bash syntax.
 
 

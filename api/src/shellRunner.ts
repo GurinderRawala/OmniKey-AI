@@ -13,7 +13,9 @@ const execAsync = promisify(exec);
 //
 // Used server-side for cron jobs, where there is no desktop client to run the
 // shell_script tool call; the agent's tool loop calls this directly.
-export async function runScript(script: string): Promise<{ output: string; isError: boolean }> {
+export async function runScript(
+  script: string,
+): Promise<{ output: string; isError: boolean; timedOut: boolean }> {
   const isWin = process.platform === 'win32';
   const userHome = process.env.HOME ?? process.env.USERPROFILE ?? process.cwd();
   const userShell = isWin ? (process.env.COMSPEC ?? 'cmd.exe') : (process.env.SHELL ?? '/bin/zsh');
@@ -21,6 +23,8 @@ export async function runScript(script: string): Promise<{ output: string; isErr
   const ext = isWin ? '.bat' : '.sh';
   const tmpFile = path.join(tmpdir(), `cron_${cuid()}${ext}`);
 
+  const controller = new AbortController();
+  let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
     if (isWin) {
       await writeFile(tmpFile, `@echo off\r\n${script}`, 'utf8');
@@ -31,17 +35,26 @@ export async function runScript(script: string): Promise<{ output: string; isErr
     // -l = login shell → sources ~/.zprofile / ~/.bash_profile etc.
     const command = isWin ? `"${tmpFile}"` : `"${userShell}" -l "${tmpFile}"`;
 
+    timeout = setTimeout(() => controller.abort(), 60_000);
     const { stdout, stderr } = await execAsync(command, {
-      timeout: 60_000,
+      signal: controller.signal,
       cwd: userHome,
       env: process.env,
     });
     const combined = [stdout, stderr ? `STDERR:\n${stderr}` : ''].filter(Boolean).join('\n').trim();
-    return { output: combined || '(no output)', isError: false };
+    return { output: combined || '(no output)', isError: false, timedOut: false };
   } catch (err: any) {
     const combined = [err.stdout ?? '', err.stderr ?? ''].filter(Boolean).join('\n').trim();
-    return { output: combined || err.message || 'Command failed', isError: true };
+    const timedOut = controller.signal.aborted;
+    return {
+      output: timedOut
+        ? `Command timed out after 60 seconds.${combined ? `\n${combined}` : ''}`
+        : combined || err.message || 'Command failed',
+      isError: true,
+      timedOut,
+    };
   } finally {
+    clearTimeout(timeout);
     unlink(tmpFile).catch(() => {});
   }
 }

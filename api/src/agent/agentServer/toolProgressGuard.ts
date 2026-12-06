@@ -32,14 +32,18 @@ export class ToolProgressGuard {
   private readonly observations: { keys: string[]; lines: Set<string> }[] = [];
   private readonly similarRounds: boolean[] = [];
 
-  afterRound(calls: AIToolCall[], results: { result: string }[]): string | undefined {
+  afterRound(
+    calls: AIToolCall[],
+    results: { result: string; timedOut?: boolean }[],
+  ): string | undefined {
     this.rounds++;
     if (
       this.rounds - this.lastTimeoutRecoveryRound >= RECOVERY_COOLDOWN &&
       results.some(
-        ({ result }) =>
-          /^COMMAND ERROR:/i.test(result.trim()) &&
-          /\b(?:timed out|timeout|exit (?:code|status)[: ]+124)\b/i.test(result),
+        ({ result, timedOut }) =>
+          timedOut === true ||
+          (/^COMMAND ERROR:/i.test(result.trim()) &&
+            /\b(?:timed out|timeout|exit (?:code|status)[: ]+124)\b/i.test(result)),
       )
     ) {
       this.lastTimeoutRecoveryRound = this.rounds;
@@ -79,6 +83,7 @@ export class ToolProgressGuard {
     ) {
       this.lastRecoveryRound = this.rounds;
       this.recoveryPrompt =
+        (this.recoveryPrompt ? this.recoveryPrompt + '\n\n' : '') +
         'Agent progress checkpoint: Recent tool results substantially repeat evidence already inspected. ' +
         'Use the latest findings and progress notes to identify the next unfinished action. ' +
         'Do not restart repository instruction discovery or reread unchanged files without a specific missing fact. ' +

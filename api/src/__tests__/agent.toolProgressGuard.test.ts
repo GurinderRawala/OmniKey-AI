@@ -90,3 +90,14 @@ it('offers immediate recovery for a timeout without stopping authorized work', (
   expect(observe(guard, 'query smaller range', 'COMMAND ERROR: query timed out')).toBeUndefined();
   expect(guard.takeRecoveryPrompt()).toBeUndefined();
 });
+
+it('composes timeout advice with a checkpoint in the same round', () => {
+  const guard = new ToolProgressGuard();
+  const calls = [{ id: 'tool', name: 'shell_script', arguments: { script: 'query' } }];
+  for (let i = 0; i < 4; i++) guard.afterRound(calls, [{ result: 'COMMAND ERROR: progress' }]);
+  guard.afterRound(calls, [{ result: 'COMMAND ERROR: progress', timedOut: true }]);
+  const prompt = guard.takeRecoveryPrompt();
+  expect(prompt).toContain('A command timed out');
+  expect(prompt).toContain('Agent progress checkpoint');
+  expect(guard.takeRecoveryPrompt()).toBeUndefined();
+});

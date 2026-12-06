@@ -144,15 +144,16 @@ final class ChatSessionSteeringTests: XCTestCase {
         start(socket, shell: shell, handle: handle, onError: { _ in failed.fulfill() })
         socket.deliver(shellMessage)
         await fulfillment(of: [shell.started], timeout: 2)
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/sleep")
-        process.arguments = ["10"]
-        try process.run()
-        defer { if process.isRunning { process.terminate() } }
+        let fixture = try ShellChildFixture()
+        defer { fixture.cleanup() }
+        let process = fixture.process
+        XCTAssertEqual(getpgid(process.processIdentifier), process.processIdentifier)
         handle.attach(process: process)
         socket.cancel(with: .goingAway, reason: nil)
         await fulfillment(of: [failed], timeout: 2)
-        process.waitUntilExit()
+        let exited = fixture.waitForExit()
+        XCTAssertTrue(exited, "Both the shell and its stdout-holding child must exit")
+        guard exited else { return }
         XCTAssertNotEqual(process.terminationStatus, 0)
         XCTAssertFalse(handle.isCancelledByUser)
         shell.release()

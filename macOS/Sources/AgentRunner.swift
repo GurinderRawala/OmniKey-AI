@@ -331,7 +331,7 @@ func runShellCommandWithStatus(
     makePipe: () throws -> ProcessPipe = { try ProcessPipe() }
 ) -> (output: String, status: Int32) {
     autoreleasepool {
-        let firstLine = command.split(separator: "\n", omittingEmptySubsequences: false).first.map(String.init) ?? ""
+        let firstLine = command.split(omittingEmptySubsequences: false, whereSeparator: { $0.isNewline }).first.map(String.init) ?? ""
         var shell = shellPathOverride ?? resolvedLoginShell()
         if shellPathOverride == nil, firstLine.hasPrefix("#!") {
             let parts = firstLine.dropFirst(2).split(whereSeparator: { $0.isWhitespace }).map(String.init)

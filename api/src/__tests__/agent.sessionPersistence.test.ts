@@ -991,6 +991,47 @@ describe('agent session persistence checkpoints', () => {
     ).toBe(false);
   });
 
+  it.each(['progress', ''])(
+    'passes cron timeout metadata to the next completion for output %j',
+    async (output) => {
+      const toolCall = {
+        id: 'timeout-shell',
+        name: 'shell_script',
+        arguments: { script: 'query' },
+      };
+      mocks.runScript.mockResolvedValueOnce({ output, isError: true, timedOut: true });
+      mocks.complete
+        .mockResolvedValueOnce({
+          assistantMessage: { role: 'assistant', content: '', tool_calls: [toolCall] },
+          content: '',
+          tool_calls: [toolCall],
+          finish_reason: 'tool_calls',
+          model: 'test-model',
+        })
+        .mockResolvedValueOnce({
+          assistantMessage: { role: 'assistant', content: '<final_answer>Done</final_answer>' },
+          content: '<final_answer>Done</final_answer>',
+          finish_reason: 'stop',
+          model: 'test-model',
+        });
+      await runAgentTurn(
+        'session-1',
+        { id: 'subscription-1' } as any,
+        {
+          session_id: 'session-1',
+          sender: 'client',
+          content: 'Inspect logs.',
+          platform: 'macos',
+        },
+        vi.fn(),
+        mocks.log as any,
+        { isCronJob: true, skipGrouping: true },
+      );
+      expect(mocks.complete).toHaveBeenCalledTimes(2);
+      expect(JSON.stringify(mocks.complete.mock.calls[1][1])).toContain('A command timed out');
+    },
+  );
+
   it('refines verbose shell_script output before storing the tool result', async () => {
     const toolCall = {
       id: 'call-shell-1',

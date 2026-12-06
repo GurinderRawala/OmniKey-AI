@@ -43,6 +43,21 @@ extension ProcessResourceTests {
         XCTAssertEqual(result.output, "abc:path")
     }
 
+    func testCRLFShebangUsesBashAndAppliesWorkingDirectoryBeforeBody() throws {
+        let direct = runShellCommandWithStatus("#!/bin/bash\r\nprintf ok", processRegistrar: { _ in })
+        XCTAssertEqual(direct.status, 0)
+        XCTAssertEqual(direct.output, "ok")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let body = "#!/usr/bin/env bash\r\nprintf '%s' \"$PWD\""
+        let script = ChatSessionRunner.script(body, in: root.path)
+        XCTAssertTrue(script.hasPrefix("#!/usr/bin/env bash\r\ncd -- "))
+        let result = runShellCommandWithStatus(script, processRegistrar: { _ in })
+        XCTAssertEqual(result.status, 0)
+        XCTAssertEqual(URL(fileURLWithPath: result.output).resolvingSymlinksInPath(), root.resolvingSymlinksInPath())
+    }
+
     func testPipelineRetainsFailureStatus() {
         let result = runShellCommandWithStatus("#!/bin/bash\n(exit 124) | cat", processRegistrar: { _ in })
         XCTAssertEqual(result.status, 124)
@@ -65,14 +80,15 @@ extension ProcessResourceTests {
 
     func testDisconnectedTurnStopsOwnedShellWithoutMarkingUserCancellation() throws {
         let handle = ChatSessionRunHandle()
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/sleep")
-        process.arguments = ["10"]
-        try process.run()
-        defer { if process.isRunning { process.terminate() } }
+        let fixture = try ShellChildFixture()
+        defer { fixture.cleanup() }
+        let process = fixture.process
+        XCTAssertEqual(getpgid(process.processIdentifier), process.processIdentifier)
         handle.attach(process: process)
         handle.stopShellProcess()
-        process.waitUntilExit()
+        let exited = fixture.waitForExit()
+        XCTAssertTrue(exited, "Both the shell and its stdout-holding child must exit")
+        guard exited else { return }
         XCTAssertFalse(process.isRunning)
         XCTAssertFalse(handle.isCancelledByUser)
         XCTAssertNotEqual(process.terminationStatus, 0)
