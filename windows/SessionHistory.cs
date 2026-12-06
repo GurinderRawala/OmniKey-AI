@@ -13,6 +13,7 @@ namespace OmniKey.Windows
         public string Id { get; set; } = "";
         public string Role { get; set; } = "";
         public string Text { get; set; } = "";
+        public bool IsNormalized { get; set; }
         public List<SessionHistoryBlockDto>? Blocks { get; set; }
     }
 
@@ -50,17 +51,23 @@ namespace OmniKey.Windows
         {
             var messages = new List<SessionHistoryEntryDto>();
             if (!root.TryGetProperty("messages", out var arr) || arr.ValueKind != JsonValueKind.Array) return messages;
+            // Current routes classify raw control input before returning display text.
+            // Reapplying legacy wording heuristics would erase genuine user input.
+            bool normalized = root.TryGetProperty("pageInfo", out _) || arr.EnumerateArray().Any(el => el.TryGetProperty("blocks", out _)) ||
+                (arr.GetArrayLength() > 0 && arr.EnumerateArray().All(el =>
+                    Regex.IsMatch(Read(el, "id") ?? "", @"^(?:\d+-user|assistant-\d+)$")));
             foreach (var el in arr.EnumerateArray())
             {
                 var role = Read(el, "role");
                 var text = Read(el, "text") ?? Read(el, "content") ?? "";
                 if (string.Equals(role, "user", StringComparison.OrdinalIgnoreCase) &&
-                    ((el.TryGetProperty("internal_instruction", out var flag) && flag.ValueKind == JsonValueKind.True) || IsRecoveryPrompt(text)))
+                    ((el.TryGetProperty("internal_instruction", out var flag) && flag.ValueKind == JsonValueKind.True) || (!normalized && IsRecoveryPrompt(text))))
                     continue;
                 messages.Add(new SessionHistoryEntryDto {
                     Id = el.TryGetProperty("id", out var id) ? id.GetString() ?? "" : "",
                     Role = role ?? "",
                     Text = text,
+                    IsNormalized = normalized,
                     Blocks = ParseSessionHistoryBlocks(el),
                 });
             }
@@ -74,7 +81,7 @@ namespace OmniKey.Windows
             {
                 foreach (var block in blocks)
                     yield return block.Kind == "agentReasoning" && (block.HasActivity || IsLegacyToolText(block.Text))
-                        ? new SessionHistoryBlockDto { Kind = "terminalOutput", Text = block.Text }
+                        ? new SessionHistoryBlockDto { Kind = LegacyToolKind(block.Text), Text = block.Text }
                         : block;
                 yield break;
             }
@@ -89,6 +96,10 @@ namespace OmniKey.Windows
             else if (entry.Text != "[shell command]" && !string.IsNullOrWhiteSpace(entry.Text))
                 yield return new SessionHistoryBlockDto { Kind = "finalAnswer", Text = entry.Text };
         }
+
+        private static string LegacyToolKind(string text) =>
+            text.StartsWith("[terminal ", StringComparison.OrdinalIgnoreCase) ? "terminalOutput" :
+            Regex.IsMatch(text, @"^Tool: (?:connect_mcp|mcp_[^\s]+)(?:\s|$)") ? "mcpCall" : "genericTool";
 
         private static bool IsLegacyToolText(string text) =>
             text.StartsWith("Tool: ", StringComparison.Ordinal) || text.StartsWith("Tool result\n\n", StringComparison.Ordinal) ||
@@ -118,22 +129,25 @@ namespace OmniKey.Windows
         public static List<ChatMessage> HydrateTranscript(List<SessionHistoryEntryDto> entries)
         {
             var result = new List<ChatMessage>();
+            bool previousWasFlat = false;
             foreach (var entry in entries)
             {
                 if (entry.Role.Equals("user", StringComparison.OrdinalIgnoreCase))
                 {
                     string feedback = entry.Text.Trim();
-                    if (Regex.IsMatch(feedback, @"^(?:TERMINAL OUTPUT:|COMMAND ERROR:)", RegexOptions.IgnoreCase))
+                    if (!entry.IsNormalized && Regex.IsMatch(feedback, @"^(?:TERMINAL OUTPUT:|COMMAND ERROR:)", RegexOptions.IgnoreCase))
                     {
                         var assistant = result.LastOrDefault();
                         if (assistant?.Role != ChatMessageRole.Assistant)
                         {
                             assistant = ChatMessage.Assistant();
                             result.Add(assistant);
+                            previousWasFlat = true;
                         }
                         assistant.Blocks.Add(new ChatBlock(ChatBlockKind.TerminalOutput, feedback));
                         continue;
                     }
+                    previousWasFlat = false;
                     result.Add(ChatMessage.User(entry.Text).WithPersistedId(entry.Id));
                     continue;
                 }
@@ -141,7 +155,7 @@ namespace OmniKey.Windows
                 if (!entry.Role.Equals("assistant", StringComparison.OrdinalIgnoreCase)) continue;
 
                 // Flat legacy responses arrive as separate entries within a single turn.
-                bool mergeFlat = entry.Blocks is null && string.IsNullOrEmpty(entry.Id) && result.LastOrDefault() is { Role: ChatMessageRole.Assistant, PersistedId: null };
+                bool mergeFlat = entry.Blocks is null && previousWasFlat && result.LastOrDefault() is { Role: ChatMessageRole.Assistant };
                 var message = mergeFlat ? result[^1] : ChatMessage.Assistant();
                 foreach (var block in SessionHistory.AssistantBlocks(entry))
                 {
@@ -171,6 +185,7 @@ namespace OmniKey.Windows
                 }
 
                 if (!mergeFlat && message.Blocks.Count > 0) result.Add(message.WithPersistedId(entry.Id));
+                previousWasFlat = entry.Blocks is null;
             }
             return result;
         }
@@ -187,11 +202,12 @@ namespace OmniKey.Windows
         // A reopened disconnected turn can race its final persistence. Do not
         // append a second copy of live progress or replace a richer local tail
         // with an older snapshot. Once saved history covers it, use server IDs.
-        public static List<ChatMessage> ReconcileLatest(List<ChatMessage> saved, List<ChatMessage> current)
+        public static List<ChatMessage> ReconcileLatest(List<ChatMessage> saved, List<ChatMessage> current, bool preserveLocal = true)
         {
-            int localUser = current.FindLastIndex(m => m.Role == ChatMessageRole.User && m.PersistedId is null);
+            if (!preserveLocal) return saved;
+            int localUser = current.FindLastIndex(m => m.Role == ChatMessageRole.User && m.PersistedId is null && !m.IsSteering);
             if (localUser < 0) return saved;
-            int savedUser = saved.FindLastIndex(m => m.Role == ChatMessageRole.User && m.Text == current[localUser].Text);
+            int savedUser = saved.FindLastIndex(m => m.Role == ChatMessageRole.User && CleanUserText(m.Text) == CleanUserText(current[localUser].Text));
             if (savedUser < 0) return current;
             var persisted = saved.Skip(savedUser + 1).Where(m => m.Role == ChatMessageRole.Assistant)
                 .SelectMany(m => m.Blocks).ToList();
@@ -201,6 +217,11 @@ namespace OmniKey.Windows
             int cursor = 0;
             foreach (var block in localBlocks)
             {
+                if (block.IsLocalError)
+                {
+                    if (!persisted.Any(b => b.Kind == ChatBlockKind.FinalAnswer)) return current;
+                    continue;
+                }
                 // Live shell output and saved tool results intentionally have different wrappers.
                 // A complete saved turn is authoritative for tool formatting.
                 if (block.Kind is not (ChatBlockKind.AgentReasoning or ChatBlockKind.FinalAnswer)) continue;
@@ -215,6 +236,9 @@ namespace OmniKey.Windows
             return saved;
         }
 
+        private static string CleanUserText(string text) =>
+            Regex.Replace(text, "@omniagent", "", RegexOptions.IgnoreCase).Trim();
+
         private static ChatBlockKind? BlockKindFromString(string value) =>
             value switch
             {
@@ -223,6 +247,7 @@ namespace OmniKey.Windows
                 "terminalOutput" => ChatBlockKind.TerminalOutput,
                 "webCall" => ChatBlockKind.WebCall,
                 "mcpCall" => ChatBlockKind.McpCall,
+                "genericTool" => ChatBlockKind.GenericTool,
                 "imageRendering" => ChatBlockKind.ImageRendering,
                 "finalAnswer" => ChatBlockKind.FinalAnswer,
                 "liveDiff" => ChatBlockKind.LiveDiff,

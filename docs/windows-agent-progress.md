@@ -20,7 +20,9 @@ or its applicable parent directories; CONTRIBUTING.md and DEVELOPMENT.md apply.
 - `internal_instruction` is normally consumed by the backend transcript builder,
   not forwarded by the current history route. Windows also honors it when present
   and matches the backend's nine case-sensitive, leading-whitespace-tolerant
-  legacy prefixes. The backend rebuilds affected normalized caches on read;
+  legacy prefixes only for older flat payloads. Normalized typed/paginated user
+  text has already been classified by the backend and is never reclassified
+  from its wording alone. The backend rebuilds affected normalized caches on read;
   Windows never edits stored sessions. Terminal feedback is assistant activity.
 - Snapshot generations prevent late HTTP loads from overwriting newer turns.
   Reopening replaces rather than appends saved milestones; an incomplete saved
@@ -60,3 +62,30 @@ necessary. No running application or daemon is restarted or replaced.
   failures are in GitDiffCollectorTests (7), DiffWorkspaceRegistrationTests (2),
   DiffCaptureIsolationTests (1), and ReleaseReviewTests (1).
 - Native Windows/WPF smoke tests were not executed on the macOS host.
+
+
+## Independent Claude CLI review follow-up
+
+The independent read-only CLI review found four actionable issues, now covered
+by regressions: normalized user text must bypass legacy prefix/terminal heuristics;
+local fallback must expire without resetting retained pagination; replayed MCP/generic
+activity must not acquire shell labels; and sending must not invalidate an
+in-flight older page. Local fallback now has a 15-second persistence grace and
+normalizes the backend's `@omniagent` removal, ignores rejected steering as a
+reconciliation anchor, and refreshes page metadata when adopting saved history. Retained local
+tails keep their own pagination boundary to prevent duplicate older pages. Older pages use a separate snapshot-replacement generation.
+
+Additional regressions exposed and fixed private reasoning wrappers around
+progress tags, ID-bearing flat retries splitting into multiple answer bubbles,
+and local transport errors preventing adoption of a saved answer. Local errors
+carry display-only provenance rather than being recognized from vague wording.
+
+Review-fix verification: focused suite 90 passed; full suite 370 passed with
+exactly the same 11 main-baseline Git/diff failures (381 total); cross-build
+succeeded with zero warnings/errors. Existing PR Windows CI passed before these
+follow-up changes; new CI must validate the updated commit on native Windows.
+
+Claude's follow-up also caught pagination-boundary drift when retaining a local
+tail, legacy terminal labels, and user-only unpaginated normalized transcripts.
+Those are fixed with conditional cursor adoption, terminal-specific mapping,
+and recognition of the current backend's positional transcript-ID format.

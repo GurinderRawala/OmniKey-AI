@@ -22,7 +22,8 @@ namespace OmniKey.Windows
         ImageRendering,
         SessionDiff,
         LiveDiff,
-        FinalAnswer
+        FinalAnswer,
+        GenericTool
     }
 
     internal sealed class ChatBlock
@@ -38,6 +39,8 @@ namespace OmniKey.Windows
         public Guid Id { get; } = Guid.NewGuid();
         public ChatBlockKind Kind { get; }
         public string Text { get; set; }
+        // Local transport errors are not persisted assistant answers.
+        public bool IsLocalError { get; init; }
         public SavedSessionDiff? SessionDiff { get; }
         public LiveTurnDiff? LiveDiff { get; }
 

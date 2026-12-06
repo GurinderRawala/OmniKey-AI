@@ -350,7 +350,7 @@ namespace OmniKey.Windows.ViewModels
                 });
             }
 
-            var toolOutput = blocks.Where(b => b.Kind is ChatBlockKind.TerminalOutput or ChatBlockKind.ShellCommand or ChatBlockKind.McpCall or ChatBlockKind.WebCall or ChatBlockKind.ImageRendering)
+            var toolOutput = blocks.Where(b => b.Kind is ChatBlockKind.TerminalOutput or ChatBlockKind.ShellCommand or ChatBlockKind.McpCall or ChatBlockKind.WebCall or ChatBlockKind.ImageRendering or ChatBlockKind.GenericTool)
                 .Select(b => b.Text).ToList();
             if (toolOutput.Count > 0)
             {

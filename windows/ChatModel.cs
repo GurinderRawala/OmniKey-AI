@@ -20,6 +20,9 @@ namespace OmniKey.Windows
         public bool HasMoreBefore { get; set; }
         public string? OldestCursor { get; set; }
         public int HistoryGeneration { get; set; }
+        public int OlderHistoryGeneration { get; set; }
+        // Brief persistence grace only; repeated reopens must eventually adopt remote history.
+        public DateTime PreserveLocalUntilUtc { get; set; }
         public bool IsLoadingOlder { get; set; }
         public string? OlderHistoryError { get; set; }
         public bool IsRunning { get; set; }
@@ -672,6 +675,7 @@ namespace OmniKey.Windows
             sessionSt.LiveDiff = null;
             sessionSt.IsRunning = true;
             sessionSt.HistoryGeneration++;
+            sessionSt.PreserveLocalUntilUtc = DateTime.UtcNow.AddSeconds(15);
             IsLoadingSessionHistory = false;
 
             Messages = new List<ChatMessage>(sessionSt.Messages);
@@ -737,6 +741,7 @@ namespace OmniKey.Windows
                     endTurnSteering(sessionSt, turnRoot,
                         "The task finished before this update was applied. Send it again as a follow-up.");
                     sessionSt.IsRunning = false;
+                    sessionSt.PreserveLocalUntilUtc = DateTime.UtcNow.AddSeconds(15);
                     sessionSt.RunHandle = null;
                     if (ReferenceEquals(_states.GetValueOrDefault(activeStateKey), sessionSt))
                         IsRunning = false;
@@ -758,9 +763,10 @@ namespace OmniKey.Windows
                 {
                     if (!sessionSt.Steering.IsTurn(turnRoot))
                         return;
-                    appendBlock(new ChatBlock(ChatBlockKind.FinalAnswer, $"**Error:** {error.Message}"), sessionSt);
+                    appendBlock(new ChatBlock(ChatBlockKind.FinalAnswer, $"**Error:** {error.Message}") { IsLocalError = true }, sessionSt);
                     endTurnSteering(sessionSt, turnRoot, "The task ended before this update was applied.");
                     sessionSt.IsRunning = false;
+                    sessionSt.PreserveLocalUntilUtc = DateTime.UtcNow.AddSeconds(15);
                     sessionSt.RunHandle = null;
                     if (ReferenceEquals(_states.GetValueOrDefault(activeStateKey), sessionSt))
                         IsRunning = false;
@@ -975,6 +981,7 @@ namespace OmniKey.Windows
             state.RunHandle?.Cancel();
             rejectSteering(state, state.Steering.EndTurn(), "The task was stopped before this update was applied.");
             state.IsRunning = false;
+            state.PreserveLocalUntilUtc = DateTime.UtcNow.AddSeconds(15);
             state.RunHandle = null;
             IsRunning = false;
             NotifyStateChanged();
@@ -1131,22 +1138,21 @@ namespace OmniKey.Windows
                 {
                     if (!IsCurrentRequest()) return;
                     var state = requestedState;
-                    visible = SessionHistory.ReconcileLatest(visible, state.Messages);
-                    if (ReferenceEquals(visible, state.Messages))
-                    {
-                        IsLoadingSessionHistory = false;
-                        NotifyStateChanged();
-                        return;
-                    }
+                    visible = SessionHistory.ReconcileLatest(visible, state.Messages, DateTime.UtcNow < state.PreserveLocalUntilUtc);
+                    bool keptLocal = ReferenceEquals(visible, state.Messages);
                     state.Messages = visible;
-                    state.TrimmedOlderMessageCount = 0;
-                    state.HasMoreBefore = page.HasMoreBefore;
-                    state.OldestCursor = page.StartCursor;
+                    if (!keptLocal)
+                    {
+                        state.OlderHistoryGeneration++;
+                        state.TrimmedOlderMessageCount = 0;
+                        state.HasMoreBefore = page.HasMoreBefore;
+                        state.OldestCursor = page.StartCursor;
+                    }
                     state.OlderHistoryError = null;
 
                     Messages = new List<ChatMessage>(visible);
-                    TrimmedOlderMessageCount = 0;
-                    HasMoreHistory = page.HasMoreBefore;
+                    TrimmedOlderMessageCount = state.TrimmedOlderMessageCount;
+                    HasMoreHistory = state.HasMoreBefore;
                     OlderHistoryError = null;
                     IsLoadingSessionHistory = false;
                     NotifyStateChanged();
@@ -1374,7 +1380,7 @@ namespace OmniKey.Windows
             if (ActiveSessionId is not { Length: > 0 } sessionId) return;
             var state = sessionState(sessionId);
             if (!state.HasMoreBefore || state.IsLoadingOlder || string.IsNullOrWhiteSpace(state.OldestCursor)) return;
-            int generation = state.HistoryGeneration;
+            int generation = state.OlderHistoryGeneration;
             string cursor = state.OldestCursor;
             state.IsLoadingOlder = true;
             state.OlderHistoryError = null;
@@ -1388,7 +1394,7 @@ namespace OmniKey.Windows
                 RunOnUi(() =>
                 {
                     state.IsLoadingOlder = false;
-                    if (state.HistoryGeneration != generation)
+                    if (state.OlderHistoryGeneration != generation)
                     {
                         if (ActiveSessionId == sessionId) { IsLoadingOlderHistory = false; NotifyStateChanged(); }
                         return;

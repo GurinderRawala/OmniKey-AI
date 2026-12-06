@@ -16,6 +16,7 @@ internal static partial class ProgressMilestoneText
 
     public static bool TrySanitize(string raw, out string text)
     {
+        if (HasPrivateReasoning(raw ?? "")) { text = ""; return false; }
         Match match = Tagged().Match(raw ?? "");
         if (!match.Success) { text = ""; return false; }
         return TrySanitizeProse(match.Groups[1].Value, out text);
@@ -30,11 +31,14 @@ internal static partial class ProgressMilestoneText
     public static bool IsProgressOnly(string raw) => Tagged().IsMatch(raw) &&
         Regex.Replace(Tagged().Replace(raw, ""), @"</?final_answer\b[^>]*>", "", RegexOptions.IgnoreCase).Trim().Length == 0;
 
+    private static bool HasPrivateReasoning(string raw) =>
+        Regex.IsMatch(raw, @"</?(?:thinking|reasoning|analysis)\b", RegexOptions.IgnoreCase);
+
     private static bool TrySanitizeProse(string candidate, out string text)
     {
         text = "";
         if (string.IsNullOrWhiteSpace(candidate)
-            || Regex.IsMatch(candidate, @"</?(?:thinking|reasoning|analysis)\b", RegexOptions.IgnoreCase)
+            || HasPrivateReasoning(candidate)
             || candidate.Contains("<shell_script>", StringComparison.OrdinalIgnoreCase)
             || candidate.Contains("<final_answer>", StringComparison.OrdinalIgnoreCase)) return false;
         text = Regex.Replace(Secret().Replace(Markup().Replace(candidate, " "), "$1=[REDACTED]"), @"\s+", " ").Trim();
@@ -85,7 +89,7 @@ internal static class ChatThinkingPresentation
         streaming && !kinds.Any(kind => IsToolActivity(kind) || kind == ChatBlockKind.FinalAnswer);
 
     public static bool IsToolActivity(ChatBlockKind kind) => kind is ChatBlockKind.ShellCommand
-        or ChatBlockKind.TerminalOutput or ChatBlockKind.WebCall or ChatBlockKind.McpCall or ChatBlockKind.ImageRendering;
+        or ChatBlockKind.TerminalOutput or ChatBlockKind.WebCall or ChatBlockKind.McpCall or ChatBlockKind.ImageRendering or ChatBlockKind.GenericTool;
 
     public static bool IsTimelineActivity(ChatBlockKind kind) => kind == ChatBlockKind.AgentReasoning || IsToolActivity(kind);
 

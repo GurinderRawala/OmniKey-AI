@@ -24,7 +24,7 @@ public class SessionHistoryTests
         Assert.Equal(ChatMessageRole.Assistant, messages[1].Role);
         Assert.Collection(messages[1].Blocks,
             b => { Assert.Equal(ChatBlockKind.AgentReasoning, b.Kind); Assert.Equal(milestone, b.Text); },
-            b => Assert.Equal(ChatBlockKind.TerminalOutput, b.Kind),
+            b => Assert.Equal(ChatBlockKind.GenericTool, b.Kind),
             b => { Assert.Equal(ChatBlockKind.FinalAnswer, b.Kind); Assert.Equal("Fixed.", b.Text); });
     }
 
