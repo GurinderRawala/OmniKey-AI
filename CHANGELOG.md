@@ -1,5 +1,17 @@
 # Changelog
 
+## macOS 1.9.29 · CLI/API 1.8.30 - 2026-12-06
+
+### Fixed
+- Show Anthropic progress summaries during tool execution and preserve them when reopening sessions, with duplicate suppression.
+- Hide internal recovery instructions from user messages and repair affected cached session history.
+- Preserve the preferred login-shell PATH for agent scripts, including commands with an explicit interpreter.
+- Preserve terminal evidence, handle shell cancellation reliably, and execute only complete Anthropic tool requests.
+- Isolate test journal storage and improve recovery from repeated or timed-out tool steps.
+
+### Release
+- macOS build 91; CLI and API 1.8.30. Windows version unchanged.
+
 ## macOS 1.9.28 - 2026-12-05
 
 ### Improved
