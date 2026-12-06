@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { isProgressOnlyResponse } from '../agent/agentServer/progressSummary';
+import {
+  isProgressOnlyResponse,
+  validateProgressReport,
+  publicToolProgress,
+} from '../agent/agentServer/progressSummary';
 
 import {
   extractProgressSummary,
@@ -390,5 +394,117 @@ describe('progress-only response classification', () => {
     expect(transcript[1].blocks).toEqual([
       expect.objectContaining({ kind: 'agentReasoning', text: 'Work is continuing.' }),
     ]);
+  });
+});
+
+describe('structured progress replay', () => {
+  it('replays only sanitized accepted reports and hides tool plumbing and unexecuted arguments', () => {
+    const transcript = buildTranscript([
+      { role: 'user', content: 'Investigate.' },
+      {
+        role: 'assistant',
+        content: 'private scratch',
+        tool_calls: [
+          {
+            id: 'p1',
+            name: 'report_progress',
+            arguments: { summary: 'unsafe original password=secret' },
+          },
+          { id: 'p2', name: 'report_progress', arguments: { summary: 'unexecuted report' } },
+        ],
+      },
+      {
+        role: 'tool',
+        tool_name: 'report_progress',
+        tool_call_id: 'p1',
+        content: JSON.stringify({ ok: true, summary: '<b>Confirmed.</b> password=secret' }),
+      },
+      {
+        role: 'tool',
+        tool_name: 'report_progress',
+        tool_call_id: 'p3',
+        content: 'Error: summary invalid',
+      },
+      {
+        role: 'tool',
+        tool_name: 'report_progress',
+        tool_call_id: 'p4',
+        content: JSON.stringify({ ok: true, summary: null }),
+      },
+      { role: 'assistant', content: '<final_answer>Done.</final_answer>' },
+    ]);
+    const blocks = transcript[1].blocks!;
+    expect(blocks.map((block) => block.kind)).toEqual(['agentReasoning', 'finalAnswer']);
+    expect(blocks[0].text).toBe('Confirmed. password=[REDACTED]');
+    expect(JSON.stringify(transcript)).not.toContain('private scratch');
+    expect(JSON.stringify(transcript)).not.toContain('unexecuted report');
+    expect(JSON.stringify(transcript)).not.toContain('report_progress');
+  });
+});
+
+it.each([null, undefined, 42, {}, '', '   ', '<b></b>', 'x'.repeat(6001)])(
+  'rejects invalid structured progress input %#',
+  (value) => {
+    expect(validateProgressReport(value)).toBeNull();
+  },
+);
+
+it('keeps structured progress before its work tool in transcript replay', () => {
+  const transcript = buildTranscript([
+    { role: 'user', content: 'Fix it.' },
+    {
+      role: 'assistant',
+      content: '',
+      tool_calls: [
+        { id: 'p', name: 'report_progress', arguments: { summary: 'Found the cause.' } },
+        { id: 's', name: 'shell_script', arguments: { script: 'inspect' } },
+      ],
+    },
+    {
+      role: 'tool',
+      tool_name: 'report_progress',
+      tool_call_id: 'p',
+      content: JSON.stringify({ ok: true, summary: 'Found the cause.' }),
+    },
+    {
+      role: 'tool',
+      tool_name: 'shell_script',
+      tool_call_id: 's',
+      content: 'TERMINAL OUTPUT: evidence',
+    },
+  ]);
+  expect(transcript[1].blocks!.map((block) => block.kind)).toEqual([
+    'agentReasoning',
+    'shellCommand',
+    'terminalOutput',
+  ]);
+  expect(transcript[1].blocks![0].text).toBe('Found the cause.');
+});
+
+describe('public text fallback boundaries', () => {
+  it.each([
+    '<thinking>private</thinking>',
+    '<final_answer>done</final_answer>',
+    '```sh\necho secret\n```',
+    '',
+    'x'.repeat(6001),
+  ])('rejects structured or oversized content %#', (text) => {
+    expect(publicToolProgress(text)).toBeNull();
+  });
+  it('bounds ordinary updates and redacts credentials', () => {
+    const summary = publicToolProgress('Tests passed. password=secret ' + 'evidence '.repeat(200));
+    expect(summary).toContain('password=[REDACTED]');
+    expect(summary?.split(/\s+/)).toHaveLength(150);
+  });
+  it('does not reinterpret old untagged history as progress', () => {
+    const transcript = buildTranscript([
+      { role: 'user', content: 'Inspect.' },
+      {
+        role: 'assistant',
+        content: 'untagged old scratch text',
+        tool_calls: [{ id: 's', name: 'shell_script', arguments: { script: 'inspect' } }],
+      },
+    ]);
+    expect(JSON.stringify(transcript)).not.toContain('untagged old scratch text');
   });
 });

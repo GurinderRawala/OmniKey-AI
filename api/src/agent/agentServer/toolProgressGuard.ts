@@ -26,13 +26,32 @@ function evidenceLines(output: string): string[] {
 export class ToolProgressGuard {
   private rounds = 0;
   private repeatedRounds = 0;
+  private lastTimeoutRecoveryRound = -RECOVERY_COOLDOWN;
   private lastRecoveryRound = -RECOVERY_COOLDOWN;
   private recoveryPrompt: string | undefined;
   private readonly observations: { keys: string[]; lines: Set<string> }[] = [];
   private readonly similarRounds: boolean[] = [];
 
-  afterRound(calls: AIToolCall[], results: { result: string }[]): string | undefined {
+  afterRound(
+    calls: AIToolCall[],
+    results: { result: string; timedOut?: boolean }[],
+  ): string | undefined {
     this.rounds++;
+    if (
+      this.rounds - this.lastTimeoutRecoveryRound >= RECOVERY_COOLDOWN &&
+      results.some(
+        ({ result, timedOut }) =>
+          timedOut === true ||
+          (/^COMMAND ERROR:/i.test(result.trim()) &&
+            /\b(?:timed out|timeout|exit (?:code|status)[: ]+124)\b/i.test(result)),
+      )
+    ) {
+      this.lastTimeoutRecoveryRound = this.rounds;
+      this.recoveryPrompt =
+        'A command timed out. Its execution outcome may be incomplete. Inspect current state before retrying mutations. ' +
+        'For read-only queries, narrow the time range and result limit or check service health before retrying. ' +
+        'Do not repeat the same broad query or increase the wait without new evidence. Keep polling waits under 30 seconds and report progress.';
+    }
     const seenKeys = new Set(this.observations.flatMap((item) => item.keys));
     const seenLines = new Set(this.observations.flatMap((item) => [...item.lines]));
     const keys = calls.map((call, index) => {
@@ -64,6 +83,7 @@ export class ToolProgressGuard {
     ) {
       this.lastRecoveryRound = this.rounds;
       this.recoveryPrompt =
+        (this.recoveryPrompt ? this.recoveryPrompt + '\n\n' : '') +
         'Agent progress checkpoint: Recent tool results substantially repeat evidence already inspected. ' +
         'Use the latest findings and progress notes to identify the next unfinished action. ' +
         'Do not restart repository instruction discovery or reread unchanged files without a specific missing fact. ' +

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import winston from 'winston';
@@ -45,7 +45,7 @@ const event = (overrides: Partial<UsageEvent> = {}): UsageEvent => ({
   ...overrides,
 });
 beforeAll(async () => {
-  directory = await mkdtemp(join(tmpdir(), 'omnikey-usage-'));
+  directory = await mkdtemp(join(process.env.OMNIKEY_TEST_ROOT!, 'usage-'));
   process.env.OMNIKEY_USAGE_OUTBOX_DIR = directory;
 });
 beforeEach(async () => {
@@ -66,6 +66,61 @@ afterAll(async () => {
 });
 
 describe('transactional usage events', () => {
+  it('rejects the real journal path before any test delivery or replay', async () => {
+    const persist = vi.spyOn(SubscriptionUsage, 'findByPk');
+    process.env.OMNIKEY_USAGE_OUTBOX_DIR = join(homedir(), '.omnikey', 'usage-outbox');
+    try {
+      await expect(deliverUsageEvent(log, event())).rejects.toThrow('Unsafe test usage journal');
+      await expect(replayUsageEvents(log)).rejects.toThrow('Unsafe test usage journal');
+      expect(persist).not.toHaveBeenCalled();
+    } finally {
+      process.env.OMNIKEY_USAGE_OUTBOX_DIR = directory;
+    }
+  });
+
+  it('retains malformed records while continuing to deliver valid events', async () => {
+    const malformed = join(directory, 'broken.json');
+    const pending = event();
+    await writeFile(malformed, '{invalid JSON');
+    await writeFile(join(directory, `${pending.id}.json`), JSON.stringify(pending));
+    try {
+      await replayUsageEvents(log);
+      await replayUsageEvents(log);
+      expect(await SubscriptionUsage.count()).toBe(1);
+      expect((await subscription.reload()).totalTokensUsed).toBe(170);
+      expect(await readdir(directory)).toContain('broken.json');
+      expect(await readdir(directory)).not.toContain(`${pending.id}.json`);
+    } finally {
+      await rm(malformed);
+    }
+  });
+
+  it('backs off failed replay without losing events or logging SQL, then recovers exactly once', async () => {
+    const pending = event();
+    await writeFile(join(directory, `${pending.id}.json`), JSON.stringify(pending));
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const failure = vi
+      .spyOn(SubscriptionUsage, 'findByPk')
+      .mockRejectedValue(new Error('SQL with private bind values'));
+    const errors = vi.spyOn(log, 'error');
+    await replayUsageEvents(log);
+    await replayUsageEvents(log);
+    expect(failure).toHaveBeenCalledTimes(1);
+    expect(errors).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(errors.mock.calls)).not.toContain('private bind values');
+    expect(await readdir(directory)).toContain(`${pending.id}.json`);
+    now.mockReturnValue(1_060_000);
+    await replayUsageEvents(log);
+    expect(failure).toHaveBeenCalledTimes(2);
+    failure.mockRestore();
+    now.mockReturnValue(1_180_000);
+    await replayUsageEvents(log);
+    await replayUsageEvents(log);
+    expect(await SubscriptionUsage.count()).toBe(1);
+    expect((await subscription.reload()).totalTokensUsed).toBe(170);
+    expect(await readdir(directory)).not.toContain(`${pending.id}.json`);
+  });
+
   it('upgrades legacy usage columns without changing existing rows', async () => {
     const old = event();
     await persistUsageEvent(old);

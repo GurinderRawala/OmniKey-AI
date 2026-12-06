@@ -10,6 +10,7 @@ import { Subscription } from './models/subscription';
 import { SubscriptionUsage } from './models/subscriptionUsage';
 import { AgentSession } from './models/agentSession';
 import { getAgentSettings } from './agentSettingsStore';
+import { assertTestPath } from './testSafety';
 
 export type TokenUsagePayload = {
   event_id?: string;
@@ -46,12 +47,22 @@ export interface UsageEvent {
 }
 
 // Local durable retry journal, never telemetry. No prompts, keys, or tool output.
-const journalDirectory = () =>
-  process.env.OMNIKEY_USAGE_OUTBOX_DIR || join(homedir(), '.omnikey', 'usage-outbox');
+const journalDirectory = () => {
+  const directory =
+    process.env.OMNIKEY_USAGE_OUTBOX_DIR || join(homedir(), '.omnikey', 'usage-outbox');
+  assertTestPath(directory, 'usage journal');
+  return directory;
+};
 const inFlight = new Map<string, Promise<void>>();
 let sqliteQueue: Promise<unknown> = Promise.resolve();
 let retryTimer: ReturnType<typeof setInterval> | undefined;
 let replaying = false;
+// Retain every failed event on disk, but do not hammer the database or dump
+// Sequelize SQL/bind values into logs every 30 seconds for a poison record.
+const replayFailures = new Map<string, { attempts: number; nextAttempt: number }>();
+function errorKind(error: unknown): string {
+  return error instanceof Error ? error.name : 'UnknownError';
+}
 export function startUsageReplay(log: Logger): void {
   if (retryTimer) return;
   retryTimer = setInterval(() => {
@@ -147,8 +158,10 @@ export async function deliverUsageEvent(log: Logger, event: UsageEvent): Promise
   const pending = inFlight.get(event.id);
   if (pending) return pending;
   if (!/^[a-zA-Z0-9_-]{1,128}$/.test(event.id)) throw new Error('Invalid usage event identity');
+  // Reject unsafe test paths before entering delivery's provider-preserving
+  // fallback. A test must never silently reach the user's journal.
+  const dir = journalDirectory();
   const delivery = (async () => {
-    const dir = journalDirectory();
     await mkdir(dir, { recursive: true, mode: 0o700 });
     const path = join(dir, `${event.id}.json`);
     const temporary = `${path}.${randomUUID()}.tmp`;
@@ -171,11 +184,15 @@ export async function deliverUsageEvent(log: Logger, event: UsageEvent): Promise
     }
     try {
       await persistUsageEvent(event);
+      replayFailures.delete(path);
       await unlink(path).catch((error) => {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       });
     } catch (error) {
-      log.error('Usage event remains in durable retry journal', { eventId: event.id, error });
+      log.error('Usage event remains in durable retry journal', {
+        eventId: event.id,
+        errorKind: errorKind(error),
+      });
       // The durable journal owns recovery; do not turn accounting failure into
       // an SDK retry of an already-billable provider request.
     }
@@ -193,7 +210,10 @@ export async function deliverUsageEvent(log: Logger, event: UsageEvent): Promise
     try {
       await persistUsageEvent(event);
     } catch (databaseError) {
-      log.error('Usage event could not be persisted', { eventId: event.id, error: databaseError });
+      log.error('Usage event could not be persisted', {
+        eventId: event.id,
+        errorKind: errorKind(databaseError),
+      });
     }
   } finally {
     inFlight.delete(event.id);
@@ -210,17 +230,31 @@ export async function replayUsageEvents(log: Logger): Promise<void> {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
     throw error;
   }
+  const paths = new Set(files.map((file) => join(dir, file)));
+  for (const path of replayFailures.keys()) {
+    if (!paths.has(path)) replayFailures.delete(path);
+  }
   for (const file of files.filter((name) => name.endsWith('.json'))) {
     const path = join(dir, file);
+    const failure = replayFailures.get(path);
+    if (failure && failure.nextAttempt > Date.now()) continue;
     try {
       const event = JSON.parse(await readFile(path, 'utf8')) as UsageEvent;
       if (file !== `${event.id}.json`) throw new Error('Invalid usage journal identity');
       await persistUsageEvent(event);
+      replayFailures.delete(path);
       await unlink(path).catch((error) => {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       });
     } catch (error) {
-      log.error('Usage journal replay failed; event retained', { file, error });
+      const attempts = Math.min((failure?.attempts ?? 0) + 1, 7);
+      const delay = Math.min(60_000 * 2 ** (attempts - 1), 3_600_000);
+      replayFailures.set(path, { attempts, nextAttempt: Date.now() + delay });
+      log.error('Usage journal replay failed; event retained', {
+        file,
+        errorKind: errorKind(error),
+        retryAfterMs: delay,
+      });
     }
   }
 }

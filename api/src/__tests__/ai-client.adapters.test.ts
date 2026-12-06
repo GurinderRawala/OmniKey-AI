@@ -919,3 +919,196 @@ describe('SDK transport attempt recording', () => {
     ]);
   });
 });
+
+describe('Anthropic tool-aware completion streaming', () => {
+  const tools = [
+    {
+      name: 'shell_script',
+      description: 'run shell',
+      parameters: { type: 'object', properties: { script: { type: 'string' } } },
+    },
+  ];
+  it('waits for complete tool arguments and preserves cache usage and cancellation', async () => {
+    let finish!: (value: unknown) => void;
+    const final = new Promise((resolve) => {
+      finish = resolve;
+    });
+    mocks.anthropicStream.mockReturnValue({ finalMessage: () => final });
+    const controller = new AbortController();
+    const client = new AIClient('anthropic', 'test');
+    const pending = client.complete('claude-opus-5', messages, {
+      tools,
+      signal: controller.signal,
+      enablePromptCache: true,
+    });
+    let completed = false;
+    void pending.then(() => {
+      completed = true;
+    });
+    await vi.waitFor(() => expect(mocks.anthropicStream).toHaveBeenCalledOnce());
+    expect(completed).toBe(false);
+    expect(mocks.anthropicCreate).not.toHaveBeenCalled();
+    expect(mocks.anthropicStream.mock.calls[0][1]).toEqual({
+      signal: controller.signal,
+      timeout: 120_000,
+      maxRetries: 1,
+    });
+    expect(mocks.anthropicStream.mock.calls[0][0].tools[0].name).toBe('shell_script');
+    finish({
+      content: [
+        { type: 'text', text: 'Checking.' },
+        {
+          type: 'tool_use',
+          id: 'tool-1',
+          name: 'shell_script',
+          input: { script: 'cat README.md' },
+        },
+      ],
+      stop_reason: 'tool_use',
+      usage: {
+        input_tokens: 10,
+        output_tokens: 20,
+        cache_read_input_tokens: 100,
+        cache_creation_input_tokens: 30,
+      },
+    });
+    const result = await pending;
+    expect(result.tool_calls).toEqual([
+      { id: 'tool-1', name: 'shell_script', arguments: { script: 'cat README.md' } },
+    ]);
+    expect(result.finish_reason).toBe('tool_calls');
+    expect(result.usage).toMatchObject({
+      prompt_tokens: 140,
+      completion_tokens: 20,
+      cached_tokens: 100,
+      cache_write_tokens: 30,
+    });
+  });
+  it('propagates a failed stream without exposing partial tools or falling back to another request', async () => {
+    mocks.anthropicStream.mockReturnValue({
+      finalMessage: async () => {
+        throw new Error('stream interrupted');
+      },
+    });
+    const client = new AIClient('anthropic', 'test');
+    await expect(client.complete('claude-opus-5', messages, { tools })).rejects.toThrow(
+      'stream interrupted',
+    );
+    expect(mocks.anthropicStream).toHaveBeenCalledOnce();
+    expect(mocks.anthropicCreate).not.toHaveBeenCalled();
+  });
+});
+
+import { REPORT_PROGRESS_TOOL } from '../agent/agentServer/progressSummary';
+
+describe('structured progress provider adapters', () => {
+  it.each(['anthropic', 'openai'] as const)(
+    'preserves report_progress arguments and result history for %s',
+    async (provider) => {
+      const summary = 'Confirmed the cause; applying the fix.';
+      const content = [
+        { type: 'tool_use', id: 'progress-1', name: 'report_progress', input: { summary } },
+      ];
+      mocks.anthropicStream.mockReturnValue({
+        finalMessage: async () => ({
+          content,
+          stop_reason: 'tool_use',
+          usage: { input_tokens: 1, output_tokens: 1 },
+        }),
+      });
+      mocks.responsesCreate.mockResolvedValue({
+        output: [
+          {
+            type: 'function_call',
+            call_id: 'progress-1',
+            name: 'report_progress',
+            arguments: JSON.stringify({ summary }),
+          },
+        ],
+        status: 'completed',
+        usage: { input_tokens: 1, output_tokens: 1 },
+      });
+      const client = new AIClient(provider, 'test');
+      const model = provider === 'anthropic' ? 'claude-opus-5-5' : 'gpt-6-astra';
+      const result = await client.complete(model, messages, { tools: [REPORT_PROGRESS_TOOL] });
+      expect(result.finish_reason).toBe('tool_calls');
+      expect(result.tool_calls).toEqual([
+        { id: 'progress-1', name: 'report_progress', arguments: { summary } },
+      ]);
+      expect(result.content).toBe('');
+      await client.complete(
+        model,
+        [
+          ...messages,
+          result.assistantMessage,
+          {
+            role: 'tool',
+            tool_call_id: 'progress-1',
+            tool_name: 'report_progress',
+            content: JSON.stringify({ ok: true, summary }),
+          },
+        ],
+        { tools: [REPORT_PROGRESS_TOOL] },
+      );
+      const request =
+        provider === 'anthropic'
+          ? mocks.anthropicStream.mock.calls[1][0]
+          : mocks.responsesCreate.mock.calls[1][0];
+      expect(request.tools).toEqual(
+        expect.arrayContaining([expect.objectContaining({ name: 'report_progress' })]),
+      );
+      const serialized = JSON.stringify(
+        provider === 'anthropic' ? request.messages : request.input,
+      );
+      expect(serialized).toContain(
+        provider === 'anthropic' ? 'tool_result' : 'function_call_output',
+      );
+      expect(serialized).toContain('progress-1');
+    },
+  );
+});
+
+describe('Anthropic public tool text fallback', () => {
+  it('exposes only public text accompanying tools, never thinking blocks', async () => {
+    mocks.anthropicStream.mockReturnValue({
+      finalMessage: async () => ({
+        content: [
+          { type: 'thinking', thinking: 'PRIVATE REASONING', signature: 'private-signature' },
+          { type: 'redacted_thinking', data: 'PRIVATE REDACTED' },
+          { type: 'text', text: 'The new tests pass. Next I will check the guards.' },
+          { type: 'tool_use', id: 'work', name: 'shell_script', input: { script: 'test' } },
+        ],
+        stop_reason: 'tool_use',
+        usage: { input_tokens: 1, output_tokens: 1 },
+      }),
+    });
+    const client = new AIClient('anthropic', 'test');
+    const result = await client.complete('claude-opus-5-5', messages, {
+      tools: [REPORT_PROGRESS_TOOL],
+    });
+    expect(result.publicToolText).toBe('The new tests pass. Next I will check the guards.');
+    expect(JSON.stringify(result)).not.toContain('PRIVATE');
+    expect(result.tool_calls?.[0].arguments).toEqual({ script: 'test' });
+    expect(mocks.anthropicStream).toHaveBeenCalledOnce();
+  });
+
+  it('does not label OpenAI assistant text as Anthropic public tool text', async () => {
+    mocks.responsesCreate.mockResolvedValue({
+      output: [
+        { type: 'message', content: [{ type: 'output_text', text: 'ordinary assistant text' }] },
+        {
+          type: 'function_call',
+          call_id: 'work',
+          name: 'shell_script',
+          arguments: '{"script":"test"}',
+        },
+      ],
+      status: 'completed',
+      usage: { input_tokens: 1, output_tokens: 1 },
+    });
+    const result = await new AIClient('openai', 'test').complete('gpt-6-astra', messages, {
+      tools: [REPORT_PROGRESS_TOOL],
+    });
+    expect(result.publicToolText).toBeUndefined();
+  });
+});

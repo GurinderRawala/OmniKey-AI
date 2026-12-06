@@ -1304,6 +1304,10 @@ final class ChatModel: ObservableObject {
     ///     entry — which is what previously made resumed transcripts
     ///     look out-of-order after a failed web search.
     nonisolated private static let injectedUserPromptPrefixes: [String] = [
+        "A command timed out. Its execution outcome may be incomplete.",
+        "Agent progress checkpoint:",
+        "Progress update delivered.",
+        "Progress-only response recovery:",
         "IMPORTANT: The web search tool failed",
         "Web research is complete",
         "Your previous response exceeded the output length limit",

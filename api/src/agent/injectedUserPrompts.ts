@@ -23,6 +23,7 @@
  * terminal-output rendering, so they are intentionally NOT included.
  */
 const INJECTED_USER_PROMPT_PREFIXES: readonly string[] = [
+  'A command timed out. Its execution outcome may be incomplete.',
   'Agent progress checkpoint:',
   // Legacy automatic updates: keep their control messages hidden on replay.
   'Progress update delivered.',

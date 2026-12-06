@@ -126,6 +126,21 @@ final class ChatSessionRunHandle: @unchecked Sendable {
         _process = nil
     }
 
+    /// A connection failure ends ownership of the running command too, without
+    /// misreporting the failure as a user cancellation.
+    func stopShellProcess() {
+        let process = lock.withLock {
+            let process = _process
+            _process = nil
+            return process
+        }
+        if let process, process.isRunning {
+            let pid = process.processIdentifier
+            if getpgid(pid) == pid { kill(-pid, SIGTERM) }
+            process.terminate()
+        }
+    }
+
     /// Cancel the WebSocket **and** terminate the currently running shell
     /// process (if any) for this turn. Other parallel turns are unaffected
     /// because each owns its own `ChatSessionRunHandle`.
@@ -147,7 +162,7 @@ final class ChatSessionRunHandle: @unchecked Sendable {
         // not linger past cancellation.
         if let process = p, process.isRunning {
             let pid = process.processIdentifier
-            kill(-pid, SIGTERM)
+            if getpgid(pid) == pid { kill(-pid, SIGTERM) }
             process.terminate()
             print("[ChatSessionRunner] Cancelled turn — sent SIGTERM to process group \(pid).")
         }
@@ -600,7 +615,16 @@ final class ChatSessionRunner {
             return "printf '%s\\n' 'Invalid working_directory' >&2; exit 1"
         }
         let literal = "'" + directory.replacingOccurrences(of: "'", with: "'\"'\"'") + "'"
-        return "cd -- \(literal) || exit 1\n" + script
+        let changeDirectory = "cd -- \(literal) || exit 1\n"
+        // Keep the interpreter declaration first when adding the directory
+        // prelude; otherwise the runner would silently select the login shell.
+        if script.hasPrefix("#!") {
+            if let newline = script.firstIndex(where: { $0.isNewline }) {
+                return String(script[...newline]) + changeDirectory + String(script[script.index(after: newline)...])
+            }
+            return script + "\n" + changeDirectory
+        }
+        return changeDirectory + script
     }
 
     nonisolated static func steeringEvent(
@@ -652,9 +676,7 @@ final class ChatSessionRunner {
         onFinal: @escaping @MainActor @Sendable (String) -> Void,
         onError: @escaping @MainActor @Sendable (Error) -> Void,
         socket: (any ChatSessionSocket)? = nil,
-        executeShell: @escaping @Sendable (String, @escaping @Sendable (Process?) -> Void) -> (output: String, status: Int32) = {
-            runShellCommandWithStatus($0, processRegistrar: $1)
-        },
+        executeShell: (@Sendable (String, @escaping @Sendable (Process?) -> Void) -> (output: String, status: Int32))? = nil,
         collectGitDiff: @escaping @Sendable (GitDiffRequestPayload, GitTurnBaselineStore) -> GitDiffResponsePayload = {
             GitSnapshotCollector().collect($0, turnStore: $1)
         },
@@ -701,6 +723,7 @@ final class ChatSessionRunner {
 
         @Sendable func finishWithError(_ error: Error) {
             guard completion.finish() else { return }
+            handle.stopShellProcess()
             gitQueue.async { changes.stop() }
             DispatchQueue.main.async { onError(error) }
             task.cancel(with: .goingAway, reason: nil)
@@ -709,6 +732,7 @@ final class ChatSessionRunner {
 
         @Sendable func finishWithFinal(_ text: String, sessionDiff: SavedSessionDiff? = nil) {
             guard completion.finish() else { return }
+            handle.stopShellProcess()
             gitQueue.async { changes.stop() }
             // One main-queue hop keeps the snapshot card strictly before the
             // final answer it belongs to.
@@ -949,7 +973,11 @@ final class ChatSessionRunner {
                                 }
                             }
                             guard !completion.isFinished, !handle.isCancelledByUser else { return }
-                            let (output, status) = baselineReady ? executeShell(
+                            let shellExecutor = executeShell ?? { command, registrar in
+                                runShellCommandWithStatus(command, processRegistrar: registrar,
+                                                          isCancelled: { handle.isCancelledByUser || completion.isFinished })
+                            }
+                            let (output, status) = baselineReady ? shellExecutor(
                                 executionScript,
                                 { process in
                                     if let process {
@@ -988,7 +1016,7 @@ final class ChatSessionRunner {
                             let reply = AgentMessage(
                                 sessionID: response.sessionID,
                                 sender: "client",
-                                content: output,
+                                content: status == 0 ? output : "Exit code: \(status)\n\(output)",
                                 isTerminalOutput: true,
                                 isError: status != 0,
                                 platform: "macos",
