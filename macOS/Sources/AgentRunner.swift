@@ -1108,8 +1108,10 @@ final class AgentRunner {
     // MARK: - Tag parsing helpers
 
     nonisolated static func extractShellScript(from text: String) -> String? {
+        // A final answer may quote executable examples; never execute them.
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("<final_answer>") else { return nil }
         guard let startRange = text.range(of: "<shell_script>") else { return nil }
-        guard let endRange = text.range(of: "</shell_script>", range: startRange.upperBound ..< text.endIndex) else { return nil }
+        guard let endRange = text.range(of: "</shell_script>", options: .backwards, range: startRange.upperBound ..< text.endIndex) else { return nil }
 
         let inner = text[startRange.upperBound ..< endRange.lowerBound]
         return String(inner).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1128,11 +1130,15 @@ final class AgentRunner {
     }
 
     nonisolated static func extractFinalAnswer(from text: String) -> String? {
-        guard let startRange = text.range(of: "<final_answer>") else { return nil }
-        guard let endRange = text.range(of: "</final_answer>", range: startRange.upperBound ..< text.endIndex) else { return nil }
-
-        let inner = text[startRange.upperBound ..< endRange.lowerBound]
-        return String(inner).trimmingCharacters(in: .whitespacesAndNewlines)
+        // Interpret the outer protocol envelope, not tag-shaped source code in
+        // a shell script or an example mentioned in a progress update.
+        let envelope = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let opening = "<final_answer>"
+        let closing = "</final_answer>"
+        guard envelope.hasPrefix(opening), envelope.hasSuffix(closing),
+              envelope.count >= opening.count + closing.count else { return nil }
+        return String(envelope.dropFirst(opening.count).dropLast(closing.count))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     // MARK: - URL helpers
