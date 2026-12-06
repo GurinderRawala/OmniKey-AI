@@ -899,7 +899,7 @@ describe('Skills context budget (fail closed)', () => {
       { id: 'call-2', name: 'web_search', arguments: { query: 'r' } },
     ];
     mocks.executeTool.mockImplementation(async () => {
-      mocks.inputBudget.value = 2_000; // model budget shrinks after the first tool round
+      mocks.inputBudget.value = 0; // Exhaust the budget independently of prompt compaction thresholds.
       return 'completed tool output';
     });
     responses = [toolCalls([calls[0]]), toolCalls([calls[1]]), finalAnswer('never')];

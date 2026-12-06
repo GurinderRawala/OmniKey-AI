@@ -559,18 +559,22 @@ class AnthropicAdapter {
     const { system, messages: anthropicMessages } = toAnthropicMessages(messages);
     const tools = options.tools?.length ? toAnthropicTools(options.tools) : undefined;
 
-    const response = await this.client.messages.create(
-      {
-        model,
-        max_tokens: options.maxTokens ?? 8192,
-        ...(system ? { system } : {}),
-        messages: anthropicMessages,
-        ...(tools?.length ? { tools } : {}),
-        ...(modelSupportsTemperature(model) ? { temperature: options.temperature ?? 0.2 } : {}),
-        ...(options.enablePromptCache ? { cache_control: { type: 'ephemeral' } } : {}),
-      } as any,
-      { signal: options.signal },
-    );
+    const request = {
+      model,
+      max_tokens: options.maxTokens ?? 8192,
+      ...(system ? { system } : {}),
+      messages: anthropicMessages,
+      ...(tools?.length ? { tools } : {}),
+      ...(modelSupportsTemperature(model) ? { temperature: options.temperature ?? 0.2 } : {}),
+      ...(options.enablePromptCache ? { cache_control: { type: 'ephemeral' } } : {}),
+    } as any;
+    // Tool arguments are assembled by the SDK and only exposed after the whole
+    // message completes. Streaming avoids buffering a long tool response at the
+    // HTTP layer; a failed stream must never execute partial arguments.
+    const requestOptions = { signal: options.signal, timeout: 120_000, maxRetries: 1 };
+    const response = tools?.length
+      ? await this.client.messages.stream(request, requestOptions).finalMessage()
+      : await this.client.messages.create(request, requestOptions);
 
     const textContent = response.content
       .filter((b) => b.type === 'text')
@@ -621,14 +625,17 @@ class AnthropicAdapter {
   ): Promise<{ usage?: AIUsage; model: string }> {
     const { system, messages: anthropicMessages } = toAnthropicMessages(messages);
 
-    const stream = this.client.messages.stream({
-      model,
-      max_tokens: options.maxTokens ?? 8192,
-      ...(system ? { system } : {}),
-      messages: anthropicMessages,
-      ...(modelSupportsTemperature(model) ? { temperature: options.temperature ?? 0.3 } : {}),
-      ...(options.enablePromptCache ? { cache_control: { type: 'ephemeral' } } : {}),
-    } as any);
+    const stream = this.client.messages.stream(
+      {
+        model,
+        max_tokens: options.maxTokens ?? 8192,
+        ...(system ? { system } : {}),
+        messages: anthropicMessages,
+        ...(modelSupportsTemperature(model) ? { temperature: options.temperature ?? 0.3 } : {}),
+        ...(options.enablePromptCache ? { cache_control: { type: 'ephemeral' } } : {}),
+      } as any,
+      { signal: options.signal, timeout: 120_000, maxRetries: 1 },
+    );
 
     for await (const event of stream) {
       if (

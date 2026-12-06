@@ -135,6 +135,32 @@ final class ChatSessionSteeringTests: XCTestCase {
     }
 
     @MainActor
+    func testConnectionFailureTerminatesRegisteredShellWithoutLateOutput() async throws {
+        let shell = SuspendedShell()
+        defer { shell.release() }
+        let socket = TestSocket()
+        let handle = ChatSessionRunHandle()
+        let failed = expectation(description: "connection failed")
+        start(socket, shell: shell, handle: handle, onError: { _ in failed.fulfill() })
+        socket.deliver(shellMessage)
+        await fulfillment(of: [shell.started], timeout: 2)
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        process.arguments = ["10"]
+        try process.run()
+        defer { if process.isRunning { process.terminate() } }
+        handle.attach(process: process)
+        socket.cancel(with: .goingAway, reason: nil)
+        await fulfillment(of: [failed], timeout: 2)
+        process.waitUntilExit()
+        XCTAssertNotEqual(process.terminationStatus, 0)
+        XCTAssertFalse(handle.isCancelledByUser)
+        shell.release()
+        await fulfillment(of: [shell.returned], timeout: 2)
+        XCTAssertFalse(socket.sentMessages.contains { $0.isTerminalOutput == true })
+    }
+
+    @MainActor
     func testFinalDuringShellDiscardsLateResultAndSocketCloseError() async {
         let shell = SuspendedShell()
         defer { shell.release() }

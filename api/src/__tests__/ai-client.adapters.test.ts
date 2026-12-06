@@ -919,3 +919,82 @@ describe('SDK transport attempt recording', () => {
     ]);
   });
 });
+
+describe('Anthropic tool-aware completion streaming', () => {
+  const tools = [
+    {
+      name: 'shell_script',
+      description: 'run shell',
+      parameters: { type: 'object', properties: { script: { type: 'string' } } },
+    },
+  ];
+  it('waits for complete tool arguments and preserves cache usage and cancellation', async () => {
+    let finish!: (value: unknown) => void;
+    const final = new Promise((resolve) => {
+      finish = resolve;
+    });
+    mocks.anthropicStream.mockReturnValue({ finalMessage: () => final });
+    const controller = new AbortController();
+    const client = new AIClient('anthropic', 'test');
+    const pending = client.complete('claude-opus-5', messages, {
+      tools,
+      signal: controller.signal,
+      enablePromptCache: true,
+    });
+    let completed = false;
+    void pending.then(() => {
+      completed = true;
+    });
+    await vi.waitFor(() => expect(mocks.anthropicStream).toHaveBeenCalledOnce());
+    expect(completed).toBe(false);
+    expect(mocks.anthropicCreate).not.toHaveBeenCalled();
+    expect(mocks.anthropicStream.mock.calls[0][1]).toEqual({
+      signal: controller.signal,
+      timeout: 120_000,
+      maxRetries: 1,
+    });
+    expect(mocks.anthropicStream.mock.calls[0][0].tools[0].name).toBe('shell_script');
+    finish({
+      content: [
+        { type: 'text', text: 'Checking.' },
+        {
+          type: 'tool_use',
+          id: 'tool-1',
+          name: 'shell_script',
+          input: { script: 'cat README.md' },
+        },
+      ],
+      stop_reason: 'tool_use',
+      usage: {
+        input_tokens: 10,
+        output_tokens: 20,
+        cache_read_input_tokens: 100,
+        cache_creation_input_tokens: 30,
+      },
+    });
+    const result = await pending;
+    expect(result.tool_calls).toEqual([
+      { id: 'tool-1', name: 'shell_script', arguments: { script: 'cat README.md' } },
+    ]);
+    expect(result.finish_reason).toBe('tool_calls');
+    expect(result.usage).toMatchObject({
+      prompt_tokens: 140,
+      completion_tokens: 20,
+      cached_tokens: 100,
+      cache_write_tokens: 30,
+    });
+  });
+  it('propagates a failed stream without exposing partial tools or falling back to another request', async () => {
+    mocks.anthropicStream.mockReturnValue({
+      finalMessage: async () => {
+        throw new Error('stream interrupted');
+      },
+    });
+    const client = new AIClient('anthropic', 'test');
+    await expect(client.complete('claude-opus-5', messages, { tools })).rejects.toThrow(
+      'stream interrupted',
+    );
+    expect(mocks.anthropicStream).toHaveBeenCalledOnce();
+    expect(mocks.anthropicCreate).not.toHaveBeenCalled();
+  });
+});

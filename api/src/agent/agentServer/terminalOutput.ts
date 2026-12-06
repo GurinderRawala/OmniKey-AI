@@ -1,8 +1,6 @@
 const TERMINAL_OUTPUT_MAX = 80_000; // max chars kept per terminal message
 const TERMINAL_OUTPUT_HEAD = 30_000; // chars kept from the beginning
 const TERMINAL_OUTPUT_TAIL = 50_000; // chars kept from the end (errors land here)
-const TERMINAL_OUTPUT_PASSTHROUGH_MAX = 12_000;
-const TERMINAL_OUTPUT_PASSTHROUGH_LINES = 200;
 const TERMINAL_OUTPUT_REFINED_MAX = 24_000;
 const TERMINAL_OUTPUT_KEYWORD_CONTEXT_LINES = 2;
 const TERMINAL_OUTPUT_SIGNAL_CONTEXT_LINES = 1;
@@ -106,13 +104,9 @@ function refineTerminalOutputForAgent(
   const keywords = normalizeShellOutputKeywords(filterKeywords);
   const hasKeywords = keywords.length > 0;
 
-  if (
-    !hasKeywords &&
-    normalized.length <= TERMINAL_OUTPUT_PASSTHROUGH_MAX &&
-    lines.length <= TERMINAL_OUTPUT_PASSTHROUGH_LINES
-  ) {
-    return normalized;
-  }
+  // Ordinary file reads must not lose their middle or long source lines.
+  // Lossy line selection is an explicit opt-in for verbose logs only.
+  if (!hasKeywords) return truncateTerminalOutput(normalized);
 
   const kept = new Set<number>();
   const lowerKeywords = keywords.map((keyword) => keyword.toLowerCase());

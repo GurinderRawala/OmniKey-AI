@@ -29,6 +29,55 @@ extension ProcessResourceTests {
         var history: [Bool] { lock.withLock { values } }
     }
 
+    func testDeclaredBashIsNotInterpretedAsLoginZsh() {
+        let result = runShellCommandWithStatus("#!/usr/bin/env bash\nc=abc; printf '%s' \"$c:path\"", processRegistrar: { _ in })
+        XCTAssertEqual(result.status, 0)
+        XCTAssertEqual(result.output, "abc:path")
+    }
+
+    func testWorkingDirectoryPreludePreservesDeclaredInterpreter() {
+        let script = ChatSessionRunner.script("#!/usr/bin/env bash\nc=abc; printf '%s' \"$c:path\"", in: "/tmp")
+        XCTAssertTrue(script.hasPrefix("#!/usr/bin/env bash\ncd -- "))
+        let result = runShellCommandWithStatus(script, processRegistrar: { _ in })
+        XCTAssertEqual(result.status, 0)
+        XCTAssertEqual(result.output, "abc:path")
+    }
+
+    func testPipelineRetainsFailureStatus() {
+        let result = runShellCommandWithStatus("#!/bin/bash\n(exit 124) | cat", processRegistrar: { _ in })
+        XCTAssertEqual(result.status, 124)
+    }
+
+    func testUnsupportedShebangDoesNotSilentlyRunInWrongShell() {
+        let result = runShellCommandWithStatus("#!/usr/bin/env python3\nprint('wrong interpreter')", processRegistrar: { _ in })
+        XCTAssertEqual(result.status, -1)
+        XCTAssertTrue(result.output.contains("Unsupported shell shebang"))
+    }
+
+    func testCancellationDuringRegistrationPreventsLaunch() {
+        let registration = Registration()
+        let result = runShellCommandWithStatus("echo must-not-run", processRegistrar: { registration.record($0 != nil) },
+            isCancelled: { !registration.history.isEmpty })
+        XCTAssertEqual(result.status, 130)
+        XCTAssertFalse(result.output.contains("must-not-run"))
+        XCTAssertEqual(registration.history, [true, false])
+    }
+
+    func testDisconnectedTurnStopsOwnedShellWithoutMarkingUserCancellation() throws {
+        let handle = ChatSessionRunHandle()
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        process.arguments = ["10"]
+        try process.run()
+        defer { if process.isRunning { process.terminate() } }
+        handle.attach(process: process)
+        handle.stopShellProcess()
+        process.waitUntilExit()
+        XCTAssertFalse(process.isRunning)
+        XCTAssertFalse(handle.isCancelledByUser)
+        XCTAssertNotEqual(process.terminationStatus, 0)
+    }
+
     func testPipeExhaustionBecomesCommandErrorAndClearsRegistration() {
         let registration = Registration()
         let result = runShellCommandWithStatus("echo must-not-run", processRegistrar: { registration.record($0 != nil) },

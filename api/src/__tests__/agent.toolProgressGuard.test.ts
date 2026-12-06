@@ -82,3 +82,11 @@ describe('tool progress guard', () => {
     }
   });
 });
+
+it('offers immediate recovery for a timeout without stopping authorized work', () => {
+  const guard = new ToolProgressGuard();
+  expect(observe(guard, 'query logs', 'COMMAND ERROR: query timed out')).toBeUndefined();
+  expect(guard.takeRecoveryPrompt()).toContain('narrow the time range');
+  expect(observe(guard, 'query smaller range', 'COMMAND ERROR: query timed out')).toBeUndefined();
+  expect(guard.takeRecoveryPrompt()).toBeUndefined();
+});
