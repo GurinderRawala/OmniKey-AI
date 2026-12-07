@@ -83,9 +83,9 @@ OmniKey AI $APP_VERSION – Windows ($Runtime)
 
 What's new in $APP_VERSION
 --------------------------
-- See cached input, cache writes, uncached input and reasoning tokens in the refreshed Usage dashboard.
-- Closing the window shows a compact, themed tray notification with readable text and Show More guidance.
-- CLI/API 1.8.29 fixes reasoning-token accounting, helper metering and transactional usage recovery.
+- Show agent progress milestones separately from tool activity and final answers.
+- Preserve progress, answers, terminal output and diff cards when reopening chat and job history.
+- Hide internal recovery instructions and prevent stale history from overwriting newer live messages.
 
 Updates
 -------
