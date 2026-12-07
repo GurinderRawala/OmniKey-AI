@@ -70,6 +70,7 @@ internal static partial class Program
                 panel.Clear();
             }
             CheckDiffDocument(app, panel, browser, search);
+            ExerciseDiffRegressions(app);
             Console.WriteLine("PASS: diff background in both themes, toolbar at narrow width, first-click collapse and live filtering in WebView2.");
         }
         finally { host.Close(); saved.Close(); }

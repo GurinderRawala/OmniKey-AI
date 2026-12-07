@@ -1,7 +1,5 @@
 using System;
-using System.IO;
 using System.Linq;
-using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
@@ -10,12 +8,20 @@ using System.Threading.Tasks;
 
 namespace OmniKey.Windows.Diffs;
 
-internal sealed record SessionDiffDocument(string Id, string Html, int Added, int Deleted);
-internal sealed class SessionDiffException(string message) : Exception(message);
-
 internal sealed class SessionDiffService
 {
-    private const int MaxResponseBytes = 8 * 1024 * 1024;
+    private readonly Func<HttpMethod, string, Func<HttpContent>?, CancellationToken, Task<HttpResponseMessage>> _send;
+
+    public SessionDiffService() => _send = (method, route, content, token) =>
+        AgentSessionService.SendWithReauthAsync(Http, method, route, content, token, HttpCompletionOption.ResponseHeadersRead);
+
+    // Isolated HTTP boundary for native loopback integration tests; production always uses authenticated transport.
+    internal SessionDiffService(HttpClient client, Uri baseUri) => _send = async (method, route, content, token) =>
+    {
+        using var request = new HttpRequestMessage(method, new Uri(baseUri, route));
+        request.Content = content?.Invoke();
+        return await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
+    };
     private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
 
     public Task<SessionDiffDocument> FetchAsync(string sessionId, string diffId, string theme, string layout, CancellationToken token = default) =>
@@ -34,7 +40,7 @@ internal sealed class SessionDiffService
 
     private async Task<SessionDiffDocument> RequestAsync(string sessionId, string? diffId, LiveTurnDiff? preview, string theme, string layout, CancellationToken token)
     {
-        if (!Guid.TryParse(sessionId, out _) || (diffId is not null && !diffId.StartsWith("sdiff_", StringComparison.Ordinal)) ||
+        if (!Guid.TryParse(sessionId, out _) || (diffId is not null && (!diffId.StartsWith("sdiff_", StringComparison.Ordinal) || diffId.Length > 128 || !diffId.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-'))) ||
             theme is not ("dark" or "light") || layout is not ("unified" or "split"))
             throw new SessionDiffException("This change reference is invalid.");
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -43,29 +49,10 @@ internal sealed class SessionDiffService
         string path = diffId is null ? "preview" : Uri.EscapeDataString(diffId);
         string route = $"/api/agent/sessions/{Uri.EscapeDataString(sessionId)}/diffs/{path}?theme={theme}&layout={layout}";
         string? payload = preview is null ? null : PreviewPayload(preview, theme, layout);
-        using var response = await AgentSessionService.SendWithReauthAsync(Http,
+        using var response = await _send(
             payload is null ? HttpMethod.Get : HttpMethod.Post, route,
             payload is null ? null : () => new StringContent(payload, Encoding.UTF8, "application/vnd.omnikey.diff+json"),
-            token, HttpCompletionOption.ResponseHeadersRead);
-        if (response.StatusCode == HttpStatusCode.NotFound) throw new SessionDiffException("These changes are not available on this backend.");
-        if (response.StatusCode == HttpStatusCode.Conflict) throw new SessionDiffException("This saved snapshot is incomplete.");
-        if (!response.IsSuccessStatusCode) throw new SessionDiffException("Changes could not be loaded. Retry or check the backend connection.");
-        if (response.Content.Headers.ContentLength > MaxResponseBytes) throw new SessionDiffException("The rendered diff is too large.");
-        using var body = new MemoryStream();
-        await using var input = await response.Content.ReadAsStreamAsync(token);
-        byte[] buffer = new byte[8192];
-        int read;
-        while ((read = await input.ReadAsync(buffer, token)) > 0)
-        {
-            if (body.Length + read > MaxResponseBytes) throw new SessionDiffException("The rendered diff is too large.");
-            body.Write(buffer, 0, read);
-        }
-        using JsonDocument json = JsonDocument.Parse(body.ToArray());
-        string id = json.RootElement.GetProperty("id").GetString() ?? "";
-        string html = json.RootElement.GetProperty("html").GetString() ?? "";
-        if ((diffId is not null ? id != diffId : !id.StartsWith("preview_", StringComparison.Ordinal)) || html.Length == 0)
-            throw new SessionDiffException("The backend returned an invalid diff.");
-        return new(id, html, json.RootElement.TryGetProperty("added", out var a) ? a.GetInt32() : 0,
-            json.RootElement.TryGetProperty("deleted", out var d) ? d.GetInt32() : 0);
+            token);
+        return await DiffResponseReader.ReadAsync(response, diffId, token);
     }
 }

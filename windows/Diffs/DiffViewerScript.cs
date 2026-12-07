@@ -5,6 +5,29 @@ namespace OmniKey.Windows.Diffs;
 /// <summary>Native-host enhancements to the script-free shared diff document.</summary>
 internal static class DiffViewerScript
 {
+    internal const string CaptureState = """
+        (() => ({x:scrollX,y:scrollY,files:Array.from(document.querySelectorAll('details.file')).map(d => ({
+            key:d.dataset.fileKey || d.querySelector('summary')?.textContent,open:d.open,
+            scroll:Array.from(d.querySelectorAll('.diffs-host')).flatMap(h => Array.from(h.shadowRoot?.querySelectorAll('[data-overflow="scroll"],pre,[data-code]') || []).map(p => p.scrollLeft))
+        }))}))();
+        """;
+
+    // State was produced by our fixed capture script, but validate/serialize it as data, never executable code.
+    internal static string RestoreState(string json) => "(() => { const state = " +
+        JsonSerializer.Serialize(JsonSerializer.Deserialize<JsonElement>(json)) + ";" + """
+        if (!state || !Array.isArray(state.files)) return;
+        const files = new Map(state.files.map(f => [f.key,f]));
+        document.querySelectorAll('details.file').forEach(d => {
+            const saved = files.get(d.dataset.fileKey || d.querySelector('summary')?.textContent);
+            if (!saved) return;
+            d.open = saved.open;
+            const ports = Array.from(d.querySelectorAll('.diffs-host')).flatMap(h => Array.from(h.shadowRoot?.querySelectorAll('[data-overflow="scroll"],pre,[data-code]') || []));
+            ports.forEach((p,i) => p.scrollLeft = saved.scroll?.[i] || 0);
+        });
+        window.scrollTo(state.x || 0,state.y || 0);
+        })();
+        """;
+
     // JSON encoding is required: filenames/search strings are data, never script.
     internal static string Filter(string query) => "(() => { const query = " + JsonSerializer.Serialize(query) + ";" + """
         // Author display:block rules override the browser's default [hidden].

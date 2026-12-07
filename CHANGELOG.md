@@ -1,5 +1,18 @@
 # Changelog
 
+## Windows 1.22.7 - 2026-12-07
+
+### Fixed
+- Open valid saved diffs with partial capture coverage and display accurate addition/deletion totals.
+- Keep previews updating during continuous edits without showing stale turn results.
+- Preserve scroll, individual file expansion, and file filters across refresh and completion.
+- Support large rendered diffs, remember layout across reopening, and update rendered colors on theme changes.
+- Handle legacy incomplete snapshots and failed navigation without stalling later updates.
+
+### Release
+- Windows-only patch incorporating PR #128; matching Windows update metadata and rebuilt win-x64 ZIP.
+- macOS changes remain in separate PR #129. CLI/API package versions are unchanged.
+
 ## macOS 1.9.31 · CLI/API 1.8.32 - 2026-12-07
 
 ### Improved

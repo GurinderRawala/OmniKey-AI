@@ -712,3 +712,34 @@ creates such payloads any more.
 (`validateDiffRecoveryEvidence`, `validateGitRecoveryResponse`), `phase: "recover"`, the
 `git_diff_context.turn_id` / `tool_call_id` correlation and the recovery `onUsage` accounting
 path are gone. Normal provider usage accounting is unchanged.
+
+## Windows viewer refresh and compatibility
+
+Windows fetches valid saved snapshots even when filesystem coverage is partial,
+late, or unavailable for some roots. Coverage is a disclosure, not proof that a
+snapshot is invalid. Explicit legacy `recoveryIncomplete` / `baselineUnavailable`
+flags remain excluded; the authenticated saved endpoint still rejects unsupported
+payloads with HTTP 409. A local preview fallback is labelled as such.
+
+The Windows drawer finishes each active same-source/style preview before rendering
+only the newest queued revision. Source/style changes and closing cancel obsolete
+requests; generation and navigation guards prevent stale results from replacing the
+selected turn. Stable assistant-message identity connects a live preview to its
+saved snapshot. File disclosures and document/pane scroll offsets are restored by
+`data-file-key`; removed files are ignored and added files keep renderer defaults.
+The file filter is retained through completion. Layout is stored in the local
+application profile (`OmniKey/diff-layout.txt`); theme changes refetch HTML without
+clearing reading state. Page scripts, host objects, web messaging, permissions and
+downloads are disabled; fixed host-owned scripts manage native viewing behavior.
+
+Windows response streaming is bounded to `6 * 16 MiB + 64 KiB`, allowing worst-case
+JSON escaping of the renderer's existing 16 MiB HTML bound plus envelope. Decoded
+HTML independently remains capped at 16 MiB, including support for 17–18 MB JSON
+responses without changing the backend contract or removing resource bounds. The
+Windows response reader uses the backend's `additions` / `deletions` fields.
+
+`windows.SmokeTests/DiffRegressionSmoke.cs` exercises real loopback HTTP and WebView2
+for partial saved history, gated/delayed preview responses, source-switch isolation,
+reading-state refresh, added/removed files, filtered completion, nonzero counts,
+18 MB JSON, streamed overflow rejection, reopened layout and open-view theme changes.
+It does not contact a production daemon or use production credentials.
