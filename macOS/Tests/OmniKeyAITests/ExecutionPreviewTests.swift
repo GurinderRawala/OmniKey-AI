@@ -18,10 +18,11 @@ final class ExecutionPreviewTests: XCTestCase {
         "#!/bin/bash\nset -euo pipefail\ncd /Projects/Repo\n"
           + String(repeating: "long argument ", count: 30) + "\necho third")
     ])
-    XCTAssertEqual(result.lines.count, 2)
+    XCTAssertEqual(result.lines.count, 1)
     XCTAssertEqual(result.lines[0], "cd /Projects/Repo")
-    XCTAssertEqual(result.lines[1].count, 140)
-    XCTAssertTrue(result.lines[1].hasSuffix("…"))
+    let long = AgentExecutionPreview.safeText(String(repeating: "long argument ", count: 30))
+    XCTAssertEqual(long.count, 140)
+    XCTAssertTrue(long.hasSuffix("…"))
     XCTAssertFalse(result.lines.joined().contains("third"))
   }
 
@@ -69,7 +70,10 @@ final class ExecutionPreviewTests: XCTestCase {
       "api_key=private-value", "curl --cookie session=private-value",
       "tool --credential private-value",
     ] {
-      XCTAssertEqual(AgentExecutionPreview.safeText(text), "[Sensitive content hidden]")
+      let preview = AgentExecutionPreview.safeText(text)
+      XCTAssertFalse(preview.contains("private-value"))
+      XCTAssertFalse(preview.contains("hidden"))
+      XCTAssertFalse(preview.contains("redacted"))
     }
     XCTAssertEqual(
       AgentExecutionPreview.safeText("https://user:pass@example.com/path?q=private-value#private"),

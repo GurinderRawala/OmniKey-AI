@@ -3,8 +3,8 @@ import SwiftUI
 
 // MARK: - Agent execution history
 
-/// A durable progress timeline with one command disclosure followed by the
-/// separate thread of meaningful thinking updates.
+/// A durable progress timeline. During a run, new summaries appear above the
+/// existing command disclosure; completed history keeps its original ordering.
 struct AgentExecutionHistoryView: View {
     let blocks: [ChatBlock]
     var isStreaming: Bool
@@ -83,7 +83,7 @@ struct AgentExecutionHistoryView: View {
         let allActivities = snapshot.steps.flatMap(\.activities)
         let milestoneSteps = snapshot.steps.filter { $0.outcome?.isEmpty == false }
         VStack(alignment: .leading, spacing: 14) {
-            if !allActivities.isEmpty {
+            if !isStreaming && !allActivities.isEmpty {
                 AgentCommandActivityPanel(
                     activities: allActivities,
                     isStreaming: isStreaming,
@@ -102,6 +102,15 @@ struct AgentExecutionHistoryView: View {
                         .background(ChatReadingAnchor(id: "step-\(step.id)"))
                     }
                 }
+            }
+
+            if isStreaming && !allActivities.isEmpty {
+                AgentCommandActivityPanel(
+                    activities: AgentTimelinePresentation.liveActivities(
+                        from: blocks, groupedActivities: allActivities),
+                    isStreaming: isStreaming,
+                    expanded: $commandTimelineExpanded
+                )
             }
 
         }
