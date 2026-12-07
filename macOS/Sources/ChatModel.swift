@@ -451,6 +451,14 @@ final class ChatModel: ObservableObject {
     /// True while a turn is in flight (WebSocket open, awaiting final answer).
     @Published var isRunning: Bool = false
 
+    /// Follow the actual streaming turn, including while steering messages are appended.
+    var activeExecutionMessage: ChatMessage? {
+        ChatLiveExecutionSelection.message(
+            in: messages, streamingID: states[activeStateKey]?.streamingAssistantMessageID,
+            isRunning: isRunning
+        )
+    }
+
     /// Ids of every session with at least one turn in flight — not just the
     /// active one. Turns run in parallel across sessions, so the sidebar uses
     /// this to badge each busy chat instead of only the one on screen.

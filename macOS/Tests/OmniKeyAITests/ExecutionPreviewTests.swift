@@ -69,7 +69,8 @@ final class ExecutionPreviewTests: XCTestCase {
       "api_key=private-value", "curl --cookie session=private-value",
       "tool --credential private-value",
     ] {
-      XCTAssertEqual(AgentExecutionPreview.safeText(text), "[Sensitive content hidden]")
+      XCTAssertFalse(AgentExecutionPreview.safeText(text).contains("private-value"))
+      XCTAssertTrue(AgentExecutionPreview.safeText(text).contains("[redacted"))
     }
     XCTAssertEqual(
       AgentExecutionPreview.safeText("https://user:pass@example.com/path?q=private-value#private"),

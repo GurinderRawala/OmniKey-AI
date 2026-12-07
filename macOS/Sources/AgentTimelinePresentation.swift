@@ -618,6 +618,25 @@ struct AgentTimelinePresentation {
         return values.filter { seen.insert($0).inserted }
     }
 
+    /// The pinned control follows lifecycle IDs across milestone boundaries.
+    /// History grouping deliberately closes a step at each progress message,
+    /// but that is not evidence that an explicitly started tool has finished.
+    static func liveActivities(
+        from blocks: [ChatBlock], groupedActivities: [AgentCommandActivity]? = nil
+    ) -> [AgentCommandActivity] {
+        let grouped = groupedActivities ?? build(from: blocks, isStreaming: true).steps.flatMap(\.activities)
+        let correlated = makeActivities(from: blocks.filter { $0.activityId != nil }, isStreaming: true)
+        let byID = Dictionary(uniqueKeysWithValues: correlated.compactMap { activity in
+            activity.blocks.first?.activityId.map { ($0, activity) }
+        })
+        var emitted: Set<String> = []
+        return grouped.compactMap { activity in
+            guard let id = activity.blocks.first?.activityId else { return activity }
+            guard emitted.insert(id).inserted else { return nil }
+            return byID[id] ?? activity
+        }
+    }
+
     private static func makeActivities(from blocks: [ChatBlock], isStreaming: Bool)
         -> [AgentCommandActivity]
     {

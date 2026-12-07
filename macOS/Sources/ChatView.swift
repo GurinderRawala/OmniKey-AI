@@ -1634,7 +1634,11 @@ struct ChatConversationView: View {
             if showLandingLayout {
                 ChatNewChatLandingView(model: model)
             } else {
-                conversationContent
+                AgentExecutionViewport(
+                    blocks: model.isRunning ? (model.activeExecutionMessage?.blocks ?? []) : nil,
+                    executionID: model.activeExecutionMessage?.id ?? model.activeSessionId ?? "pending"
+                ) {
+                    conversationContent
                     .overlay(alignment: .center) {
                         // Show the loading indicator as an overlay so the
                         // ScrollView stays mounted across the open-session
@@ -1647,6 +1651,7 @@ struct ChatConversationView: View {
                         }
                     }
                     .animation(.easeInOut(duration: 0.18), value: model.isLoadingSessionHistory)
+                }
             }
 
             if let err = model.lastErrorMessage {
@@ -1692,7 +1697,8 @@ struct ChatConversationView: View {
                 ForEach(Array(model.messages.enumerated()), id: \.element.id) { index, message in
                     ChatMessageView(
                         message: message,
-                        isStreaming: model.isRunning && message.id == model.messages.last?.id
+                        isStreaming: model.isRunning && message.id == model.activeExecutionMessage?.id,
+                        pinsExecution: model.isRunning && message.id == model.activeExecutionMessage?.id
                     )
                     // `.equatable()` lets SwiftUI short-circuit body
                     // evaluation for messages whose content + streaming
@@ -2920,6 +2926,7 @@ private struct FeatureTile: View {
 struct ChatMessageView: View, @MainActor Equatable {
     let message: ChatMessage
     var isStreaming: Bool = false
+    var pinsExecution: Bool = false
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -2931,7 +2938,7 @@ struct ChatMessageView: View, @MainActor Equatable {
                 steeringState: message.steeringState
             )
         case .assistant:
-            AssistantMessageView(message: message, isStreaming: isStreaming)
+            AssistantMessageView(message: message, isStreaming: isStreaming, pinsExecution: pinsExecution)
         case .system:
             EmptyView()
         }
@@ -2943,7 +2950,7 @@ struct ChatMessageView: View, @MainActor Equatable {
     // only the streaming row actually changes — all prior rows can be reused
     // as-is. `ChatMessage` is itself Equatable (id + role + text + blocks).
     static func == (lhs: ChatMessageView, rhs: ChatMessageView) -> Bool {
-        return lhs.isStreaming == rhs.isStreaming && lhs.message == rhs.message
+        return lhs.isStreaming == rhs.isStreaming && lhs.pinsExecution == rhs.pinsExecution && lhs.message == rhs.message
     }
 }
 
@@ -3233,6 +3240,7 @@ enum ChatThinkingPresentation {
 struct AssistantMessageView: View {
     let message: ChatMessage
     var isStreaming: Bool = false
+    var pinsExecution: Bool = false
     @AppStorage(AgentDiffViewSetting.defaultsKey) private var diffViewEnabled = true
     @Environment(\.colorScheme) private var colorScheme
 
@@ -3261,7 +3269,7 @@ struct AssistantMessageView: View {
         // slim pill — matching the reference design while keeping the
         // existing Nord palette.
         VStack(alignment: .leading, spacing: 10) {
-            if ChatThinkingPresentation.isAwaitingTool(blocks: message.blocks, isStreaming: isStreaming) {
+            if !pinsExecution, ChatThinkingPresentation.isAwaitingTool(blocks: message.blocks, isStreaming: isStreaming) {
                 ChatThinkingIndicator()
             }
             if !message.blocks.isEmpty {
@@ -3270,7 +3278,8 @@ struct AssistantMessageView: View {
                         blocks: thinkingBlocks,
                         isStreaming: isStreaming && finalBlock == nil,
                         completionDate: finalBlock?.createdAt,
-                        finalAnswer: finalBlock?.text
+                        finalAnswer: finalBlock?.text,
+                        pinsExecution: pinsExecution
                     )
                 }
                 if diffViewEnabled, !isStreaming,

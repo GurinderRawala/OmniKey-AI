@@ -10,6 +10,7 @@ struct AgentExecutionHistoryView: View {
     var isStreaming: Bool
     var completionDate: Date? = nil
     var finalAnswer: String? = nil
+    var pinsExecution: Bool = false
 
     @State private var commandTimelineExpanded = AgentCommandDisclosurePolicy.initiallyExpanded
     @State private var completedTimelineExpanded = AgentCompletedTimelinePolicy.initiallyExpanded
@@ -83,7 +84,7 @@ struct AgentExecutionHistoryView: View {
         let allActivities = snapshot.steps.flatMap(\.activities)
         let milestoneSteps = snapshot.steps.filter { $0.outcome?.isEmpty == false }
         VStack(alignment: .leading, spacing: 14) {
-            if !allActivities.isEmpty {
+            if !allActivities.isEmpty && !(pinsExecution && isStreaming) {
                 AgentCommandActivityPanel(
                     activities: allActivities,
                     isStreaming: isStreaming,
@@ -257,7 +258,8 @@ private struct AgentTaskStepRow: View, Equatable {
 
 struct AgentCommandActivityPanel: View {
     let activities: [AgentCommandActivity]
-    var isStreaming: Bool = true
+    let isStreaming: Bool
+    let usesPopover: Bool
     @FocusState private var triggerFocused: Bool
     @Binding var expanded: Bool
 
@@ -266,8 +268,19 @@ struct AgentCommandActivityPanel: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var preview: AgentExecutionPreview {
-        AgentExecutionPreview.make(activities, isStreaming: isStreaming)
+    private let preview: AgentExecutionPreview
+
+    init(
+        activities: [AgentCommandActivity], isStreaming: Bool = true,
+        usesPopover: Bool = false, expanded: Binding<Bool>
+    ) {
+        self.activities = activities
+        self.isStreaming = isStreaming
+        self.usesPopover = usesPopover
+        self._expanded = expanded
+        self.preview = AgentExecutionPreview.make(
+            activities, isStreaming: isStreaming, activeOnly: usesPopover
+        )
     }
 
     private var status: AgentActivityStatus { preview.status }
@@ -304,17 +317,20 @@ struct AgentCommandActivityPanel: View {
                             .frame(width: 18, height: 18)
                         activityStatusIcon
                     }
-                    (Text(displayTitle == "Shell script" ? "" : "\(displayTitle): ")
+                    Text(displayTitle)
                         .font(OKFont.captionSmall)
                         .foregroundColor(NordTheme.primaryText(colorScheme))
-                     + Text(preview.lines.first ?? "No input preview available")
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .frame(maxWidth: 100, alignment: .leading)
+                    Text(preview.lines.first ?? "No input preview available")
                         .font(.system(size: 11, design: .monospaced))
-                        .foregroundColor(NordTheme.secondaryText(colorScheme)))
+                        .foregroundColor(NordTheme.secondaryText(colorScheme))
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .clipped()
-                    Text(activities.isEmpty ? "Waiting" : statusLabel.capitalized)
+                    Text(statusLabel.capitalized)
                         .font(.system(size: 10, weight: .medium))
                         .foregroundColor(statusColor)
                         .fixedSize()
@@ -344,59 +360,26 @@ struct AgentCommandActivityPanel: View {
             .accessibilityElement(children: .ignore)
             .accessibilityValue(expanded ? "Expanded" : "Collapsed")
             .help(expanded ? "Hide command details" : "Show command details")
-            .accessibilityLabel("\(displayTitle), \(statusLabel)")
+            .accessibilityLabel("\(preview.singleLineSummary), \(statusLabel)")
             .accessibilityHint(
-                "\(preview.lines.joined(separator: "; ")). Press to \(expanded ? "hide" : "show") command inputs, outputs, logs, and metadata."
+                "Press to \(expanded ? "hide" : "show") command inputs, outputs, logs, and metadata."
             )
 
-            if expanded {
+            if expanded && !usesPopover {
                 Divider().opacity(0.55)
-                LazyVStack(alignment: .leading, spacing: 8) {
-                    Text(activitySummary)
-                        .font(OKFont.captionSmall)
-                        .foregroundColor(NordTheme.secondaryText(colorScheme))
-                        .padding(.bottom, 2)
-                    if AgentActivityPagination.hasMore(
-                        totalCount: activities.count,
-                        visibleCount: visibleActivityCount
-                    ) {
-                        Button(action: showMoreActivities) {
-                            HStack(spacing: 6) {
-                                Image(systemName: "chevron.up")
-                                    .font(.system(size: 8.5, weight: .semibold))
-                                Text("Show more")
-                                    .font(.system(size: 10.5, weight: .semibold))
-                                Spacer()
-                                Text(
-                                    "\(min(AgentActivityPagination.pageSize, hiddenActivityCount)) earlier"
-                                )
-                                .font(.system(size: 9.5).monospacedDigit())
-                                .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(0.62))
-                            }
-                            .foregroundColor(NordTheme.accentBlue(colorScheme))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 6)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Show more activity")
-                        .accessibilityHint(
-                            "Loads up to \(AgentActivityPagination.pageSize) earlier command activities."
-                        )
-                    }
-
-                    ForEach(Array(visibleActivities.enumerated()), id: \.element.id) {
-                        index, activity in
-                        AgentCommandTimelineRow(
-                            activity: activity,
-                            isLast: index == visibleActivities.count - 1
-                        )
-                        .background(ChatReadingAnchor(id: "activity-\(activity.id)"))
-                    }
-                }
-                .padding(9)
-                .transition(.opacity)
+                executionDetails
             }
+        }
+        .popover(isPresented: Binding(
+            get: { usesPopover && expanded },
+            set: { expanded = $0 }
+        ), arrowEdge: .top) {
+            ScrollView {
+                executionDetails
+            }
+            .frame(width: 480, height: 360)
+            .background(NordTheme.editorBackground(colorScheme))
+            .accessibilityLabel("Execution details")
         }
         .background(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -414,6 +397,54 @@ struct AgentCommandActivityPanel: View {
             }
         }
     }
+
+    private var executionDetails: some View {
+        LazyVStack(alignment: .leading, spacing: 8) {
+            Text(activitySummary)
+                .font(OKFont.captionSmall)
+                .foregroundColor(NordTheme.secondaryText(colorScheme))
+                .padding(.bottom, 2)
+            if AgentActivityPagination.hasMore(
+                totalCount: activities.count,
+                visibleCount: visibleActivityCount
+            ) {
+                Button(action: showMoreActivities) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "chevron.up")
+                            .font(.system(size: 8.5, weight: .semibold))
+                        Text("Show more")
+                            .font(.system(size: 10.5, weight: .semibold))
+                        Spacer()
+                        Text(
+                            "\(min(AgentActivityPagination.pageSize, hiddenActivityCount)) earlier"
+                        )
+                        .font(.system(size: 9.5).monospacedDigit())
+                        .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(0.62))
+                    }
+                    .foregroundColor(NordTheme.accentBlue(colorScheme))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Show more activity")
+                .accessibilityHint(
+                    "Loads up to \(AgentActivityPagination.pageSize) earlier command activities."
+                )
+            }
+
+            ForEach(Array(visibleActivities.enumerated()), id: \.element.id) {
+                index, activity in
+                AgentCommandTimelineRow(
+                    activity: activity,
+                    isLast: index == visibleActivities.count - 1
+                )
+                .background(ChatReadingAnchor(id: "activity-\(activity.id)"))
+            }
+        }
+        .padding(9)
+    }
+
 
     private func showMoreActivities() {
         visibleActivityCount = AgentActivityPagination.nextVisibleCount(
@@ -455,7 +486,7 @@ struct AgentCommandActivityPanel: View {
 
     private var statusLabel: String {
         switch status {
-        case .pending: return "pending"
+        case .pending: return usesPopover && preview.title == "Agent" ? "thinking" : "pending"
         case .running: return "running"
         case .completed: return "completed"
         case .failed: return "failed"
