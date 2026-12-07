@@ -109,7 +109,7 @@ struct AgentExecutionPreview: Equatable {
       #"(?i)(\b(?:proxy-)?authorization\s*[:=]\s*)(?:Basic|Bearer)\s+[^\s\"']+"#,
       // Environment assignments can contain credentials under arbitrary names.
       #"(\b[A-Z_][A-Z0-9_]*\s*=\s*)"# + argument,
-      #"(?i)((?:--?(?:[a-z0-9_-]*(?:password|passwd|token|secret|api[-_]?key|credential)|cookie|authorization|header|user|oauth2-bearer)|-[Hub])(?:=|\s+))"#
+      #"(?i)((?:["']?--?(?:[a-z0-9_-]*(?:password|passwd|token|secret|api[-_]?key|credential)|cookie|authorization|header|user|oauth2-bearer|data(?:-raw|-binary|-urlencode)?)|["']?-[Hub])["']?(?:=|\s+))"#
           + argument,
       #"(?i)((?:password|passwd|secret|token|authorization|credential|cookie|api[_-]?key|private[_-]?key)\s*[=:]\s*)"#
           + argument,

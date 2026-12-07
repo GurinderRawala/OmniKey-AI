@@ -51,6 +51,21 @@ final class BottomExecutionTests: XCTestCase {
         }
     }
 
+    func testQuotedOptionsAndEscapedJSONBodiesAreOmitted() {
+        for input in [
+            "curl '-u' 'user:private-value' https://example.com",
+            "curl \"--password\" 'private-value' https://example.com",
+            #"curl --data "{\"password\":\"private-value\"}" https://example.com"#,
+            #"curl --data '{"password":"private-value"}' https://example.com"#,
+        ] {
+            XCTAssertEqual(AgentExecutionPreview.safeText(input), "curl https://example.com")
+            let activity = AgentCommandActivity(id: "a", blocks: [
+                ChatBlock(kind: .shellCommand, text: input)
+            ], status: .running)
+            XCTAssertEqual(AgentExecutionPreview.make([activity]).lines, ["curl https://example.com"])
+        }
+    }
+
     func testShellContinuationIsRedactedAsOneArgument() {
         let input = "curl --token private-" + "\\" + "\nvalue"
         let result = AgentExecutionPreview.safeText(input)
