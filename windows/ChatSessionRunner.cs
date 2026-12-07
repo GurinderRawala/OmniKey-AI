@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Net.WebSockets;
 using System.Linq;
@@ -331,6 +332,7 @@ namespace OmniKey.Windows
 
                 // Fresh per turn: notice dedup never survives a new turn.
                 var skillTracker = new SkillStatusTracker();
+                var milestones = new HashSet<string>(StringComparer.Ordinal);
                 var diffCollector = new GitDiffCollector();
                 await using var liveDiff = new LiveDiffTracker(diffCollector, Guid.NewGuid().ToString("N"), onLiveDiff);
                 foreach (string root in WorkspaceEvidence.AbsolutePaths(userText).Where(System.IO.Directory.Exists).Take(GitDiffCollector.MaxRepositories))
@@ -386,6 +388,11 @@ namespace OmniKey.Windows
                                 onSteering(ack);
                             continue;
 
+                        case AgentFrameKind.ToolOutput:
+                            if (action.Text.Length > 0)
+                                onBlock(new ChatBlock(ChatBlockKind.TerminalOutput, action.Text));
+                            continue;
+
                         case AgentFrameKind.WebCall:
                             onBlock(new ChatBlock(ChatBlockKind.WebCall, action.Text));
                             continue;
@@ -413,15 +420,11 @@ namespace OmniKey.Windows
                             return;
                     }
 
-                    string content = msg?.content ?? "";
-
                     if (action.Kind == AgentFrameKind.ShellScript)
                     {
                         string script = action.Text;
-                        string reasoning = CleanedTextRemovingShellScript(content);
-                        if (reasoning.Length > 0)
-                            onBlock(new ChatBlock(ChatBlockKind.AgentReasoning, reasoning));
-
+                        if (action.Display is { } shellProgress && milestones.Add(shellProgress))
+                            onBlock(new ChatBlock(ChatBlockKind.AgentReasoning, shellProgress));
                         using var shellReceiveBlock = handle.Receive.Block();
                         // Register before execution; a post-tool snapshot is too late for a baseline.
                         var roots = WorkspaceEvidence.BeforeShell(script, msg?.working_directory, msg?.git_diff_context?.candidate_paths);
@@ -461,7 +464,7 @@ namespace OmniKey.Windows
                         continue;
                     }
 
-                    if (action.Display is { } displayText)
+                    if (action.Kind == AgentFrameKind.AgentText && action.Display is { } displayText && milestones.Add(displayText))
                         onBlock(new ChatBlock(ChatBlockKind.AgentReasoning, displayText));
                 }
 
@@ -474,20 +477,6 @@ namespace OmniKey.Windows
             {
                 handle.Detach();
             }
-        }
-
-        private static string CleanedTextRemovingShellScript(string content)
-        {
-            int start = content.IndexOf("<shell_script>", StringComparison.Ordinal);
-            if (start < 0)
-                return AgentRunner.CleanDisplayText(content);
-
-            int end = content.IndexOf("</shell_script>", start, StringComparison.Ordinal);
-            if (end < 0)
-                return AgentRunner.CleanDisplayText(content);
-
-            string cleaned = content.Remove(start, end + "</shell_script>".Length - start);
-            return AgentRunner.CleanDisplayText(cleaned);
         }
     }
 }

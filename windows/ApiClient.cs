@@ -164,21 +164,6 @@ namespace OmniKey.Windows
         public string? LastError { get; set; }
     }
 
-    internal sealed class SessionHistoryEntryDto
-    {
-        public string Id { get; set; } = "";
-        public string Role { get; set; } = "";
-        public string Text { get; set; } = "";
-        public List<SessionHistoryBlockDto>? Blocks { get; set; }
-    }
-
-    internal sealed class SessionHistoryBlockDto
-    {
-        public string Kind { get; set; } = "";
-        public string Text { get; set; } = "";
-        public SavedSessionDiff? SessionDiff { get; set; }
-    }
-
     internal sealed class SessionHistoryPageDto
     {
         public List<SessionHistoryEntryDto> Messages { get; set; } = new();
@@ -556,7 +541,7 @@ namespace OmniKey.Windows
             using var response = await Http.SendAsync(request);
             await EnsureSuccessAsync(response);
             using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            return ParseSessionHistoryEntries(document.RootElement);
+            return SessionHistory.Parse(document.RootElement);
         }
 
         public async Task<SessionHistoryPageDto> FetchSessionMessagesAsync(string sessionId, string? before = null)
@@ -566,7 +551,7 @@ namespace OmniKey.Windows
             using var resp = await Http.SendAsync(req);
             await EnsureSuccessAsync(resp);
             using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
-            var page = new SessionHistoryPageDto { Messages = ParseSessionHistoryEntries(doc.RootElement) };
+            var page = new SessionHistoryPageDto { Messages = SessionHistory.Parse(doc.RootElement) };
             if (doc.RootElement.TryGetProperty("pageInfo", out var info))
             {
                 page.HasMoreBefore = info.TryGetProperty("hasMoreBefore", out var more) && more.GetBoolean();
@@ -755,40 +740,6 @@ namespace OmniKey.Windows
             Instructions = el.TryGetProperty("instructions", out var ins) ? ins.GetString() ?? "" : "",
             IsDefault    = el.TryGetProperty("isDefault", out var def) && def.GetBoolean()
         };
-
-        private static List<SessionHistoryEntryDto> ParseSessionHistoryEntries(JsonElement root)
-        {
-            var messages = new List<SessionHistoryEntryDto>();
-            if (!root.TryGetProperty("messages", out var arr) || arr.ValueKind != JsonValueKind.Array) return messages;
-            foreach (var el in arr.EnumerateArray())
-                messages.Add(new SessionHistoryEntryDto {
-                    Id = el.TryGetProperty("id", out var id) ? id.GetString() ?? "" : "",
-                    Role = el.TryGetProperty("role", out var role) ? role.GetString() ?? "" : "",
-                    Text = el.TryGetProperty("text", out var text) ? text.GetString() ?? "" : "",
-                    Blocks = ParseSessionHistoryBlocks(el),
-                });
-            return messages;
-        }
-
-        private static List<SessionHistoryBlockDto>? ParseSessionHistoryBlocks(JsonElement el)
-        {
-            if (!el.TryGetProperty("blocks", out var arr) || arr.ValueKind != JsonValueKind.Array)
-                return null;
-
-            var blocks = new List<SessionHistoryBlockDto>();
-            foreach (var block in arr.EnumerateArray())
-            {
-                blocks.Add(new SessionHistoryBlockDto
-                {
-                    Kind = block.TryGetProperty("kind", out var kind) ? kind.GetString() ?? "" : "",
-                    Text = block.TryGetProperty("text", out var text) ? text.GetString() ?? "" : "",
-                    SessionDiff = block.TryGetProperty("sessionDiff", out var diff)
-                        ? JsonSerializer.Deserialize<SavedSessionDiff>(diff.GetRawText(), new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) : null,
-                });
-            }
-
-            return blocks;
-        }
 
         private static AIProviderMutationResponse ParseAIProviderMutation(string body)
         {

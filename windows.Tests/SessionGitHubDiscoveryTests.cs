@@ -23,7 +23,7 @@ public sealed class SessionGitHubDiscoveryTests
             }
             Git("init");
             Git("remote", "add", "origin", "https://github.com/owner/repo.git");
-            var messages = new[] { new ChatMessage { Text = parent + "\n" + repo + " is the workspace.\nhttps://github.com/owner/repo/pull/99999999999999999 https://github.com/owner/repo/pull/96 https://github.com/owner/repo/pull/97 https://github.com/owner/repo/pull/96 https://github.com/other/repo/pull/98" } };
+            var messages = new[] { ChatMessage.User(parent + "\n" + repo + " is the workspace.\nhttps://github.com/owner/repo/pull/99999999999999999 https://github.com/owner/repo/pull/96 https://github.com/owner/repo/pull/97 https://github.com/owner/repo/pull/96 https://github.com/other/repo/pull/98") };
             var info = await SessionGitHubDiscovery.DiscoverAsync(messages);
             Assert.NotNull(info);
             Assert.Equal("owner/repo", info.Repository);

@@ -23,6 +23,7 @@ namespace OmniKey.Windows.Skills
         Failure,
         /// <summary>Intermediate agent text.</summary>
         AgentText,
+        ToolOutput,
         /// <summary>Steering acknowledgement in
         /// <see cref="AgentFrameAction.Steering"/>. Never executes or ends
         /// the turn.</summary>
@@ -51,6 +52,7 @@ namespace OmniKey.Windows.Skills
             var msg = Decode(raw);
             if (msg is null) return new(AgentFrameKind.Ignored);
 
+            if (msg.internal_instruction == true) return new(AgentFrameKind.Ignored, msg);
             string content = msg.content ?? "";
 
             // Steering acknowledgement: routed to its pending send by id. Its
@@ -61,22 +63,35 @@ namespace OmniKey.Windows.Skills
             if (msg.is_image_rendering == true) return new(AgentFrameKind.ImageRendering, msg, content);
             if (msg.is_mcp_call == true) return new(AgentFrameKind.McpCall, msg, content);
 
+            if (msg.sender is not (null or "agent")) return new(AgentFrameKind.Ignored, msg);
+
+            bool toolOutput = msg.is_terminal_output || msg.activity_phase is "completed" or "failed";
+            if (toolOutput) return new(AgentFrameKind.ToolOutput, msg, content.Trim());
+
             string? final = AgentRunner.ExtractFinalAnswer(content);
-            if (msg.is_error && (final is not null || (!msg.is_terminal_output && msg.activity_id is null)))
+            if (msg.is_error && msg.activity_id is null && msg.activity_phase is null)
                 return new(AgentFrameKind.Failure, msg, AgentFailureText.Sanitize(final ?? content));
-            if (final is not null) return new(AgentFrameKind.FinalAnswer, msg, final);
 
-            string? script = AgentRunner.ExtractShellScript(content);
-            if (script is not null) return new(AgentFrameKind.ShellScript, msg, script);
+            if (msg.activity_id is null && msg.activity_phase is null && ProgressMilestoneText.IsProgressOnly(content))
+                return ProgressMilestoneText.TrySanitize(content, out var tagged)
+                    ? new(AgentFrameKind.AgentText, msg, content, $"<progress_summary>{tagged}</progress_summary>")
+                    : new(AgentFrameKind.Ignored, msg);
 
-            string displayText = !content.TrimStart().StartsWith("[terminal ", StringComparison.OrdinalIgnoreCase) && ProgressMilestoneText.TrySanitizeReasoning(content, out string progress)
-                ? $"<progress_summary>{progress}</progress_summary>"
-                : AgentRunner.CleanDisplayText(content);
-            string? display = !string.IsNullOrWhiteSpace(displayText) &&
-                              !displayText.StartsWith("[terminal ", StringComparison.OrdinalIgnoreCase)
-                ? displayText
-                : null;
-            return new(AgentFrameKind.AgentText, msg, content, display);
+            if (final is not null && msg.activity_id is null && msg.activity_phase is null)
+                return new(AgentFrameKind.FinalAnswer, msg, final);
+
+            string? script = msg.is_error ? null : AgentRunner.ExtractShellScript(content);
+            if (script is not null) return new(AgentFrameKind.ShellScript, msg, script,
+                ProgressMilestoneText.TrySanitize(content, out var shellProgress) ? $"<progress_summary>{shellProgress}</progress_summary>" : null);
+
+            if (msg.is_error || msg.activity_id is not null || msg.activity_phase is not null)
+                return new(AgentFrameKind.ToolOutput, msg, content.Trim());
+
+            // Old daemons also send plain public summaries without a sender.
+            // Only the unflagged agent frame is the public-progress channel.
+            if (!ProgressMilestoneText.TrySanitizeReasoning(content, out string progress))
+                return new(AgentFrameKind.Ignored, msg);
+            return new(AgentFrameKind.AgentText, msg, content, $"<progress_summary>{progress}</progress_summary>");
         }
 
         private static AgentRunner.AgentMessage? Decode(string raw)

@@ -64,6 +64,10 @@ namespace OmniKey.Windows
             public bool? is_steering { get; set; }
             [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             public string? activity_id { get; set; }
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public string? activity_phase { get; set; }
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public bool? internal_instruction { get; set; }
             public string platform { get; set; } = "windows";
             // Project group selected in the composer. Sent on the initial
             // outbound message; the backend stamps the new session with it
