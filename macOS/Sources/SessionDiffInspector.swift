@@ -197,21 +197,6 @@ final class SessionDiffInspectorModel: ObservableObject {
 
     @Published private(set) var isUpdating = false
     @Published private(set) var updateError: String?
-    private struct FetchedCounts {
-        let additions: Int?
-        let deletions: Int?
-    }
-    @Published private var fetchedCounts: FetchedCounts?
-    private var countsIdentity: String?
-
-    func backfilled(_ selection: SessionDiffSelection) -> SavedSessionDiff {
-        var diff = selection.diff
-        guard countsIdentity == selection.sessionId + ":" + diff.id else { return diff }
-        if diff.additions == nil { diff.additions = fetchedCounts?.additions.flatMap { $0 >= 0 ? $0 : nil } }
-        if diff.deletions == nil { diff.deletions = fetchedCounts?.deletions.flatMap { $0 >= 0 ? $0 : nil } }
-        return diff
-    }
-
     private var sourceID: String?
     private var previewStyle: String?
     private var queuedPreview: (String, LiveTurnDiff, SessionDiffTheme, SessionDiffLayout)?
@@ -236,8 +221,6 @@ final class SessionDiffInspectorModel: ObservableObject {
             task?.cancel()
             generation += 1
             loadedKey = nil
-            fetchedCounts = nil
-            countsIdentity = nil
             phase = .failed("The changes snapshot is incomplete and cannot be displayed.")
             return
         }
@@ -253,19 +236,16 @@ final class SessionDiffInspectorModel: ObservableObject {
         if case .loaded = phase {
             if sourceID != identity && !preserveContent { phase = .loading }
         } else { phase = .loading }
-        if countsIdentity != identity { fetchedCounts = nil; countsIdentity = nil }
         sourceID = identity
         isUpdating = true
         updateError = nil
         let fetcher = self.fetcher
         task = Task { [weak self] in
             let outcome: Phase
-            var responseCounts: FetchedCounts?
             do {
                 let body = try await fetcher.fetch(
                     sessionId: selection.sessionId, diffId: selection.diff.id, theme: theme, layout: layout
                 )
-                if body.id == selection.diff.id { responseCounts = FetchedCounts(additions: body.additions, deletions: body.deletions) }
                 outcome = body.id == selection.diff.id
                     ? .loaded(SessionDiffHTMLDocument.prepare(body.html))
                     : .failed(SessionDiffFetchError.mismatchedSnapshot.localizedDescription)
@@ -278,10 +258,6 @@ final class SessionDiffInspectorModel: ObservableObject {
             }
             guard let self, !Task.isCancelled, self.generation == current else { return }
             self.isUpdating = false
-            if let responseCounts {
-                self.fetchedCounts = responseCounts
-                self.countsIdentity = identity
-            }
             if case .failed(let message) = outcome, case .loaded = self.phase { self.updateError = message }
             else { self.phase = outcome }
         }
@@ -291,8 +267,6 @@ final class SessionDiffInspectorModel: ObservableObject {
         let key = "\(sessionId):\(diff.turnID):\(diff.revision):\(theme):\(layout)"
         guard force || key != loadedKey else { return }
         let identity = sessionId + ":" + diff.turnID
-        fetchedCounts = nil
-        countsIdentity = nil
         let style = "\(theme):\(layout)"
         if sourceID == identity, previewStyle == style, isUpdating {
             // Finish the current render, then consume only the newest queued
@@ -346,8 +320,6 @@ final class SessionDiffInspectorModel: ObservableObject {
         generation += 1
         loadedKey = nil
         sourceID = nil
-        fetchedCounts = nil
-        countsIdentity = nil
         isUpdating = false
         updateError = nil
         phase = .idle
@@ -587,20 +559,14 @@ struct ChangesInspectorView: View {
     @State private var documentIdentity = ""
     @State private var filter = ""
     private var theme: SessionDiffTheme { SessionDiffTheme(colorScheme) }
-    private var displayedSource: ChangesInspectorSource {
-        if case .saved(let selection) = source {
-            return .saved(SessionDiffSelection(sessionId: selection.sessionId, diff: inspector.backfilled(selection)))
-        }
-        return source
-    }
 
     var body: some View {
         VStack(spacing: 0) {
-            ChangesDrawerHeader(files: displayedSource.counts.files, additions: displayedSource.counts.additions,
-                deletions: displayedSource.counts.deletions, isUpdating: inspector.isUpdating,
+            ChangesDrawerHeader(files: source.counts.files, additions: source.counts.additions,
+                deletions: source.counts.deletions, isUpdating: inspector.isUpdating,
                 layout: $layout, filter: $filter, expand: { disclosureCommand = abs(disclosureCommand) + 1 },
                 collapse: { disclosureCommand = -(abs(disclosureCommand) + 1) }, close: model.closeSessionDiff,
-                presentation: displayedSource.presentation)
+                presentation: source.presentation)
             Divider()
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
             if let error = inspector.updateError {

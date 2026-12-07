@@ -713,7 +713,7 @@ creates such payloads any more.
 `git_diff_context.turn_id` / `tool_call_id` correlation and the recovery `onUsage` accounting
 path are gone. Normal provider usage accounting is unchanged.
 
-## Native viewer refresh and compatibility
+## Windows viewer refresh and compatibility
 
 Windows fetches valid saved snapshots even when filesystem coverage is partial,
 late, or unavailable for some roots. Coverage is a disclosure, not proof that a
@@ -734,16 +734,12 @@ downloads are disabled; fixed host-owned scripts manage native viewing behavior.
 
 Windows response streaming is bounded to `6 * 16 MiB + 64 KiB`, allowing worst-case
 JSON escaping of the renderer's existing 16 MiB HTML bound plus envelope. Decoded
-HTML independently remains capped at 16 MiB. This accepts responses supported by
-the macOS 20 MiB transport cap, including 17–18 MB JSON documents, without changing
-the backend contract or removing resource bounds. Both native count consumers use
-`additions` / `deletions`. macOS uses authenticated fetched counts only to fill
-missing legacy-summary counts, scoped to the selected session/snapshot; it never
-overrides counts already present in the summary.
+HTML independently remains capped at 16 MiB, including support for 17–18 MB JSON
+responses without changing the backend contract or removing resource bounds. The
+Windows response reader uses the backend's `additions` / `deletions` fields.
 
 `windows.SmokeTests/DiffRegressionSmoke.cs` exercises real loopback HTTP and WebView2
 for partial saved history, gated/delayed preview responses, source-switch isolation,
 reading-state refresh, added/removed files, filtered completion, nonzero counts,
 18 MB JSON, streamed overflow rejection, reopened layout and open-view theme changes.
-It does not contact a production daemon or use production credentials. macOS count
-backfill and stale-result tests are in `ChangesDrawerTests.swift` and require macOS.
+It does not contact a production daemon or use production credentials.
