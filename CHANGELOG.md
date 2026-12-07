@@ -1,5 +1,19 @@
 # Changelog
 
+## macOS 1.9.31 · CLI/API 1.8.32 - 2026-12-07
+
+### Improved
+- Keep the running tool dropdown below progress summaries, with a compact one-line command preview.
+- Omit sensitive arguments from previews without replacing the command with a sensitive-content marker.
+
+### Fixed
+- Keep tool lifecycle state accurate when progress summaries arrive between tool start and completion.
+- Recover from Anthropic models rejecting forced tool selection, preserving progress reporting and continuing the agent run.
+- Filter quoted credential options, escaped JSON request bodies, and multiline secrets from compact previews.
+
+### Release
+- macOS build 93; CLI and API 1.8.32. Windows version unchanged.
+
 ## Windows 1.22.6 - 2026-12-07
 
 ### Fixed
