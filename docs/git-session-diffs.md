@@ -712,3 +712,17 @@ creates such payloads any more.
 (`validateDiffRecoveryEvidence`, `validateGitRecoveryResponse`), `phase: "recover"`, the
 `git_diff_context.turn_id` / `tool_call_id` correlation and the recovery `onUsage` accounting
 path are gone. Normal provider usage accounting is unchanged.
+
+## macOS legacy viewer count backfill
+
+The macOS inspector fills missing legacy saved-summary addition/deletion totals
+from the authenticated viewer response. Fetched totals are scoped to the selected
+session and immutable snapshot, do not override totals already stored in the
+summary, and are cleared on selection changes, preview transitions and reset.
+Late responses cannot backfill another selected snapshot. Only counts are retained
+for backfill, not a second copy of rendered HTML.
+
+`SavedDiffCountBackfillTests` in `macOS/Tests/OmniKeyAITests/ChangesDrawerTests.swift`
+covers missing totals, existing-summary precedence, cross-session isolation,
+reset and delayed stale responses. These tests require the macOS Swift/AppKit
+runtime; source inspection on Windows is not a substitute for executing them.
