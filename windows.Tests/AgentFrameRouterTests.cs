@@ -110,7 +110,7 @@ namespace OmniKey.Windows.Tests
         {
             string frame = Msg("Tool option is unavailable.", ",\"activity_id\":\"tool-1\"")
                 .Replace("\"is_error\":false", "\"is_error\":true");
-            Assert.Equal(AgentFrameKind.AgentText, AgentFrameRouter.ForChat(frame, new SkillStatusTracker()).Kind);
+            Assert.Equal(AgentFrameKind.ToolOutput, AgentFrameRouter.ForChat(frame, new SkillStatusTracker()).Kind);
         }
 
         [Fact]
@@ -129,7 +129,7 @@ namespace OmniKey.Windows.Tests
 
             var text = AgentFrameRouter.ForChat(Msg("Thinking about it"), t);
             Assert.Equal(AgentFrameKind.AgentText, text.Kind);
-            Assert.Contains("Thinking about it", text.Display);
+            Assert.Equal("<progress_summary>Thinking about it</progress_summary>", text.Display);
 
             // Steering acks are routed (never a final/shell), including rejections.
             var ack = AgentFrameRouter.ForChat(Msg("<final_answer>ack</final_answer><shell_script>whoami</shell_script>", ",\"is_steering\":true,\"steering_id\":\"st-1\",\"steering_status\":\"rejected\""), t);

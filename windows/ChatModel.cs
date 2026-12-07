@@ -12,97 +12,6 @@ using OmniKey.Windows.Diffs;
 
 namespace OmniKey.Windows
 {
-    internal enum ChatMessageRole
-    {
-        User,
-        Assistant,
-        System
-    }
-
-    internal enum ChatBlockKind
-    {
-        AgentReasoning,
-        ShellCommand,
-        TerminalOutput,
-        WebCall,
-        McpCall,
-        ImageRendering,
-        SessionDiff,
-        LiveDiff,
-        FinalAnswer
-    }
-
-    internal sealed class ChatBlock
-    {
-        /// <summary>Per-block display cap for non-final-answer text. Long
-        /// terminal dumps were stalling the WPF render loop and causing a
-        /// visible type lag in the composer; we trim at the model boundary
-        /// so every consumer (live stream, history hydration) is covered
-        /// while the full text is still sent back to the agent in
-        /// <see cref="ChatSessionRunner"/>.</summary>
-        public const int MaxDisplayChars = 2000;
-
-        public Guid Id { get; } = Guid.NewGuid();
-        public ChatBlockKind Kind { get; }
-        public string Text { get; set; }
-        public SavedSessionDiff? SessionDiff { get; }
-        public LiveTurnDiff? LiveDiff { get; }
-
-        public ChatBlock(ChatBlockKind kind, string text, SavedSessionDiff? sessionDiff = null, LiveTurnDiff? liveDiff = null)
-        {
-            Kind = kind;
-            SessionDiff = sessionDiff;
-            LiveDiff = liveDiff;
-            Text = kind is ChatBlockKind.FinalAnswer or ChatBlockKind.SessionDiff ? text : TruncateForDisplay(text);
-        }
-
-        private static string TruncateForDisplay(string text)
-        {
-            if (string.IsNullOrEmpty(text) || text.Length <= MaxDisplayChars) return text;
-            return text.Substring(0, MaxDisplayChars) + "\n…[truncated]";
-        }
-    }
-
-    internal sealed class ChatMessage : ISteeringBubble
-    {
-        public Guid Id { get; } = Guid.NewGuid();
-        public string? PersistedId { get; private set; }
-        public ChatMessageRole Role { get; }
-        public string Text { get; set; }
-        public List<ChatBlock> Blocks { get; set; }
-        public bool IsSteering { get; }
-
-        /// <summary>Set when a steering update was not applied (rejected, not
-        /// delivered, or the task ended first). Live-only; the bubble is kept
-        /// so its text is never lost.</summary>
-        public string? SteeringFailureReason { get; set; }
-
-        /// <summary>Live acknowledgement state of a steering bubble. Only
-        /// <see cref="SteeringBubbleState.Applied"/> may look accepted.</summary>
-        public SteeringBubbleState SteeringState { get; set; } = SteeringBubbleState.Pending;
-
-        /// <summary>No acknowledgement within the deadline; it may still apply.</summary>
-        public bool SteeringUnconfirmed { get; set; }
-
-        private ChatMessage(
-            ChatMessageRole role,
-            string text,
-            List<ChatBlock>? blocks = null,
-            bool isSteering = false)
-        {
-            Role = role;
-            Text = text;
-            Blocks = blocks ?? new List<ChatBlock>();
-            IsSteering = isSteering;
-        }
-
-        public static ChatMessage User(string text, bool isSteering = false) =>
-            new(ChatMessageRole.User, text, isSteering: isSteering);
-        public static ChatMessage Assistant() => new(ChatMessageRole.Assistant, "");
-        public static ChatMessage System(string text) => new(ChatMessageRole.System, text);
-        public ChatMessage WithPersistedId(string? id) { PersistedId = string.IsNullOrWhiteSpace(id) ? null : id; return this; }
-    }
-
     internal sealed class ChatSessionState
     {
         public List<ChatMessage> Messages { get; set; } = new();
@@ -111,6 +20,9 @@ namespace OmniKey.Windows
         public bool HasMoreBefore { get; set; }
         public string? OldestCursor { get; set; }
         public int HistoryGeneration { get; set; }
+        public int OlderHistoryGeneration { get; set; }
+        // Brief persistence grace only; repeated reopens must eventually adopt remote history.
+        public DateTime PreserveLocalUntilUtc { get; set; }
         public bool IsLoadingOlder { get; set; }
         public string? OlderHistoryError { get; set; }
         public bool IsRunning { get; set; }
@@ -762,6 +674,9 @@ namespace OmniKey.Windows
             sessionSt.Steering.BeginTurn(turnRoot);
             sessionSt.LiveDiff = null;
             sessionSt.IsRunning = true;
+            sessionSt.HistoryGeneration++;
+            sessionSt.PreserveLocalUntilUtc = DateTime.UtcNow.AddSeconds(15);
+            IsLoadingSessionHistory = false;
 
             Messages = new List<ChatMessage>(sessionSt.Messages);
             TrimmedOlderMessageCount = sessionSt.TrimmedOlderMessageCount;
@@ -826,6 +741,7 @@ namespace OmniKey.Windows
                     endTurnSteering(sessionSt, turnRoot,
                         "The task finished before this update was applied. Send it again as a follow-up.");
                     sessionSt.IsRunning = false;
+                    sessionSt.PreserveLocalUntilUtc = DateTime.UtcNow.AddSeconds(15);
                     sessionSt.RunHandle = null;
                     if (ReferenceEquals(_states.GetValueOrDefault(activeStateKey), sessionSt))
                         IsRunning = false;
@@ -847,9 +763,10 @@ namespace OmniKey.Windows
                 {
                     if (!sessionSt.Steering.IsTurn(turnRoot))
                         return;
-                    appendBlock(new ChatBlock(ChatBlockKind.FinalAnswer, $"**Error:** {error.Message}"), sessionSt);
+                    appendBlock(new ChatBlock(ChatBlockKind.FinalAnswer, $"**Error:** {error.Message}") { IsLocalError = true }, sessionSt);
                     endTurnSteering(sessionSt, turnRoot, "The task ended before this update was applied.");
                     sessionSt.IsRunning = false;
+                    sessionSt.PreserveLocalUntilUtc = DateTime.UtcNow.AddSeconds(15);
                     sessionSt.RunHandle = null;
                     if (ReferenceEquals(_states.GetValueOrDefault(activeStateKey), sessionSt))
                         IsRunning = false;
@@ -1064,6 +981,7 @@ namespace OmniKey.Windows
             state.RunHandle?.Cancel();
             rejectSteering(state, state.Steering.EndTurn(), "The task was stopped before this update was applied.");
             state.IsRunning = false;
+            state.PreserveLocalUntilUtc = DateTime.UtcNow.AddSeconds(15);
             state.RunHandle = null;
             IsRunning = false;
             NotifyStateChanged();
@@ -1193,11 +1111,17 @@ namespace OmniKey.Windows
 
         private async Task LoadSessionHistoryAsync(string sessionId)
         {
+            var requestedState = sessionState(sessionId);
+            int generation = ++requestedState.HistoryGeneration;
+            bool IsCurrentRequest() => ActiveSessionId == sessionId &&
+                ReferenceEquals(_states.GetValueOrDefault(sessionId), requestedState) &&
+                SessionHistory.CanApplySnapshot(generation, requestedState.HistoryGeneration, requestedState.IsRunning);
+
             if (!await EnsureSubscriptionReadyAsync())
             {
                 RunOnUi(() =>
                 {
-                    if (ActiveSessionId != sessionId) return;
+                    if (!IsCurrentRequest()) return;
                     IsLoadingSessionHistory = false;
                     LastErrorMessage = "Sign in to load this chat history.";
                     NotifyStateChanged();
@@ -1208,23 +1132,27 @@ namespace OmniKey.Windows
             try
             {
                 var page = await _apiClient.FetchSessionMessagesAsync(sessionId);
-                var visible = HydrateTranscript(page.Messages);
+                var visible = SessionHistory.HydrateTranscript(page.Messages);
 
                 RunOnUi(() =>
                 {
-                    if (ActiveSessionId != sessionId) return;
-
-                    var state = sessionState(sessionId);
-                    state.HistoryGeneration++;
+                    if (!IsCurrentRequest()) return;
+                    var state = requestedState;
+                    visible = SessionHistory.ReconcileLatest(visible, state.Messages, DateTime.UtcNow < state.PreserveLocalUntilUtc);
+                    bool keptLocal = ReferenceEquals(visible, state.Messages);
                     state.Messages = visible;
-                    state.TrimmedOlderMessageCount = 0;
-                    state.HasMoreBefore = page.HasMoreBefore;
-                    state.OldestCursor = page.StartCursor;
+                    if (!keptLocal)
+                    {
+                        state.OlderHistoryGeneration++;
+                        state.TrimmedOlderMessageCount = 0;
+                        state.HasMoreBefore = page.HasMoreBefore;
+                        state.OldestCursor = page.StartCursor;
+                    }
                     state.OlderHistoryError = null;
 
                     Messages = new List<ChatMessage>(visible);
-                    TrimmedOlderMessageCount = 0;
-                    HasMoreHistory = page.HasMoreBefore;
+                    TrimmedOlderMessageCount = state.TrimmedOlderMessageCount;
+                    HasMoreHistory = state.HasMoreBefore;
                     OlderHistoryError = null;
                     IsLoadingSessionHistory = false;
                     NotifyStateChanged();
@@ -1234,7 +1162,7 @@ namespace OmniKey.Windows
             {
                 RunOnUi(() =>
                 {
-                    if (ActiveSessionId != sessionId) return;
+                    if (!IsCurrentRequest()) return;
                     IsLoadingSessionHistory = false;
                     LastErrorMessage = "Couldn't load this chat history.";
                     if (!string.IsNullOrWhiteSpace(ex.Message))
@@ -1452,7 +1380,7 @@ namespace OmniKey.Windows
             if (ActiveSessionId is not { Length: > 0 } sessionId) return;
             var state = sessionState(sessionId);
             if (!state.HasMoreBefore || state.IsLoadingOlder || string.IsNullOrWhiteSpace(state.OldestCursor)) return;
-            int generation = state.HistoryGeneration;
+            int generation = state.OlderHistoryGeneration;
             string cursor = state.OldestCursor;
             state.IsLoadingOlder = true;
             state.OlderHistoryError = null;
@@ -1462,18 +1390,16 @@ namespace OmniKey.Windows
             try
             {
                 var page = await _apiClient.FetchSessionMessagesAsync(sessionId, cursor);
-                var older = HydrateTranscript(page.Messages);
+                var older = SessionHistory.HydrateTranscript(page.Messages);
                 RunOnUi(() =>
                 {
                     state.IsLoadingOlder = false;
-                    if (state.HistoryGeneration != generation)
+                    if (state.OlderHistoryGeneration != generation)
                     {
                         if (ActiveSessionId == sessionId) { IsLoadingOlderHistory = false; NotifyStateChanged(); }
                         return;
                     }
-                    var known = new HashSet<string>(state.Messages.Select(m => m.PersistedId).OfType<string>(), StringComparer.Ordinal);
-                    older = older.Where(m => m.PersistedId is null || known.Add(m.PersistedId)).ToList();
-                    state.Messages.InsertRange(0, older);
+                    state.Messages = SessionHistory.PrependOlder(older, state.Messages);
                     state.HasMoreBefore = page.HasMoreBefore;
                     state.OldestCursor = page.StartCursor;
                     state.OlderHistoryError = null;
@@ -1499,106 +1425,6 @@ namespace OmniKey.Windows
             }
         }
 
-        private static List<ChatMessage> HydrateTranscript(List<SessionHistoryEntryDto> entries)
-        {
-            if (entries.Any(e => e.Blocks is { Count: > 0 }))
-            {
-                return entries
-                    .Select(entry =>
-                    {
-                        if (entry.Role.Equals("user", StringComparison.OrdinalIgnoreCase))
-                            return ChatMessage.User(entry.Text).WithPersistedId(entry.Id);
-
-                        if (!entry.Role.Equals("assistant", StringComparison.OrdinalIgnoreCase))
-                            return null;
-
-                        var message = ChatMessage.Assistant();
-                        foreach (var block in entry.Blocks ?? new List<SessionHistoryBlockDto>())
-                        {
-                            if (BlockKindFromString(block.Kind) is not { } kind) continue;
-
-                            // Strip stray <final_answer>…</final_answer> wrappers that
-                            // the API sometimes embeds inside hydrated block text.
-                            // For FinalAnswer blocks, extract the inner text; for
-                            // everything else, scrub any control tags so the chat
-                            // doesn't render literal XML.
-                            string text = block.Text ?? string.Empty;
-                            text = kind == ChatBlockKind.FinalAnswer
-                                ? (AgentRunner.ExtractFinalAnswer(text) ?? AgentRunner.CleanDisplayText(text))
-                                : AgentRunner.CleanDisplayText(text);
-
-                            if (block.SessionDiff is { IsViewable: true } diff)
-                                message.Blocks.Add(new ChatBlock(ChatBlockKind.SessionDiff, "", diff));
-                            if (string.IsNullOrWhiteSpace(text)) continue;
-                            message.Blocks.Add(new ChatBlock(kind, text));
-                        }
-
-                        return message.Blocks.Count == 0 ? null : message.WithPersistedId(entry.Id);
-                    })
-                    .Where(m => m != null)
-                    .Cast<ChatMessage>()
-                    .ToList();
-            }
-
-            var result = new List<ChatMessage>();
-            var pendingAssistantTexts = new List<string>();
-
-            void FlushAssistant()
-            {
-                string? text = pendingAssistantTexts
-                    .AsEnumerable()
-                    .Reverse()
-                    .Select(HistoryAssistantDisplayText)
-                    .FirstOrDefault(t => !string.IsNullOrWhiteSpace(t));
-
-                pendingAssistantTexts.Clear();
-                if (string.IsNullOrWhiteSpace(text))
-                    return;
-
-                var message = ChatMessage.Assistant();
-                message.Blocks.Add(new ChatBlock(ChatBlockKind.FinalAnswer, text));
-                result.Add(message);
-            }
-
-            foreach (var entry in entries)
-            {
-                if (entry.Role.Equals("user", StringComparison.OrdinalIgnoreCase))
-                {
-                    FlushAssistant();
-                    result.Add(ChatMessage.User(entry.Text).WithPersistedId(entry.Id));
-                }
-                else if (entry.Role.Equals("assistant", StringComparison.OrdinalIgnoreCase))
-                {
-                    pendingAssistantTexts.Add(entry.Text);
-                }
-            }
-
-            FlushAssistant();
-            return result;
-        }
-
-        private static string? HistoryAssistantDisplayText(string raw)
-        {
-            string cleaned = (AgentRunner.ExtractFinalAnswer(raw) ?? AgentRunner.CleanDisplayText(raw)).Trim();
-            if (cleaned.Length == 0) return null;
-            if (cleaned == "[shell command]") return null;
-            if (cleaned.StartsWith("[terminal ", StringComparison.OrdinalIgnoreCase)) return null;
-            return cleaned;
-        }
-
-        private static ChatBlockKind? BlockKindFromString(string value) =>
-            value switch
-            {
-                "agentReasoning" => ChatBlockKind.AgentReasoning,
-                "shellCommand" => ChatBlockKind.ShellCommand,
-                "terminalOutput" => ChatBlockKind.TerminalOutput,
-                "webCall" => ChatBlockKind.WebCall,
-                "mcpCall" => ChatBlockKind.McpCall,
-                "imageRendering" => ChatBlockKind.ImageRendering,
-                "finalAnswer" => ChatBlockKind.FinalAnswer,
-                "liveDiff" => ChatBlockKind.LiveDiff,
-                _ => null
-            };
 
         private static async Task<bool> EnsureSubscriptionReadyAsync()
         {

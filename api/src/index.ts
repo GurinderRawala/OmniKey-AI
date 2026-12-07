@@ -208,7 +208,7 @@ app.get('/macos/appcast', (req, res) => {
 // ── Windows distribution endpoints ───────────────────────────────────────────
 // These should match the values in windows/OmniKey.Windows.csproj
 // <Version> and windows/build_release_zip.ps1 $APP_VERSION.
-const WIN_VERSION = '1.22.5';
+const WIN_VERSION = '1.22.6';
 const WIN_ZIP_FILENAME = 'OmniKeyAI-windows-win-x64.zip';
 const WIN_ZIP_PATH = path.join(process.cwd(), 'windows', WIN_ZIP_FILENAME);
 
@@ -261,9 +261,9 @@ app.get('/windows/update', (req, res) => {
     releaseNotes: [
       `What's new in ${WIN_VERSION}`,
       ``,
-      `- See cached input, cache writes, uncached input and reasoning tokens in the refreshed Usage dashboard.`,
-      `- Closing the window shows a compact, themed tray notification with readable text and Show More guidance.`,
-      `- CLI/API 1.8.29 fixes reasoning-token accounting, helper metering and transactional usage recovery.`,
+      `- Show agent progress milestones separately from tool activity and final answers.`,
+      `- Preserve progress, answers, terminal output and diff cards when reopening chat and job history.`,
+      `- Hide internal recovery instructions and prevent stale history from overwriting newer live messages.`,
     ].join('\n'),
   });
 });

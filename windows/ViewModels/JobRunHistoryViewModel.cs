@@ -290,40 +290,16 @@ namespace OmniKey.Windows.ViewModels
                 return;
             }
 
-            var userMessages = messages
-                .Where(m => string.Equals(m.Role, "user", StringComparison.OrdinalIgnoreCase))
+            var hydrated = SessionHistory.HydrateTranscript(messages.ToList());
+            var userMessages = hydrated
+                .Where(m => m.Role == ChatMessageRole.User)
                 .Select(m => m.Text)
                 .Where(t => !string.IsNullOrWhiteSpace(t))
                 .ToList();
 
-            var assistantMessages = messages
-                .Where(m => string.Equals(m.Role, "assistant", StringComparison.OrdinalIgnoreCase))
-                .Select(m => m.Text)
-                .Where(t => !string.IsNullOrWhiteSpace(t))
-                .ToList();
-
-            int finalAnswerIndex = -1;
-            string? finalAnswer = null;
-            for (int i = assistantMessages.Count - 1; i >= 0; i--)
-            {
-                var extracted = ExtractFinalAnswer(assistantMessages[i]);
-                if (!string.IsNullOrWhiteSpace(extracted))
-                {
-                    finalAnswer = extracted!.Trim();
-                    finalAnswerIndex = i;
-                    break;
-                }
-            }
-            if (finalAnswer == null && assistantMessages.Count > 0)
-            {
-                // Fallback: extractor saw no tags. Still strip any stray
-                // wrapper text (truncated responses sometimes have an
-                // opening <final_answer> without a closing tag).
-                finalAnswer = StripFinalAnswerTags(assistantMessages[^1]).Trim();
-                finalAnswerIndex = assistantMessages.Count - 1;
-            }
-
-            FinalAnswer = string.IsNullOrWhiteSpace(finalAnswer) ? null : finalAnswer;
+            var blocks = hydrated.SelectMany(m => m.Blocks).ToList();
+            var final = blocks.LastOrDefault(b => b.Kind == ChatBlockKind.FinalAnswer);
+            FinalAnswer = final is null ? null : (ExtractFinalAnswer(final.Text) ?? StripFinalAnswerTags(final.Text)).Trim();
 
             var greenBrush = (Brush)System.Windows.Application.Current.Resources["Nord.AccentGreenBrush"];
             var blueBrush = (Brush)System.Windows.Application.Current.Resources["Nord.AccentBlueBrush"];
@@ -346,19 +322,16 @@ namespace OmniKey.Windows.ViewModels
             {
                 TranscriptSections.Add(new TranscriptSection
                 {
-                    Header = "Job Prompt",
+                    Header = userMessages.Count == 1 ? "Job Prompt" : "User Messages",
                     HeaderSymbol = "TextBulletList24",
                     HeaderBrush = blueBrush,
-                    Body = StripFinalAnswerTags(userMessages[0]),
+                    Body = string.Join("\n\n", userMessages),
                 });
             }
 
-            var reasoning = new List<string>(assistantMessages.Count);
-            for (int i = 0; i < assistantMessages.Count; i++)
-            {
-                if (i == finalAnswerIndex) continue;
-                reasoning.Add(StripFinalAnswerTags(assistantMessages[i]));
-            }
+            var reasoning = blocks.Where(b => b.Kind == ChatBlockKind.AgentReasoning)
+                .Select(b => ProgressMilestoneText.TrySanitizeReasoning(b.Text, out var progress) ? progress : "")
+                .Where(t => t.Length != 0).ToList();
 
             if (reasoning.Count > 0)
             {
@@ -370,18 +343,20 @@ namespace OmniKey.Windows.ViewModels
                 }
                 TranscriptSections.Add(new TranscriptSection
                 {
-                    Header = "Agent Reasoning",
+                    Header = "Agent Progress",
                     HeaderSymbol = "BrainCircuit24",
                     HeaderBrush = purpleBrush,
                     Body = sb.ToString(),
                 });
             }
 
-            if (userMessages.Count > 1)
+            var toolOutput = blocks.Where(b => b.Kind is ChatBlockKind.TerminalOutput or ChatBlockKind.ShellCommand or ChatBlockKind.McpCall or ChatBlockKind.WebCall or ChatBlockKind.ImageRendering or ChatBlockKind.GenericTool)
+                .Select(b => b.Text).ToList();
+            if (toolOutput.Count > 0)
             {
                 var sb = new System.Text.StringBuilder();
                 bool first = true;
-                foreach (var output in userMessages.Skip(1))
+                foreach (var output in toolOutput)
                 {
                     if (!first) sb.AppendLine().AppendLine();
                     sb.Append(StripFinalAnswerTags(output));

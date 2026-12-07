@@ -1501,6 +1501,7 @@ namespace OmniKey.Windows.ViewModels
             ChatBlockKind.TerminalOutput => "Output",
             ChatBlockKind.WebCall => "Web Search",
             ChatBlockKind.McpCall => "MCP Call",
+            ChatBlockKind.GenericTool => "Tool activity",
             ChatBlockKind.ImageRendering => "Image",
             ChatBlockKind.SessionDiff => "Changes",
             ChatBlockKind.LiveDiff => "Changes",
@@ -1516,6 +1517,7 @@ namespace OmniKey.Windows.ViewModels
             ChatBlockKind.TerminalOutput => "WindowDevTools20",
             ChatBlockKind.WebCall => "Globe24",
             ChatBlockKind.McpCall => "Server24",
+            ChatBlockKind.GenericTool => "WindowDevTools20",
             ChatBlockKind.ImageRendering => "Image24",
             ChatBlockKind.SessionDiff => "DocumentEdit24",
             ChatBlockKind.LiveDiff => "DocumentEdit24",
@@ -1554,7 +1556,7 @@ namespace OmniKey.Windows.ViewModels
         public bool IsCode => Kind is ChatBlockKind.ShellCommand or ChatBlockKind.TerminalOutput;
         public bool IsReasoning => Kind == ChatBlockKind.AgentReasoning && !IsSkillNotice;
         public bool IsFinalAnswer => Kind == ChatBlockKind.FinalAnswer;
-        public bool IsExternalCall => Kind is ChatBlockKind.WebCall or ChatBlockKind.McpCall;
+        public bool IsExternalCall => Kind is ChatBlockKind.WebCall or ChatBlockKind.McpCall or ChatBlockKind.GenericTool;
         public bool IsImage => Kind == ChatBlockKind.ImageRendering;
         public bool IsSessionDiff => Kind == ChatBlockKind.SessionDiff;
         public bool IsLiveDiff => Kind == ChatBlockKind.LiveDiff;

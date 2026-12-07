@@ -29,6 +29,8 @@
     <Compile Include="..\windows\ViewModels\ToolActivityPagination.cs" Link="AppSources\ViewModels\ToolActivityPagination.cs" />
     <Compile Include="..\windows\ViewModels\ChatScrollFollow.cs" Link="AppSources\ViewModels\ChatScrollFollow.cs" />
     <Compile Include="..\windows\ModelDisplayName.cs" Link="AppSources\ModelDisplayName.cs" />
+    <Compile Include="..\windows\ChatMessage.cs" Link="AppSources\ChatMessage.cs" />
+    <Compile Include="..\windows\SessionHistory.cs" Link="AppSources\SessionHistory.cs" />
     <Compile Include="..\windows\AgentRunner.Wire.cs" Link="AppSources\AgentRunner.Wire.cs" />
     <Compile Include="..\windows\Diffs\WorkspaceEvidence.cs" Link="AppSources\Diffs\WorkspaceEvidence.cs" />
     <Compile Include="..\windows\Diffs\LiveDiffTracker.cs" Link="AppSources\Diffs\LiveDiffTracker.cs" />
