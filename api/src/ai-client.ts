@@ -561,6 +561,7 @@ class OpenAIAdapter {
 
 class AnthropicAdapter {
   private client: Anthropic;
+  private readonly automaticToolChoiceModels = new Set<string>();
 
   constructor(apiKey: string) {
     this.client = new Anthropic({ apiKey, fetch: meteredFetch as unknown as typeof fetch });
@@ -580,7 +581,9 @@ class AnthropicAdapter {
       ...(system ? { system } : {}),
       messages: anthropicMessages,
       ...(tools?.length ? { tools } : {}),
-      ...(options.toolChoice ? { tool_choice: { type: 'tool', name: options.toolChoice } } : {}),
+      ...(options.toolChoice && !this.automaticToolChoiceModels.has(model)
+        ? { tool_choice: { type: 'tool', name: options.toolChoice } }
+        : {}),
       ...(modelSupportsTemperature(model) ? { temperature: options.temperature ?? 0.2 } : {}),
       ...(options.enablePromptCache ? { cache_control: { type: 'ephemeral' } } : {}),
     } as any;
@@ -588,9 +591,34 @@ class AnthropicAdapter {
     // message completes. Streaming avoids buffering a long tool response at the
     // HTTP layer; a failed stream must never execute partial arguments.
     const requestOptions = { signal: options.signal, timeout: 120_000, maxRetries: 1 };
-    const response = tools?.length
-      ? await this.client.messages.stream(request, requestOptions).finalMessage()
-      : await this.client.messages.create(request, requestOptions);
+    const send = (body: typeof request) =>
+      tools?.length
+        ? this.client.messages.stream(body, requestOptions).finalMessage()
+        : this.client.messages.create(body, requestOptions);
+    let response: Anthropic.Message;
+    try {
+      response = await send(request);
+    } catch (error) {
+      // Some models accept tools but reject forced tool selection. Only retry
+      // that explicit pre-generation validation error, never a failed stream,
+      // cancellation, or generic 400. No partial tool arguments are exposed.
+      const failure = error as { status?: number; message?: string } | null;
+      if (
+        !request.tool_choice ||
+        options.signal?.aborted ||
+        failure?.status !== 400 ||
+        typeof failure.message !== 'string' ||
+        !/tool_choice[^\n]*not supported for this model/i.test(failure.message)
+      ) {
+        throw error;
+      }
+      this.automaticToolChoiceModels.add(model);
+      const automaticRequest = { ...request };
+      delete automaticRequest.tool_choice;
+      // Keep every tool and its progress-due instructions. The model can still
+      // report progress or continue work using its supported automatic choice.
+      response = await send(automaticRequest);
+    }
 
     const textContent = response.content
       .filter((b) => b.type === 'text')

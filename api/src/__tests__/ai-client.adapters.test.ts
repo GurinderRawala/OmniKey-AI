@@ -1168,3 +1168,117 @@ it('forwards named reporting choice to Anthropic', async () => {
     name: 'report_progress',
   });
 });
+
+describe('Anthropic models without forced tool choice', () => {
+  const rejection = () =>
+    Object.assign(
+      new Error(
+        '400 {"type":"error","error":{"type":"invalid_request_error","message":"tool_choice: type \\"tool\\" and \\"any\\" are not supported for this model."}}',
+      ),
+      { status: 400 },
+    );
+  const options = {
+    tools: [
+      {
+        name: 'report_progress',
+        description: 'A progress update is due. Report new results.',
+        parameters: { type: 'object', properties: {} },
+      },
+      {
+        name: 'shell_script',
+        description: 'Run work',
+        parameters: { type: 'object', properties: {} },
+      },
+    ],
+    toolChoice: 'report_progress',
+    enablePromptCache: true,
+  };
+  const response = {
+    content: [
+      {
+        type: 'tool_use',
+        id: 'progress',
+        name: 'report_progress',
+        input: { summary: 'Tests passed' },
+      },
+    ],
+    stop_reason: 'tool_use',
+    usage: { input_tokens: 12, output_tokens: 4 },
+  };
+
+  it('retries the reported Opus error with automatic choice, retaining tools and progress instructions', async () => {
+    const signal = new AbortController().signal;
+    mocks.anthropicStream
+      .mockReturnValueOnce({ finalMessage: vi.fn().mockRejectedValue(rejection()) })
+      .mockReturnValue({ finalMessage: vi.fn().mockResolvedValue(response) });
+    const client = new AIClient('anthropic', 'sk-test');
+    const result = await client.complete('claude-opus-5-5', messages, { ...options, signal });
+    expect(mocks.anthropicStream).toHaveBeenCalledTimes(2);
+    const [forced, retry] = mocks.anthropicStream.mock.calls;
+    expect(forced[0].tool_choice).toEqual({ type: 'tool', name: 'report_progress' });
+    expect(retry[0].tool_choice).toBeUndefined();
+    const rest = { ...forced[0] };
+    delete rest.tool_choice;
+    expect(retry[0]).toEqual(rest);
+    expect(retry[1]).toEqual(forced[1]);
+    expect(retry[1].signal).toBe(signal);
+    expect(retry[0].tools[0].description).toContain('progress update is due');
+    expect(result.tool_calls?.[0].name).toBe('report_progress');
+    expect(result.usage?.prompt_tokens).toBe(12);
+    // Remember the capability only for this adapter/model, avoiding repeated 400s.
+    await client.complete('claude-opus-5-5', messages, options);
+    expect(mocks.anthropicStream.mock.calls[2][0].tool_choice).toBeUndefined();
+    await client.complete('claude-sonnet-4-5', messages, options);
+    expect(mocks.anthropicStream.mock.calls[3][0].tool_choice?.type).toBe('tool');
+    await new AIClient('anthropic', 'other-key').complete('claude-opus-5-5', messages, options);
+    expect(mocks.anthropicStream.mock.calls[4][0].tool_choice?.type).toBe('tool');
+  });
+
+  it.each([
+    Object.assign(new Error('tool_choice: unknown tool name'), { status: 400 }),
+    Object.assign(new Error('tool_choice: type tool is not supported for this model.'), {
+      status: 500,
+    }),
+    new Error('stream disconnected after partial arguments'),
+  ])('does not retry unrelated errors or partial streams: %s', async (error) => {
+    mocks.anthropicStream.mockReturnValue({ finalMessage: vi.fn().mockRejectedValue(error) });
+    await expect(
+      new AIClient('anthropic', 'sk-test').complete('claude-opus-5-5', messages, options),
+    ).rejects.toBe(error);
+    expect(mocks.anthropicStream).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry again when automatic selection fails', async () => {
+    const error = rejection();
+    mocks.anthropicStream.mockReturnValue({ finalMessage: vi.fn().mockRejectedValue(error) });
+    await expect(
+      new AIClient('anthropic', 'sk-test').complete('claude-opus-5-5', messages, options),
+    ).rejects.toBe(error);
+    expect(mocks.anthropicStream).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not retry an aborted request or one without forced selection', async () => {
+    const controller = new AbortController();
+    const error = rejection();
+    mocks.anthropicStream.mockReturnValue({
+      finalMessage: vi.fn().mockImplementation(async () => {
+        controller.abort();
+        throw error;
+      }),
+    });
+    await expect(
+      new AIClient('anthropic', 'sk-test').complete('claude-opus-5-5', messages, {
+        ...options,
+        signal: controller.signal,
+      }),
+    ).rejects.toBe(error);
+    expect(mocks.anthropicStream).toHaveBeenCalledTimes(1);
+    mocks.anthropicStream.mockClear();
+    await expect(
+      new AIClient('anthropic', 'sk-test').complete('claude-opus-5-5', messages, {
+        tools: options.tools,
+      }),
+    ).rejects.toBe(error);
+    expect(mocks.anthropicStream).toHaveBeenCalledTimes(1);
+  });
+});
