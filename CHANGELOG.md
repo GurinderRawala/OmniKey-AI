@@ -1,5 +1,16 @@
 # Changelog
 
+## Windows 1.22.6 - 2026-12-07
+
+### Fixed
+- Show explicit agent progress as milestones, keeping tool activity and final answers separate.
+- Preserve progress, user messages, final answers, terminal output, and diff cards across chat and job history.
+- Hide internal recovery instructions without suppressing genuine user input or answers.
+- Prevent stale history snapshots, duplicate milestones, and overlapping pages from replacing newer live messages.
+
+### Release
+- Windows-only patch incorporating PR #122. macOS and CLI/API package versions are unchanged.
+
 ## macOS 1.9.30 · CLI/API 1.8.31 - 2026-12-06
 
 ### Improved
