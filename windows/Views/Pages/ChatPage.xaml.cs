@@ -101,7 +101,7 @@ namespace OmniKey.Windows.Views.Pages
                 DiffSplitter.Visibility = Visibility.Visible;
                 UpdateDiffWidth();
             }
-            _diffPanel.Show(selection);
+            _diffPanel.Show(selection with { SourceId = row.Source.Id.ToString() });
         }
 
         private void UpdateDiffWidth()
