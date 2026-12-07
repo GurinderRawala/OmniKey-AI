@@ -49,6 +49,8 @@ internal sealed class AppTheme
         Preference = ReadPreference(path);
     }
 
+    internal event EventHandler? Changed;
+
     internal ApplicationTheme? Preference { get; private set; }
 
     internal static ApplicationTheme? ReadPreference(string path)
@@ -88,6 +90,7 @@ internal sealed class AppTheme
         // WPF-UI selects its contrast dictionary before refreshing the system theme cache.
         if (highContrast) SystemThemeManager.UpdateSystemThemeCache();
         ApplicationThemeManager.Apply(theme, highContrast ? WindowBackdropType.None : WindowBackdropType.Mica, updateAccent: false);
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     private static Color ContrastColor(string token) => token switch

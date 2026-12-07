@@ -22,12 +22,15 @@ public sealed class DiffPanelTests
         Assert.NotNull(selection); Assert.Equal(state, selection!.Live!.State); Assert.False(selection.UseSaved);
     }
     [Fact]
-    public void IncompleteFinalPreservesPreviewButCompleteFinalUsesSaved()
+    public void CoverageDoesNotPreventOpeningValidSavedSnapshots()
     {
         var saved = new SavedSessionDiff { id = "sdiff_test", repository_count = 1, coverage = new() { new() { status = "unavailable" } } };
 
         var selection = DiffPanelSelection.Choose("s", new[] { ((SavedSessionDiff?)null,(LiveTurnDiff?)Live(LiveDiffState.Completed)), (saved,(LiveTurnDiff?)null) })!;
-        Assert.False(selection.UseSaved); Assert.True(selection.HasPatch);
+        Assert.True(selection.UseSaved); Assert.True(selection.HasPatch);
+        saved.recovery_incomplete = true;
+        Assert.False(selection.UseSaved);
+        saved.recovery_incomplete = false;
         saved.coverage = new() { new() { status = "complete" } };
         Assert.True(selection.UseSaved);
         Assert.Null(DiffPanelSelection.Choose(null, Array.Empty<(SavedSessionDiff?,LiveTurnDiff?)>()));

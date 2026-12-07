@@ -35,6 +35,8 @@
     <Compile Include="..\windows\Diffs\WorkspaceEvidence.cs" Link="AppSources\Diffs\WorkspaceEvidence.cs" />
     <Compile Include="..\windows\Diffs\LiveDiffTracker.cs" Link="AppSources\Diffs\LiveDiffTracker.cs" />
     <Compile Include="..\windows\Diffs\DiffViewerScript.cs" Link="AppSources\Diffs\DiffViewerScript.cs" />
+    <Compile Include="..\windows\Diffs\DiffResponseReader.cs" Link="AppSources\Diffs\DiffResponseReader.cs" />
+    <Compile Include="..\windows\Diffs\DiffLayoutPreference.cs" Link="AppSources\Diffs\DiffLayoutPreference.cs" />
     <Compile Include="..\windows\Diffs\DiffPanelSelection.cs" Link="AppSources\Diffs\DiffPanelSelection.cs" />
     <Compile Include="..\windows\Diffs\LiveTurnDiff.cs" Link="AppSources\Diffs\LiveTurnDiff.cs" />
     <Compile Include="..\windows\Diffs\GitDiffModels.cs" Link="AppSources\Diffs\GitDiffModels.cs" />

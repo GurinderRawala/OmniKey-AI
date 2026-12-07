@@ -69,7 +69,12 @@ namespace OmniKey.Windows.Diffs
         public int? display_limit { get; set; }
         public List<TurnRootCoverage>? coverage { get; set; }
         public bool HasIncompleteCoverage => coverage?.Exists(item => item.status != "complete") == true;
-        public bool IsViewable => id.StartsWith("sdiff_", StringComparison.Ordinal) && file_count >= 0 && (repository_count > 0 || filesystem == true);
+        [JsonPropertyName("recoveryIncomplete")] public bool? recovery_incomplete { get; set; }
+        [JsonPropertyName("baselineUnavailable")] public bool? baseline_unavailable { get; set; }
+        public bool IsViewable => id.StartsWith("sdiff_", StringComparison.Ordinal) && id.Length <= 128 &&
+            System.Linq.Enumerable.All(id, c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-') &&
+            recovery_incomplete != true && baseline_unavailable != true &&
+            file_count >= 0 && (repository_count > 0 || filesystem == true);
         public string Detail => HasIncompleteCoverage ? "Capture incomplete — some changes could not be verified" : $"{file_count} {(file_count == 1 ? "file" : "files")}" + (repository_count > 1 ? $" in {repository_count} repositories" : "");
     }
 }

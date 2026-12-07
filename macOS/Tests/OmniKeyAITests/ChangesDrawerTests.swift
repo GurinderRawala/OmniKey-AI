@@ -208,3 +208,64 @@ extension ChangesDrawerTests {
         }
     }
 }
+
+
+@MainActor
+final class SavedDiffCountBackfillTests: XCTestCase {
+    func testLateCountResponseCannotReplaceNewSelection() async throws {
+        let fetcher = DelayedCountFetcher()
+        let model = SessionDiffInspectorModel(fetcher: fetcher)
+        let first = SessionDiffSelection(sessionId: "s", diff: SavedSessionDiff(id: "sdiff_first", fileCount: 1, repositoryCount: 1, createdAt: "now"))
+        let second = SessionDiffSelection(sessionId: "s", diff: SavedSessionDiff(id: "sdiff_second", fileCount: 1, repositoryCount: 1, createdAt: "now"))
+        model.load(first, theme: .dark)
+        for _ in 0..<100 { if fetcher.has("sdiff_first") { break }; try await Task.sleep(for: .milliseconds(10)) }
+        model.load(second, theme: .light)
+        for _ in 0..<100 { if fetcher.has("sdiff_second") { break }; try await Task.sleep(for: .milliseconds(10)) }
+        fetcher.complete("sdiff_second", count: 22)
+        for _ in 0..<100 { if !model.isUpdating { break }; try await Task.sleep(for: .milliseconds(10)) }
+        fetcher.complete("sdiff_first", count: 99)
+        try await Task.sleep(for: .milliseconds(20))
+        XCTAssertEqual(model.backfilled(second).additions, 22)
+        XCTAssertNil(model.backfilled(first).additions)
+        model.reset()
+    }
+
+    func testLegacyCountsBackfillWithoutOverwritingSummaryOrLeakingAcrossSelections() async throws {
+        let model = SessionDiffInspectorModel(fetcher: CountBackfillFetcher())
+        let old = SessionDiffSelection(sessionId: "session", diff: SavedSessionDiff(id: "sdiff_old", fileCount: 1, repositoryCount: 1, createdAt: "now"))
+        model.load(old, theme: .dark)
+        for _ in 0..<100 {
+            if !model.isUpdating { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(model.backfilled(old).additions, 12)
+        XCTAssertEqual(model.backfilled(old).deletions, 7)
+        var modern = old.diff
+        modern.additions = 42
+        XCTAssertEqual(model.backfilled(SessionDiffSelection(sessionId: "session", diff: modern)).additions, 42)
+        XCTAssertNil(model.backfilled(SessionDiffSelection(sessionId: "other", diff: old.diff)).additions)
+        let next = SessionDiffSelection(sessionId: "session", diff: SavedSessionDiff(id: "sdiff_next", fileCount: 1, repositoryCount: 1, createdAt: "now"))
+        model.load(next, theme: .light)
+        XCTAssertNil(model.backfilled(next).additions)
+        model.reset()
+        XCTAssertNil(model.backfilled(old).additions)
+    }
+}
+private struct CountBackfillFetcher: SessionDiffFetching {
+    func fetch(sessionId: String, diffId: String, theme: SessionDiffTheme, layout: SessionDiffLayout) async throws -> SessionDiffHTMLResponse {
+        SessionDiffHTMLResponse(id: diffId, html: "<p>diff</p>", additions: 12, deletions: 7)
+    }
+}
+
+private final class DelayedCountFetcher: SessionDiffFetching, @unchecked Sendable {
+    private let lock = NSLock()
+    private var pending: [String: CheckedContinuation<SessionDiffHTMLResponse, Error>] = [:]
+    func fetch(sessionId: String, diffId: String, theme: SessionDiffTheme, layout: SessionDiffLayout) async throws -> SessionDiffHTMLResponse {
+        try await withCheckedThrowingContinuation { continuation in lock.withLock { pending[diffId] = continuation } }
+    }
+    func has(_ id: String) -> Bool { lock.withLock { pending[id] != nil } }
+    func complete(_ id: String, count: Int) {
+        let continuation = lock.withLock { pending.removeValue(forKey: id) }
+        continuation?.resume(returning: SessionDiffHTMLResponse(id: id, html: "<p>diff</p>", additions: count, deletions: 0))
+    }
+}
