@@ -261,9 +261,9 @@ app.get('/windows/update', (req, res) => {
     releaseNotes: [
       `What's new in ${WIN_VERSION}`,
       ``,
-      `- Show agent progress milestones separately from tool activity and final answers.`,
-      `- Preserve progress, answers, terminal output and diff cards when reopening chat and job history.`,
-      `- Hide internal recovery instructions and prevent stale history from overwriting newer live messages.`,
+      `- Open saved changes with partial capture coverage and show accurate added/deleted counts.`,
+      `- Keep live diff previews updating during continuous edits and preserve scroll and file expansion.`,
+      `- Support large rendered diffs, remember layout, and refresh colors when the app theme changes.`,
     ].join('\n'),
   });
 });
