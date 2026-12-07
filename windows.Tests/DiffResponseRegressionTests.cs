@@ -42,7 +42,8 @@ public sealed class DiffResponseRegressionTests
     public async Task RetainsBackendValidityErrors(int status)
     {
         using var response = new HttpResponseMessage((HttpStatusCode)status);
-        await Assert.ThrowsAsync<SessionDiffException>(() => DiffResponseReader.ReadAsync(response, "sdiff_test", default));
+        var error = await Assert.ThrowsAsync<SessionDiffException>(() => DiffResponseReader.ReadAsync(response, "sdiff_test", default));
+        Assert.Equal(status == 409, error.IsIncomplete);
     }
 
     [Fact]

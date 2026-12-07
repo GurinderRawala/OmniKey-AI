@@ -92,7 +92,12 @@ public partial class ChatDiffPanel : UserControl, IDisposable
         Browser.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
         Browser.CoreWebView2.NavigationCompleted += async (_, e) =>
         {
-            if (_disposed || !e.IsSuccess || _selection is null || e.NavigationId != _navigation.CurrentNavigationId) return;
+            if (_disposed || _selection is null || e.NavigationId != _navigation.CurrentNavigationId) return;
+            if (!e.IsSuccess)
+            {
+                _documentLoaded?.TrySetException(new SessionDiffException("The diff document could not be loaded. Retry."));
+                return;
+            }
             int documentRevision = _documentRevision;
             try
             {
@@ -113,7 +118,10 @@ public partial class ChatDiffPanel : UserControl, IDisposable
                     _documentLoaded?.TrySetResult();
                 }
             }
-            catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException or ObjectDisposedException) { }
+            catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException or ObjectDisposedException)
+            {
+                if (!_disposed && documentRevision == _documentRevision) _documentLoaded?.TrySetException(ex);
+            }
         };
         _navigation.Attach(Browser.CoreWebView2, environment);
     }
@@ -154,12 +162,7 @@ public partial class ChatDiffPanel : UserControl, IDisposable
         {
             if (!selected.UseSaved && !selected.HasPatch)
             {
-                ++_documentRevision;
-                _documentReady = false; _readingState = null; _navigation.Invalidate();
-                Browser.Visibility = Visibility.Hidden;
-                UpdateAllFilesButton(null);
-                Notice.Visibility = Visibility.Visible;
-                Notice.Text = selected.Live?.Detail ?? selected.Saved?.Detail ?? "No file changes captured.";
+                ShowCaptureNotice(selected);
                 return;
             }
             Status.Text = "Loading changes…";
@@ -184,7 +187,11 @@ public partial class ChatDiffPanel : UserControl, IDisposable
             }
             if (_disposed || revision != _revision) return;
             if (_documentReady)
-                _readingState = await Browser.ExecuteScriptAsync(DiffViewerScript.CaptureState);
+            {
+                string capturedState = await Browser.ExecuteScriptAsync(DiffViewerScript.CaptureState);
+                if (_disposed || revision != _revision) return;
+                _readingState = capturedState;
+            }
             if (_disposed || revision != _revision) return;
             _documentReady = false;
             ++_documentRevision;
@@ -200,11 +207,27 @@ public partial class ChatDiffPanel : UserControl, IDisposable
         {
             App.LogException("DiffViewer", ex);
             if (_disposed || revision != _revision) return;
+            if (ex is SessionDiffException { IsIncomplete: true } && selected.UseSaved && !selected.HasPatch)
+            {
+                ShowCaptureNotice(selected);
+                return;
+            }
             if (_initialization?.IsFaulted == true) _initialization = null;
             Status.Text = DiffViewerError.Message(ex);
             if (_displayedSession != selected.SessionId) { Notice.Text = Status.Text; Notice.Visibility = Visibility.Visible; }
         }
         finally { if (ReferenceEquals(_request, request)) _request = null; }
+    }
+
+    private void ShowCaptureNotice(DiffPanelSelection selected)
+    {
+        ++_documentRevision;
+        _documentReady = false; _readingState = null; _navigation.Invalidate();
+        Browser.Visibility = Visibility.Hidden;
+        UpdateAllFilesButton(null);
+        Notice.Visibility = Visibility.Visible;
+        Notice.Text = selected.Live?.Detail ?? selected.Saved?.Detail ?? "No file changes captured.";
+        Status.Text = selected.Live?.StatusText ?? "Changes unavailable";
     }
 
     private void FilterChanged(object sender, TextChangedEventArgs e)

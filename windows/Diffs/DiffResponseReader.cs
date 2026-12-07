@@ -10,7 +10,10 @@ using System.Threading.Tasks;
 namespace OmniKey.Windows.Diffs;
 
 internal sealed record SessionDiffDocument(string Id, string Html, int Added, int Deleted);
-internal sealed class SessionDiffException(string message) : Exception(message);
+internal sealed class SessionDiffException(string message, bool isIncomplete = false) : Exception(message)
+{
+    internal bool IsIncomplete { get; } = isIncomplete;
+}
 
 internal static class DiffResponseReader
 {
@@ -22,7 +25,7 @@ internal static class DiffResponseReader
     internal static async Task<SessionDiffDocument> ReadAsync(HttpResponseMessage response, string? diffId, CancellationToken token)
     {
         if (response.StatusCode == HttpStatusCode.NotFound) throw new SessionDiffException("These changes are not available on this backend.");
-        if (response.StatusCode == HttpStatusCode.Conflict) throw new SessionDiffException("This saved snapshot is incomplete.");
+        if (response.StatusCode == HttpStatusCode.Conflict) throw new SessionDiffException("This saved snapshot is incomplete.", isIncomplete: true);
         if (!response.IsSuccessStatusCode) throw new SessionDiffException("Changes could not be loaded. Retry or check the backend connection.");
         if (response.Content.Headers.ContentLength > MaxResponseBytes) throw new SessionDiffException("The rendered diff is too large.");
         using var body = new MemoryStream();

@@ -93,8 +93,12 @@ internal static partial class Program
             WaitForDiff(() => (bool)typeof(ChatDiffPanel).GetField("_documentReady", All)!.GetValue(panel)!);
             AssertScript("document.querySelector('[data-file-key=a]').open", "false");
             search.Clear(); Pump();
+            int requestsBeforeTheme = server.Paths.Count;
             app.Theme.SetPreference(ApplicationTheme.Dark);
-            WaitForDiff(() => Script("document.body.dataset.theme") == "\"dark\"" && (bool)typeof(ChatDiffPanel).GetField("_documentReady", All)!.GetValue(panel)!);
+            var background = (System.Windows.Media.SolidColorBrush)panel.FindResource("Nord.EditorBackgroundBrush");
+            string effectiveTheme = background.Color.R + background.Color.G + background.Color.B > 384 ? "light" : "dark";
+            WaitForDiff(() => server.Paths.Count > requestsBeforeTheme && Script("document.body.dataset.theme") == JsonSerializer.Serialize(effectiveTheme) &&
+                (bool)typeof(ChatDiffPanel).GetField("_documentReady", All)!.GetValue(panel)!);
             AssertScript("document.querySelector('[data-file-key=a]').open", "false");
             Console.WriteLine("PASS: real WebView2 scroll/pane/disclosure state, added/removed files, filtered completion and live theme refetch.");
 
@@ -105,6 +109,14 @@ internal static partial class Program
             panel.Show(new(session, new() { id = "sdiff_overflow", file_count = 1, repository_count = 1 }, null, "overflow"));
             WaitForDiff(() => status.Text.Contains("too large"));
             Console.WriteLine("PASS: real HTTP transport overflow rejected by production service/panel.");
+
+            var emptyLive = new LiveTurnDiff("empty", 1, LiveDiffState.Empty, Array.Empty<GitDiffRepositoryPatch>(), Array.Empty<TurnRootCoverage>());
+            panel.Show(new(session, new() { id = "sdiff_incomplete", file_count = 1, repository_count = 1 }, emptyLive, "incomplete"));
+            WaitForDiff(() => browser.Visibility == Visibility.Hidden && ((TextBlock)panel.FindName("Notice")).Text == emptyLive.Detail);
+            if (status.Text.Contains("could not")) throw new Exception("Legacy 409 with empty live capture showed generic error.");
+            panel.Show(new(session, new() { id = "sdiff_incomplete", file_count = 1, repository_count = 1 }, Live(8), "fallback"));
+            WaitForDiff(() => Script("document.body.dataset.revision") == "\"8\"" && status.Text.Contains("local capture"));
+            Console.WriteLine("PASS: real HTTP legacy 409 shows capture notice without changes and previews available local changes.");
 
             host.Close(); panel.Dispose();
             using var reopened = new ChatDiffPanel(service, preference);
@@ -142,6 +154,7 @@ internal static partial class Program
             try
             {
                 string path = c.Request.RawUrl!; Paths.Add(path);
+                if (path.Contains("sdiff_incomplete")) { c.Response.StatusCode = 409; c.Response.Close(); return; }
                 if (path.Contains("sdiff_overflow")) { c.Response.SendChunked = true; byte[] oversized = new byte[1024 * 1024]; for (int i = 0; i < 97; i++) await c.Response.OutputStream.WriteAsync(oversized); c.Response.Close(); return; }
                 int revision = 0;
                 if (c.Request.HttpMethod == "POST")
