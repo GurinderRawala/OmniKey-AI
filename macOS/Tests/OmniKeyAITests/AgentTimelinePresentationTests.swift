@@ -938,6 +938,20 @@ final class AgentTimelinePresentationTests: XCTestCase {
             ChatComposerMetrics.height(for: "1\n2\n3\n4"), ChatComposerMetrics.minimumHeight)
     }
 
+    func testProgressPaginationShowsLatestFiveAndRevealsEarlierPages() {
+        XCTAssertEqual(AgentProgressPagination.visibleRange(totalCount: 13, visibleCount: 5), 8..<13)
+        let more = AgentProgressPagination.nextVisibleCount(totalCount: 13, currentVisibleCount: 5)
+        XCTAssertEqual(more, 10)
+        XCTAssertEqual(AgentProgressPagination.visibleRange(totalCount: 13, visibleCount: more), 3..<13)
+        XCTAssertEqual(AgentProgressPagination.nextVisibleCount(totalCount: 13, currentVisibleCount: more), 13)
+        XCTAssertFalse(AgentProgressPagination.hasMore(totalCount: 13, visibleCount: 13))
+        XCTAssertEqual(AgentProgressPagination.visibleRange(totalCount: 0, visibleCount: 5), 0..<0)
+        XCTAssertEqual(AgentProgressPagination.visibleRange(totalCount: 3, visibleCount: 5), 0..<3)
+        XCTAssertEqual(AgentProgressPagination.visibleRange(totalCount: 14, visibleCount: more), 4..<14)
+        XCTAssertTrue(AgentCompletedTimelinePolicy.isExpanded(
+            isStreaming: false, hasFinalAnswer: false, completedExpanded: true))
+    }
+
     func testCompletedTimelineCollapsesAndFormatsElapsedTime() {
         XCTAssertTrue(
             AgentCompletedTimelinePolicy.isExpanded(
@@ -946,14 +960,14 @@ final class AgentTimelinePresentationTests: XCTestCase {
                 completedExpanded: false
             )
         )
-        XCTAssertTrue(
+        XCTAssertFalse(
             AgentCompletedTimelinePolicy.isExpanded(
                 isStreaming: false,
                 hasFinalAnswer: false,
                 completedExpanded: false
             )
         )
-        XCTAssertFalse(
+        XCTAssertTrue(
             AgentCompletedTimelinePolicy.shouldShowDisclosure(
                 isStreaming: false,
                 hasFinalAnswer: false
@@ -979,7 +993,7 @@ final class AgentTimelinePresentationTests: XCTestCase {
                 current: true
             )
         )
-        XCTAssertTrue(
+        XCTAssertFalse(
             AgentCompletedTimelinePolicy.expansionAfterStreamingChange(
                 isStreaming: false,
                 hasFinalAnswer: false,
