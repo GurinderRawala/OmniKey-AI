@@ -367,12 +367,21 @@ document.querySelectorAll('#year').forEach((node) => {
     }
 
     if (!sections.length) return;
-    const line = window.scrollY + 128;
+    const offset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 96;
+    const line = offset + 2;
     let active = 0;
     sections.forEach((section, i) => {
-      if (section.offsetTop <= line) active = i;
+      if (section.getBoundingClientRect().top <= line) active = i;
     });
-    links.forEach((link, i) => link.classList.toggle('is-active', i === active));
+    // The final section can be too short to reach the header offset before page end.
+    if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) {
+      active = sections.length - 1;
+    }
+    links.forEach((link, i) => {
+      link.classList.toggle('is-active', i === active);
+      if (i === active) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
   }
 
   function onScroll() {
@@ -383,5 +392,8 @@ document.querySelectorAll('#year').forEach((node) => {
 
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('resize', onScroll);
+  window.addEventListener('hashchange', onScroll);
+  window.addEventListener('load', onScroll);
+  if (document.fonts) document.fonts.ready.then(onScroll);
   update();
 })();

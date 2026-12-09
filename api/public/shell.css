@@ -276,3 +276,13 @@ html {
   color: var(--site-ink);
   border-color: var(--site-line);
 }
+
+/* Give the full desktop navigation room without squeezing tablet layouts. */
+@media (min-width: 1100px) {
+  .nav-links {
+    gap: 40px;
+  }
+  .nav-actions {
+    gap: 32px;
+  }
+}
