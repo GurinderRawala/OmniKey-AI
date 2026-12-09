@@ -681,3 +681,14 @@ footer.closing > .wrap {
     width: 100%;
   }
 }
+
+/* A stacked hero must contain its copy and art, including landscape tablets. */
+@media (max-width: 1023px) {
+  .hero.hero--collage {
+    height: auto;
+    min-height: 100svh;
+  }
+  .hero.hero--collage > .wrap {
+    height: auto;
+  }
+}
