@@ -452,7 +452,7 @@
             >
           </div>
 
-          <!-- Right card: invoke from any screen -->
+          <!-- Primary agent workflow: desktop chat -->
           <div class="omniagent-card scroll-reveal delay-1">
             <div class="omniagent-card-header">
               <div class="omniagent-card-icon omniagent-card-icon-amber">
@@ -469,40 +469,42 @@
                 </svg>
               </div>
               <div class="omniagent-card-titles">
-                <div class="omniagent-card-eyebrow">Invoke from any screen</div>
-                <h3>Run a quick task anywhere</h3>
+                <div class="omniagent-card-eyebrow">Your chat workflow</div>
+                <h3>Open a chat. Move the work forward.</h3>
               </div>
             </div>
             <p>
-              Don&rsquo;t want to leave the app you&rsquo;re in? Trigger OmniAgent inline with a
-              keyword.
+              Start in <strong>OmniAgent Chat</strong> in the desktop app. Describe the task, follow
+              the activity, and keep the conversation going as your work evolves.
             </p>
 
-            <ol class="omniagent-flow" aria-label="Invocation flow">
+            <ol class="omniagent-flow" aria-label="Desktop chat workflow">
               <li class="omniagent-flow-step">
                 <span class="omniagent-flow-num">1</span>
                 <div class="omniagent-flow-body">
-                  <div class="omniagent-flow-title">Write the prompt</div>
+                  <div class="omniagent-flow-title">Describe your task</div>
                   <div class="omniagent-flow-snippet">
-                    <code>@omniAgent</code> find all TODOs in this project and summarise them
+                    Review this project and suggest the smallest useful improvement.
                   </div>
                 </div>
               </li>
               <li class="omniagent-flow-step">
                 <span class="omniagent-flow-num">2</span>
                 <div class="omniagent-flow-body">
-                  <div class="omniagent-flow-title">Select the text</div>
-                  <div class="omniagent-flow-meta">Highlight what you just typed in any app.</div>
+                  <div class="omniagent-flow-title">Follow the progress</div>
+                  <div class="omniagent-flow-meta">
+                    See command activity and file changes in the conversation. Narrow the request
+                    while the task is running.
+                  </div>
                 </div>
               </li>
               <li class="omniagent-flow-step">
                 <span class="omniagent-flow-num">3</span>
                 <div class="omniagent-flow-body">
-                  <div class="omniagent-flow-title">
-                    Press <span class="key">⌘T</span> / <span class="key">Ctrl+T</span>
-                  </div>
+                  <div class="omniagent-flow-title">Review and follow up</div>
                   <div class="omniagent-flow-meta">
-                    The agent picks up your selection and runs it.
+                    Inspect the result, ask a question, or give the next instruction in the same
+                    chat.
                   </div>
                 </div>
               </li>
@@ -707,17 +709,17 @@
           <div class="usage-card highlight">
             <div class="usage-icon">AI</div>
             <div class="usage-body">
-              <h3>Run the AI Agent</h3>
+              <h3>Work with OmniAgent Chat</h3>
               <p>
-                Start your instructions with <code>@omniAgent</code>, select them, and press
-                <span class="key">⌘T</span> / <span class="key">Ctrl+T</span>. The agent gathers
-                context from your <strong>terminal</strong> and the <strong>web</strong>, combines
-                your saved task instructions if configured, then completes the task and pastes the
-                result.
+                Open the chat in the desktop app, choose your model and optional task instructions,
+                and describe what you need. Follow tool activity, steer the task while it runs, and
+                review the result before continuing the conversation.
               </p>
-              <pre><code>@omniAgent find all TODO comments in my project and summarise them</code></pre>
+              <pre><code>Review this README and suggest a clearer introduction.</code></pre>
               <p class="hint">
-                Supported web search providers: DuckDuckGo, Serper, Brave Search, Tavily, SearXNG.
+                Terminal, browser, and MCP capabilities depend on your configured tools and
+                permissions.
+                <a href="/docs">See the setup guide</a>.
               </p>
             </div>
           </div>

@@ -80,4 +80,16 @@ describe('static blog pages', () => {
     expect(home).toContain('id="agent-title"');
     expect(home).toContain('chat-workspace.webp');
   });
+
+  it('presents desktop chat rather than keyword invocation as the agent workflow', () => {
+    const home = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
+    const section = home.split('id="omniagent"')[1].split('</section>')[0];
+    expect(section).toContain('Desktop chat workflow');
+    expect(section).toContain('Describe your task');
+    expect(section).toContain('Follow the progress');
+    expect(section).toContain('Review and follow up');
+    expect(section).not.toContain('@omniAgent');
+    expect(section).not.toContain('Invoke from any screen');
+    expect(home).toContain('Work with OmniAgent Chat');
+  });
 });
