@@ -126,7 +126,7 @@ describe('static blog pages', () => {
         expect(page).not.toMatch(/href="\/?#(download|getting-started|demo)"/);
       }
       expect(page).not.toContain('href="/#');
-      expect(page).toContain('href="/docs" class="mobile-menu-link">Get started</a>');
+      expect(page).not.toContain('>Get started</a>');
       expect(page).toContain('href="/macos/download" class="nav-download" data-platform-download');
       expect(page).toContain(
         'href="/macos/download" class="mobile-menu-download">Download for macOS',
