@@ -13,6 +13,7 @@ struct AgentExecutionHistoryView: View {
 
     @State private var commandTimelineExpanded = AgentCommandDisclosurePolicy.initiallyExpanded
     @State private var completedTimelineExpanded = AgentCompletedTimelinePolicy.initiallyExpanded
+    @State private var visibleProgressCount = AgentProgressPagination.pageSize
     @State private var presentationCache = AgentTimelineCache()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
@@ -82,6 +83,8 @@ struct AgentExecutionHistoryView: View {
         let snapshot = presentation
         let allActivities = snapshot.steps.flatMap(\.activities)
         let milestoneSteps = snapshot.steps.filter { $0.outcome?.isEmpty == false }
+        let progressRange = AgentProgressPagination.visibleRange(
+            totalCount: milestoneSteps.count, visibleCount: visibleProgressCount)
         VStack(alignment: .leading, spacing: 14) {
             if !isStreaming && !allActivities.isEmpty {
                 AgentCommandActivityPanel(
@@ -93,7 +96,19 @@ struct AgentExecutionHistoryView: View {
 
             if !milestoneSteps.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(milestoneSteps.enumerated()), id: \.element.id) { index, step in
+                    if progressRange.lowerBound > 0 {
+                        Button("Show More") {
+                            visibleProgressCount = AgentProgressPagination.nextVisibleCount(
+                                totalCount: milestoneSteps.count, currentVisibleCount: visibleProgressCount)
+                        }
+                        .buttonStyle(.plain)
+                        .font(OKFont.captionSmall)
+                        .foregroundColor(NordTheme.accentBlue(colorScheme))
+                        .padding(.bottom, 10)
+                        .accessibilityLabel("Show more progress summaries")
+                        .accessibilityHint("Shows up to five earlier progress summaries.")
+                    }
+                    ForEach(Array(milestoneSteps.enumerated())[progressRange], id: \.element.id) { index, step in
                         AgentTaskStepRow(
                             step: step,
                             isLast: index == milestoneSteps.count - 1

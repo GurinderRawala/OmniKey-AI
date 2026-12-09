@@ -135,7 +135,7 @@ final class BottomExecutionTests: XCTestCase {
                 host.frame = NSRect(origin: .zero, size: host.fittingSize)
                 host.layoutSubtreeIfNeeded()
                 XCTAssertEqual(host.frame.width, width, accuracy: 1)
-                XCTAssertGreaterThan(host.frame.height, 500)
+                XCTAssertLessThan(host.frame.height, 400)
                 if let directory = ProcessInfo.processInfo.environment["BOTTOM_EXECUTION_SNAPSHOTS"] {
                     try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
                     // Capture the tail, where the latest progress and existing dropdown now sit.

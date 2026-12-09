@@ -790,6 +790,30 @@ enum AgentActivityPagination {
     }
 }
 
+enum AgentProgressPagination {
+    static let pageSize = 5
+
+    static func initialVisibleCount(totalCount: Int) -> Int {
+        min(max(totalCount, 0), pageSize)
+    }
+
+    static func nextVisibleCount(totalCount: Int, currentVisibleCount: Int) -> Int {
+        let total = max(totalCount, 0)
+        let current = max(initialVisibleCount(totalCount: total), currentVisibleCount)
+        return min(total, current + pageSize)
+    }
+
+    static func visibleRange(totalCount: Int, visibleCount: Int) -> Range<Int> {
+        let total = max(totalCount, 0)
+        let count = min(total, max(initialVisibleCount(totalCount: total), visibleCount))
+        return (total - count)..<total
+    }
+
+    static func hasMore(totalCount: Int, visibleCount: Int) -> Bool {
+        visibleRange(totalCount: totalCount, visibleCount: visibleCount).lowerBound > 0
+    }
+}
+
 enum AgentCommandDisclosurePolicy {
     static let initiallyExpanded = false
 
@@ -805,24 +829,24 @@ enum AgentTimelineMotionPolicy {
 enum AgentCompletedTimelinePolicy {
     static let initiallyExpanded = false
 
-    static func shouldShowDisclosure(isStreaming: Bool, hasFinalAnswer: Bool) -> Bool {
-        !isStreaming && hasFinalAnswer
+    static func shouldShowDisclosure(isStreaming: Bool, hasFinalAnswer _: Bool) -> Bool {
+        !isStreaming
     }
 
     static func isExpanded(
         isStreaming: Bool,
-        hasFinalAnswer: Bool,
+        hasFinalAnswer _: Bool,
         completedExpanded: Bool
     ) -> Bool {
-        isStreaming || !hasFinalAnswer || completedExpanded
+        isStreaming || completedExpanded
     }
 
     static func expansionAfterStreamingChange(
         isStreaming: Bool,
-        hasFinalAnswer: Bool,
+        hasFinalAnswer _: Bool,
         current: Bool
     ) -> Bool {
-        isStreaming || !hasFinalAnswer ? current : false
+        isStreaming ? current : false
     }
 }
 

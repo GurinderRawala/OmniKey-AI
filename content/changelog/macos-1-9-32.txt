@@ -1,0 +1,5 @@
+date: 2026-12-08
+label: macOS 1.9.32
+title: Compact progress summaries and interrupted turn details
+url: https://github.com/GurinderRawala/OmniKey-AI/releases/tag/macos-v1.9.32
+description: Show the newest five progress summaries and reveal five earlier summaries with Show More. Steered and interrupted turn details now collapse like completed turns. macOS build 94; CLI/API and Windows versions are unchanged.
