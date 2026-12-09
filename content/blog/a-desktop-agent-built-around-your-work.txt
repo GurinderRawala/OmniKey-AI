@@ -59,13 +59,11 @@ Set up this MCP server in OmniKey using the CLI: [link]. Explain the permissions
 
 The CLI includes these commands:
 
-omnikey skills add
+  omnikey skills add
+  omnikey skills list
 
-omnikey skills list
-
-omnikey mcp add
-
-omnikey mcp list
+  omnikey mcp add
+  omnikey mcp list
 
 Not every skill package is a one-click import. Some need their instructions adapted; MCP servers may need dependencies or authentication. Review both the code and the permissions before installing anything.
 

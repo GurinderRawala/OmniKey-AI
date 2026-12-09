@@ -77,6 +77,8 @@ describe('static blog pages', () => {
     expect(page).toContain('One Desktop Agent. My Tools. A Fleet When I Need It.');
     expect(page).toContain('One agent to coordinate the work');
     expect(page).toContain('at most four worker Claude sessions');
+    expect(page).toContain('<pre><code>omnikey mcp add\nomnikey mcp list</code></pre>');
+    expect(page).toContain('<pre><code>omnikey skills add\nomnikey skills list</code></pre>');
     expect(fs.readFileSync(path.join(publicDir, 'sitemap.xml'), 'utf8')).toContain(slug);
     const home = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
     expect(home).toContain('id="agent-title"');
