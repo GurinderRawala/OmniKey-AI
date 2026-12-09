@@ -13,21 +13,25 @@
     <meta property="og:description" content="The model is not the bottleneck. The nine-step copy-paste loop between your work and a chat tab is." />
     <meta property="og:site_name" content="OmniKey AI" />
     <meta property="article:published_time" content="2026-10-21" />
-    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image" content="https://getomnikey.com/icon.png" />
+    <meta name="twitter:image" content="https://getomnikey.com/icon.png" />
+    <meta property="og:image:alt" content="Your AI Assistant Lives in the Wrong Place | OmniKey AI" />
     <meta name="twitter:title" content="Your AI Assistant Lives in the Wrong Place | OmniKey AI" />
     <meta name="twitter:description" content="The model is not the bottleneck. The nine-step copy-paste loop between your work and a chat tab is." />
     <script type="application/ld+json">
-      {"@context":"https://schema.org","@type":"BlogPosting","headline":"Your AI Assistant Lives in the Wrong Place | OmniKey AI","description":"The model is not the bottleneck. The nine-step copy-paste loop between your work and a chat tab is.","url":"https://getomnikey.com/blog/your-ai-assistant-lives-in-the-wrong-place","publisher":{"@type":"Organization","name":"OmniKey AI","url":"https://getomnikey.com"}}
+      {"@context":"https://schema.org","@type":"BlogPosting","headline":"Your AI Assistant Lives in the Wrong Place | OmniKey AI","description":"The model is not the bottleneck. The nine-step copy-paste loop between your work and a chat tab is.","url":"https://getomnikey.com/blog/your-ai-assistant-lives-in-the-wrong-place","image":"https://getomnikey.com/icon.png","publisher":{"@type":"Organization","name":"OmniKey AI","url":"https://getomnikey.com"},"datePublished":"2026-10-21","dateModified":"2026-10-21","author":{"@type":"Person","name":"Gurinder Singh"}}
     </script>
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#111318" />
+    <meta name="theme-color" content="#141416" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600&amp;family=DM+Mono:wght@400;500&amp;display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/shell.css" />
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
   </head>
   <body>
@@ -39,11 +43,11 @@
           <span>OmniKey</span>
         </a>
         <div class="nav-links">
-          <a href="/#omniagent" class="nav-link-new">OmniAgent</a>
+          <a href="/agent">Agent</a>
           <a href="/docs">Docs</a>
-          <a href="/blog" class="nav-link-active">Blog</a>
+          <a href="/blog" class="nav-link-active" aria-current="page">Blog</a>
           <a href="/changelog">Changelog</a>
-          <a href="/#getting-started">Get started</a>
+
         </div>
         <div class="nav-actions">
           <a
@@ -60,7 +64,7 @@
             </svg>
             <span class="nav-github-label">GitHub</span>
           </a>
-          <a href="/#download" class="nav-download">Download</a>
+          <a href="/macos/download" class="nav-download" data-platform-download>Download</a>
         </div>
         <button
           type="button"
@@ -77,14 +81,19 @@
       </div>
       <div class="mobile-menu" id="mobile-menu" hidden>
         <nav class="mobile-menu-links" aria-label="Mobile">
-          <a href="/#omniagent" class="mobile-menu-link mobile-menu-link-new">OmniAgent</a>
-          <a href="/docs" class="mobile-menu-link">Docs</a>
-          <a href="/blog" class="mobile-menu-link mobile-menu-link-active">Blog</a>
+          <a href="/agent" class="mobile-menu-link">Agent</a>
+          <a href="/docs" class="mobile-menu-link"
+            >Docs</a
+          >
+          <a href="/blog" class="mobile-menu-link mobile-menu-link-active" aria-current="page">Blog</a>
           <a href="/changelog" class="mobile-menu-link">Changelog</a>
-          <a href="/#getting-started" class="mobile-menu-link">Get started</a>
+
         </nav>
         <div class="mobile-menu-actions">
-          <a href="/#download" class="mobile-menu-download">Download for macOS / Windows</a>
+          <a href="/macos/download" class="mobile-menu-download">Download for macOS</a>
+          <a href="/windows/download" class="mobile-menu-download mobile-menu-download--alt"
+            >Download for Windows</a
+          >
           <a
             href="https://github.com/GurinderRawala/OmniKey-AI"
             target="_blank"
@@ -148,20 +157,21 @@ Any OpenAI-compatible endpoint, including Ollama and LM Studio running locally</
 omnikey onboard
 omnikey daemon</code></pre>
 <p>Or <code>npm install -g omnikey-cli</code> on any platform. Then download the macOS menu bar app or the Windows tray app, select some text, and press Command-E.</p>
-<p>Free, open source, macOS and Windows. https://getomnikey.com</p>
+<p>Free, open source, macOS and Windows. <a href="https://getomnikey.com">https://getomnikey.com</a></p>
 <p>If you try it and it doesn&#x27;t fit your workflow, I&#x27;d genuinely like to hear why — that&#x27;s more useful feedback than a star. Issues and Discussions are both open.</p>
         </div>
         <aside class="blog-cta">
           <p class="section-label">Try it where you type</p>
           <h2>One shortcut. Any app.</h2>
           <p>Free, open source, and built for macOS and Windows. Bring your own model.</p>
-          <div class="blog-cta-actions"><a href="/#download" class="btn btn-primary">Download OmniKey</a><a href="https://github.com/GurinderRawala/OmniKey-AI" class="btn btn-secondary">View source</a></div>
+          <div class="blog-cta-actions"><a href="/macos/download" class="btn btn-primary" data-platform-download>Download OmniKey</a><a href="https://github.com/GurinderRawala/OmniKey-AI" class="btn btn-secondary">View source</a></div>
         </aside>
       </article>
     </main>
     <footer>
       <p>
-        OmniKey &copy; <span id="year"></span> &nbsp;·&nbsp; <a href="/docs">Docs</a> &nbsp;·&nbsp; <a href="/blog">Blog</a> &nbsp;·&nbsp; <a href="/changelog">Changelog</a> &nbsp;·&nbsp;
+        OmniKey &copy; <span id="year"></span> &nbsp;·&nbsp; <a href="/docs">Docs</a> &nbsp;·&nbsp;
+        <a href="/blog">Blog</a> &nbsp;·&nbsp; <a href="/changelog">Changelog</a> &nbsp;·&nbsp;
         <a
           href="https://github.com/GurinderRawala/OmniKey-AI"
           target="_blank"

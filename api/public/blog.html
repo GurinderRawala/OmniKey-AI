@@ -12,21 +12,25 @@
     <meta property="og:title" content="OmniKey AI Blog - Local AI, Desktop Workflows &amp; Agents" />
     <meta property="og:description" content="Practical notes on local AI, keyboard-first workflows, agents, MCP, and getting useful work done without another chat tab." />
     <meta property="og:site_name" content="OmniKey AI" />
-    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image" content="https://getomnikey.com/icon.png" />
+    <meta name="twitter:image" content="https://getomnikey.com/icon.png" />
+    <meta property="og:image:alt" content="OmniKey AI Blog - Local AI, Desktop Workflows &amp; Agents" />
     <meta name="twitter:title" content="OmniKey AI Blog - Local AI, Desktop Workflows &amp; Agents" />
     <meta name="twitter:description" content="Practical notes on local AI, keyboard-first workflows, agents, MCP, and getting useful work done without another chat tab." />
     <script type="application/ld+json">
-      {"@context":"https://schema.org","@type":"CollectionPage","headline":"OmniKey AI Blog - Local AI, Desktop Workflows &amp; Agents","description":"Practical notes on local AI, keyboard-first workflows, agents, MCP, and getting useful work done without another chat tab.","url":"https://getomnikey.com/blog","publisher":{"@type":"Organization","name":"OmniKey AI","url":"https://getomnikey.com"}}
+      {"@context":"https://schema.org","@type":"CollectionPage","headline":"OmniKey AI Blog - Local AI, Desktop Workflows & Agents","description":"Practical notes on local AI, keyboard-first workflows, agents, MCP, and getting useful work done without another chat tab.","url":"https://getomnikey.com/blog","image":"https://getomnikey.com/icon.png","publisher":{"@type":"Organization","name":"OmniKey AI","url":"https://getomnikey.com"}}
     </script>
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#111318" />
+    <meta name="theme-color" content="#141416" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600&amp;family=DM+Mono:wght@400;500&amp;display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/shell.css" />
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
   </head>
   <body>
@@ -38,11 +42,11 @@
           <span>OmniKey</span>
         </a>
         <div class="nav-links">
-          <a href="/#omniagent" class="nav-link-new">OmniAgent</a>
+          <a href="/agent">Agent</a>
           <a href="/docs">Docs</a>
-          <a href="/blog" class="nav-link-active">Blog</a>
+          <a href="/blog" class="nav-link-active" aria-current="page">Blog</a>
           <a href="/changelog">Changelog</a>
-          <a href="/#getting-started">Get started</a>
+
         </div>
         <div class="nav-actions">
           <a
@@ -59,7 +63,7 @@
             </svg>
             <span class="nav-github-label">GitHub</span>
           </a>
-          <a href="/#download" class="nav-download">Download</a>
+          <a href="/macos/download" class="nav-download" data-platform-download>Download</a>
         </div>
         <button
           type="button"
@@ -76,14 +80,19 @@
       </div>
       <div class="mobile-menu" id="mobile-menu" hidden>
         <nav class="mobile-menu-links" aria-label="Mobile">
-          <a href="/#omniagent" class="mobile-menu-link mobile-menu-link-new">OmniAgent</a>
-          <a href="/docs" class="mobile-menu-link">Docs</a>
-          <a href="/blog" class="mobile-menu-link mobile-menu-link-active">Blog</a>
+          <a href="/agent" class="mobile-menu-link">Agent</a>
+          <a href="/docs" class="mobile-menu-link"
+            >Docs</a
+          >
+          <a href="/blog" class="mobile-menu-link mobile-menu-link-active" aria-current="page">Blog</a>
           <a href="/changelog" class="mobile-menu-link">Changelog</a>
-          <a href="/#getting-started" class="mobile-menu-link">Get started</a>
+
         </nav>
         <div class="mobile-menu-actions">
-          <a href="/#download" class="mobile-menu-download">Download for macOS / Windows</a>
+          <a href="/macos/download" class="mobile-menu-download">Download for macOS</a>
+          <a href="/windows/download" class="mobile-menu-download mobile-menu-download--alt"
+            >Download for Windows</a
+          >
           <a
             href="https://github.com/GurinderRawala/OmniKey-AI"
             target="_blank"
@@ -109,6 +118,13 @@
       <section class="blog-grid" aria-label="Blog posts">
         <article class="blog-card">
           <p class="section-label">Workflow</p>
+          <h2><a href="/blog/a-desktop-agent-built-around-your-work">One Desktop Agent. My Tools. A Fleet When I Need It.</a></h2>
+          <p>How I use omniAgent to gather context, coordinate Claude CLI agents, and build workflows around my own instructions.</p>
+          <div class="blog-card-meta"><time datetime="2026-12-08">December 8, 2026</time><span>&middot;</span><span>5 min read</span></div>
+          <a href="/blog/a-desktop-agent-built-around-your-work" class="blog-read">Read the post <span aria-hidden="true">&rarr;</span></a>
+        </article>
+        <article class="blog-card">
+          <p class="section-label">Workflow</p>
           <h2><a href="/blog/i-gave-my-keyboard-shortcut-a-terminal-and-a-browser">I Gave My Keyboard Shortcut a Terminal and a Browser</a></h2>
           <p>How OmniAgent uses terminal access, authenticated browser sessions, and MCP tools to answer questions about your actual workflow.</p>
           <div class="blog-card-meta"><time datetime="2026-11-10">November 10, 2026</time><span>&middot;</span><span>5 min read</span></div>
@@ -125,7 +141,8 @@
     </main>
     <footer>
       <p>
-        OmniKey &copy; <span id="year"></span> &nbsp;·&nbsp; <a href="/docs">Docs</a> &nbsp;·&nbsp; <a href="/blog">Blog</a> &nbsp;·&nbsp; <a href="/changelog">Changelog</a> &nbsp;·&nbsp;
+        OmniKey &copy; <span id="year"></span> &nbsp;·&nbsp; <a href="/docs">Docs</a> &nbsp;·&nbsp;
+        <a href="/blog">Blog</a> &nbsp;·&nbsp; <a href="/changelog">Changelog</a> &nbsp;·&nbsp;
         <a
           href="https://github.com/GurinderRawala/OmniKey-AI"
           target="_blank"

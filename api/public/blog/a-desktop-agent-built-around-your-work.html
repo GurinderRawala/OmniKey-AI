@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>One Desktop Agent. My Tools. A Fleet When I Need It. | OmniKey AI</title>
+    <meta name="description" content="How I use omniAgent to gather context, coordinate Claude CLI agents, and build workflows around my own instructions." />
+    <link rel="canonical" href="https://getomnikey.com/blog/a-desktop-agent-built-around-your-work" />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="https://getomnikey.com/blog/a-desktop-agent-built-around-your-work" />
+    <meta property="og:title" content="One Desktop Agent. My Tools. A Fleet When I Need It. | OmniKey AI" />
+    <meta property="og:description" content="How I use omniAgent to gather context, coordinate Claude CLI agents, and build workflows around my own instructions." />
+    <meta property="og:site_name" content="OmniKey AI" />
+    <meta property="article:published_time" content="2026-12-08" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image" content="https://getomnikey.com/media/chat-agent/doc-screenshot-1.png" />
+    <meta name="twitter:image" content="https://getomnikey.com/media/chat-agent/doc-screenshot-1.png" />
+    <meta property="og:image:alt" content="One Desktop Agent. My Tools. A Fleet When I Need It. | OmniKey AI" />
+    <meta name="twitter:title" content="One Desktop Agent. My Tools. A Fleet When I Need It. | OmniKey AI" />
+    <meta name="twitter:description" content="How I use omniAgent to gather context, coordinate Claude CLI agents, and build workflows around my own instructions." />
+    <script type="application/ld+json">
+      {"@context":"https://schema.org","@type":"BlogPosting","headline":"One Desktop Agent. My Tools. A Fleet When I Need It. | OmniKey AI","description":"How I use omniAgent to gather context, coordinate Claude CLI agents, and build workflows around my own instructions.","url":"https://getomnikey.com/blog/a-desktop-agent-built-around-your-work","image":"https://getomnikey.com/media/chat-agent/doc-screenshot-1.png","publisher":{"@type":"Organization","name":"OmniKey AI","url":"https://getomnikey.com"},"datePublished":"2026-12-08","dateModified":"2026-12-08","author":{"@type":"Person","name":"Gurinder Singh"}}
+    </script>
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#141416" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600&amp;family=DM+Mono:wght@400;500&amp;display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/shell.css" />
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <nav class="nav">
+      <div class="nav-inner">
+        <a href="/" class="nav-logo">
+          <img src="/icon-96.png" alt="" class="nav-icon" width="36" height="36" />
+          <span>OmniKey</span>
+        </a>
+        <div class="nav-links">
+          <a href="/agent">Agent</a>
+          <a href="/docs">Docs</a>
+          <a href="/blog" class="nav-link-active" aria-current="page">Blog</a>
+          <a href="/changelog">Changelog</a>
+
+        </div>
+        <div class="nav-actions">
+          <a
+            href="https://github.com/GurinderRawala/OmniKey-AI"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="nav-github"
+            aria-label="Star OmniKey on GitHub"
+          >
+            <svg viewBox="0 0 16 16" fill="currentColor" width="13" height="13" aria-hidden="true">
+              <path
+                d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"
+              />
+            </svg>
+            <span class="nav-github-label">GitHub</span>
+          </a>
+          <a href="/macos/download" class="nav-download" data-platform-download>Download</a>
+        </div>
+        <button
+          type="button"
+          class="nav-hamburger"
+          id="nav-hamburger"
+          aria-label="Open menu"
+          aria-expanded="false"
+          aria-controls="mobile-menu"
+        >
+          <span class="nav-hamburger-bar"></span>
+          <span class="nav-hamburger-bar"></span>
+          <span class="nav-hamburger-bar"></span>
+        </button>
+      </div>
+      <div class="mobile-menu" id="mobile-menu" hidden>
+        <nav class="mobile-menu-links" aria-label="Mobile">
+          <a href="/agent" class="mobile-menu-link">Agent</a>
+          <a href="/docs" class="mobile-menu-link"
+            >Docs</a
+          >
+          <a href="/blog" class="mobile-menu-link mobile-menu-link-active" aria-current="page">Blog</a>
+          <a href="/changelog" class="mobile-menu-link">Changelog</a>
+
+        </nav>
+        <div class="mobile-menu-actions">
+          <a href="/macos/download" class="mobile-menu-download">Download for macOS</a>
+          <a href="/windows/download" class="mobile-menu-download mobile-menu-download--alt"
+            >Download for Windows</a
+          >
+          <a
+            href="https://github.com/GurinderRawala/OmniKey-AI"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="mobile-menu-github"
+          >
+            <svg viewBox="0 0 16 16" fill="currentColor" width="15" height="15" aria-hidden="true">
+              <path
+                d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"
+              />
+            </svg>
+            Star on GitHub
+          </a>
+        </div>
+      </div>
+    </nav>
+    <main class="blog-main" id="main-content">
+      <article class="blog-article">
+        <header class="blog-article-header">
+          <a href="/blog" class="blog-back">&larr; All posts</a>
+          <h1>One Desktop Agent. My Tools. A Fleet When I Need It.</h1>
+          <p class="blog-dek">How I use omniAgent to gather context, coordinate Claude CLI agents, and build workflows around my own instructions.</p>
+          <div class="blog-byline"><time datetime="2026-12-08">December 8, 2026</time><span>&middot;</span><span>5 min read</span></div>
+        </header>
+        <div class="blog-prose">
+<p>How I use omniAgent to gather context, coordinate Claude CLI agents, and build workflows around my own instructions.</p>
+<p>By Gurinder Singh · Creator of OmniKey AI</p>
+<p>My working context is spread across Slack, Linear, GitHub, and repositories on my computer. OmniAgent brings those tools into one conversation. For larger coding tasks, I give it instructions for managing a fleet of Claude CLI agents.</p>
+<figure class="blog-figure"><a href="/media/chat-agent/doc-screenshot-1.png" aria-label="View full-size screenshot: The omniAgent chat workspace on macOS, with model and task-instruction selection. Private conversation history is excluded."><img src="/media/chat-agent/doc-screenshot-1.png" alt="The omniAgent chat workspace on macOS, with model and task-instruction selection. Private conversation history is excluded." width="1655" height="1080" loading="lazy" decoding="async" /></a><figcaption>The omniAgent chat workspace on macOS, with model and task-instruction selection. Private conversation history is excluded.</figcaption></figure>
+<h2>One agent to coordinate the work</h2>
+<p>My setup starts with a multi-agent task-instruction file. It tells omniAgent how I want work investigated, planned, divided, implemented, and checked.</p>
+<p>Instead of opening several agent sessions and coordinating them myself, I ask omniAgent to manage that process. It can delegate bounded tasks to Claude CLI agents running on my computer, inspect their results, and bring the work back together.</p>
+<p>My instructions allow at most four worker Claude sessions at once, and prefer fewer when that is enough. The coordinating agent stays responsible for architecture, integration, verification, and cleanup—not just accepting a worker’s claim that a task succeeded.</p>
+<p>This is my configured workflow, not something every fresh install launches automatically. You need the relevant CLI tools, authentication, permissions, and instructions.</p>
+<figure class="blog-figure"><a href="/media/chat-agent/doc-screenshot-2.png" aria-label="View full-size screenshot: My actual multi-agent instruction template. The coordinator owns the result and delegates only when it helps. This image shows the configuration, not a fleet execution trace."><img src="/media/chat-agent/doc-screenshot-2.png" alt="My actual multi-agent instruction template. The coordinator owns the result and delegates only when it helps. This image shows the configuration, not a fleet execution trace." width="1920" height="1080" loading="lazy" decoding="async" /></a><figcaption>My actual multi-agent instruction template. The coordinator owns the result and delegates only when it helps. This image shows the configuration, not a fleet execution trace.</figcaption></figure>
+<h2>A task needs more than a repository</h2>
+<p>The reason for a change might be in a Slack thread. Acceptance criteria might be in Linear. Implementation and review history live in GitHub. I connect those tools so omniAgent can gather relevant context before proposing a plan.</p>
+<p>Read this Slack thread, find the related Linear issue, and inspect the GitHub implementation. Explain the problem and propose a small, testable fix before changing anything.</p>
+<p>That is closer to how I actually work than an isolated code-generation prompt. Access depends on the integrations and credentials I provide; connecting a tool is not permission to read everything in it.</p>
+<h2>Instructions make the agent mine</h2>
+<p>I use saved guidance for coding conventions, investigation, testing, review, and multi-agent coordination. I do not want to repeat the same expectations at the start of every task.</p>
+<p>You can write your own instructions or ask a model to help draft them. I have had good results using models such as GPT-6 Astra and Sol to develop instructions for my workflows. That is my experience—not a benchmark or a requirement to use those models.</p>
+<p>A useful instruction file defines what the agent should inspect, what it may change, when it should delegate, how it must verify the result, and when it should stop and ask you.</p>
+<figure class="blog-figure"><a href="/media/chat-agent/doc-screenshot-3.png" aria-label="View full-size screenshot: An example request with the multi-agent instructions selected. The message is composed but unsent; no agent execution is implied."><img src="/media/chat-agent/doc-screenshot-3.png" alt="An example request with the multi-agent instructions selected. The message is composed but unsent; no agent execution is implied." width="1655" height="1080" loading="lazy" decoding="async" /></a><figcaption>An example request with the multi-agent instructions selected. The message is composed but unsent; no agent execution is implied.</figcaption></figure>
+<h2>Add your own skills and MCP servers</h2>
+<p>Skills provide reusable instructions. MCP servers provide tools and integrations. You can add your own and compatible third-party options, rather than wait for a built-in integration.</p>
+<p>Start a session with a request like this:</p>
+<p>Install this skill using the OmniKey CLI: [link]. Review its instructions first, explain what it does, and ask me before running setup scripts.</p>
+<p>The same approach works for an MCP server:</p>
+<p>Set up this MCP server in OmniKey using the CLI: [link]. Explain the permissions it needs and help me configure it.</p>
+<p>The CLI includes these commands:</p>
+<pre><code>omnikey skills add
+omnikey skills list</code></pre>
+<pre><code>omnikey mcp add
+omnikey mcp list</code></pre>
+<p>Not every skill package is a one-click import. Some need their instructions adapted; MCP servers may need dependencies or authentication. Review both the code and the permissions before installing anything.</p>
+<figure class="blog-figure"><a href="/media/chat-agent/doc-screenshot-4.png" aria-label="View full-size screenshot: Configured MCP integrations in the macOS app. Local command paths are visibly hidden for privacy."><img src="/media/chat-agent/doc-screenshot-4.png" alt="Configured MCP integrations in the macOS app. Local command paths are visibly hidden for privacy." width="1080" height="758" loading="lazy" decoding="async" /></a><figcaption>Configured MCP integrations in the macOS app. Local command paths are visibly hidden for privacy.</figcaption></figure>
+<h2>Your workspace stays on your computer</h2>
+<p>Your repository, working files, local commands, and resulting edits stay in your local workspace. There is no OmniKey-hosted coding workspace you have to upload your project into.</p>
+<p>But running locally does not mean every piece of information stays on your machine. If you choose a cloud model—or a cloud-backed Claude CLI agent—the prompts and context sent to that service leave your computer. Remote MCP servers and services such as Slack, Linear, and GitHub communicate with their respective services too.</p>
+<p>OmniKey is not a hosted inference service between you and your model. You choose the providers and integrations. For a local-only workflow, use a local model endpoint and check that your other tools do not introduce external calls.</p>
+<p>Shell access is real access. Use version control, read-only credentials where practical, and clear boundaries around what the agent may change.</p>
+<h2>Build the agent around how you work</h2>
+<p>My setup is one example: a desktop agent that gathers context, helps plan, and coordinates additional agents when the task calls for it. Yours might be a single model, a few instructions, and one integration.</p>
+<p>Start with a repeated task. Add a skill when you find yourself repeating instructions. Add an MCP server when the work needs another tool. That is what I am building OmniKey for: an agent workspace you can shape around your own work.</p>
+<p>Try OmniKey AI: <a href="https://getomnikey.com">https://getomnikey.com</a><br />
+Free and open source · macOS and Windows</p>
+<p>What would you put in your agent’s instruction file first?</p>
+        </div>
+        <aside class="blog-cta">
+          <p class="section-label">Try it where you type</p>
+          <h2>One shortcut. Any app.</h2>
+          <p>Free, open source, and built for macOS and Windows. Bring your own model.</p>
+          <div class="blog-cta-actions"><a href="/macos/download" class="btn btn-primary" data-platform-download>Download OmniKey</a><a href="https://github.com/GurinderRawala/OmniKey-AI" class="btn btn-secondary">View source</a></div>
+        </aside>
+      </article>
+    </main>
+    <footer>
+      <p>
+        OmniKey &copy; <span id="year"></span> &nbsp;·&nbsp; <a href="/docs">Docs</a> &nbsp;·&nbsp;
+        <a href="/blog">Blog</a> &nbsp;·&nbsp; <a href="/changelog">Changelog</a> &nbsp;·&nbsp;
+        <a
+          href="https://github.com/GurinderRawala/OmniKey-AI"
+          target="_blank"
+          rel="noopener noreferrer"
+          >GitHub</a
+        >
+      </p>
+    </footer>
+    <script src="/app.js" defer></script>
+  </body>
+</html>

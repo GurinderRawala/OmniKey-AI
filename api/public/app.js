@@ -1,4 +1,6 @@
-document.getElementById('year').textContent = new Date().getFullYear();
+document.querySelectorAll('#year').forEach((node) => {
+  node.textContent = new Date().getFullYear();
+});
 
 // Fetch total download count and display above download buttons
 (function () {
@@ -54,14 +56,23 @@ document.getElementById('year').textContent = new Date().getFullYear();
 
     btn.addEventListener('click', () => {
       const code = pre.querySelector('code');
-      navigator.clipboard.writeText(code?.textContent?.trim() ?? '').then(() => {
-        btn.innerHTML = canRenderLucide ? '<i data-lucide="check"></i>' : 'Copied';
-        renderIcons([btn]);
-        setTimeout(() => {
-          btn.innerHTML = canRenderLucide ? '<i data-lucide="copy"></i>' : 'Copy';
-          renderIcons([btn]);
-        }, 2000);
-      });
+      navigator.clipboard
+        .writeText(code?.textContent?.trim() ?? '')
+        .then(() => {
+          btn.textContent = 'Copied';
+          btn.setAttribute('aria-label', 'Command copied');
+        })
+        .catch(() => {
+          btn.textContent = 'Select text';
+          btn.setAttribute('aria-label', 'Copy unavailable; select command text');
+        })
+        .finally(() => {
+          setTimeout(() => {
+            btn.innerHTML = canRenderLucide ? '<i data-lucide="copy"></i>' : 'Copy';
+            btn.setAttribute('aria-label', 'Copy');
+            renderIcons([btn]);
+          }, 2000);
+        });
     });
   });
 
@@ -100,20 +111,8 @@ document.getElementById('year').textContent = new Date().getFullYear();
     if (match) activateAuthTab(match);
   });
 
-  // Scroll-reveal via IntersectionObserver
-  const observer = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('visible');
-          observer.unobserve(entry.target);
-        }
-      });
-    },
-    { threshold: 0.12 },
-  );
-
-  document.querySelectorAll('.scroll-reveal').forEach((el) => observer.observe(el));
+  // Content is visible from first paint, including with reduced motion.
+  document.querySelectorAll('.scroll-reveal').forEach((el) => el.classList.add('visible'));
 })();
 
 // ── Mobile menu ──
@@ -122,24 +121,51 @@ document.getElementById('year').textContent = new Date().getFullYear();
   const menu = document.getElementById('mobile-menu');
   if (!btn || !menu) return;
 
+  let lastFocused = null;
+  const background = () =>
+    Array.from(document.body.children).filter(
+      (node) =>
+        !['SCRIPT', 'STYLE', 'LINK'].includes(node.tagName) &&
+        !node.contains(menu) &&
+        !node.classList.contains('skip-link'),
+    );
   function setOpen(open) {
-    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.setAttribute('aria-expanded', String(open));
     btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
     document.body.classList.toggle('mobile-menu-open', open);
+    menu.hidden = !open;
+    menu.setAttribute('data-open', String(open));
+    background().forEach((node) => {
+      node.inert = open;
+    });
     if (open) {
-      menu.hidden = false;
-      // next frame so the transition runs
-      requestAnimationFrame(() => menu.setAttribute('data-open', 'true'));
-    } else {
-      menu.setAttribute('data-open', 'false');
-      // wait for the transition to finish before hiding
-      const onEnd = () => {
-        if (menu.getAttribute('data-open') !== 'true') menu.hidden = true;
-        menu.removeEventListener('transitionend', onEnd);
-      };
-      menu.addEventListener('transitionend', onEnd);
+      lastFocused = document.activeElement;
+      menu.querySelector('a')?.focus();
+    } else if (lastFocused) {
+      btn.focus();
+      lastFocused = null;
     }
   }
+  menu.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab') return;
+    const items = [btn, ...menu.querySelectorAll('a, button')];
+    const first = items[0],
+      last = items[items.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    }
+    if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+  btn.addEventListener('keydown', (event) => {
+    if (event.key === 'Tab' && event.shiftKey && btn.getAttribute('aria-expanded') === 'true') {
+      event.preventDefault();
+      menu.querySelector('a:last-child')?.focus();
+    }
+  });
 
   btn.addEventListener('click', () => {
     const open = btn.getAttribute('aria-expanded') === 'true';
@@ -208,6 +234,11 @@ document.getElementById('year').textContent = new Date().getFullYear();
     document.body.classList.add('star-modal-open');
     requestAnimationFrame(() => modal.setAttribute('data-open', 'true'));
     writeState({ lastShownAt: Date.now() });
+    Array.from(document.body.children)
+      .filter((node) => node !== modal && !['SCRIPT', 'STYLE'].includes(node.tagName))
+      .forEach((node) => {
+        node.inert = true;
+      });
     // Focus the primary CTA for keyboard users
     const cta = document.getElementById('star-modal-cta');
     if (cta) setTimeout(() => cta.focus({ preventScroll: true }), 220);
@@ -219,12 +250,12 @@ document.getElementById('year').textContent = new Date().getFullYear();
     if (modal.getAttribute('data-open') !== 'true' && !modal.hidden) return;
     modal.setAttribute('data-open', 'false');
     document.body.classList.remove('star-modal-open');
-    const onEnd = (e) => {
-      if (e.target !== modal.querySelector('.star-modal-card')) return;
-      if (modal.getAttribute('data-open') !== 'true') modal.hidden = true;
-      modal.removeEventListener('transitionend', onEnd);
-    };
-    modal.addEventListener('transitionend', onEnd);
+    modal.hidden = true;
+    Array.from(document.body.children)
+      .filter((node) => node !== modal && !['SCRIPT', 'STYLE'].includes(node.tagName))
+      .forEach((node) => {
+        node.inert = false;
+      });
     if (lastFocused && typeof lastFocused.focus === 'function') {
       try {
         lastFocused.focus({ preventScroll: true });
@@ -237,6 +268,16 @@ document.getElementById('year').textContent = new Date().getFullYear();
     el.addEventListener('click', close);
   });
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab' && modal.getAttribute('data-open') === 'true') {
+      const items = [...modal.querySelectorAll('a,button')];
+      if (e.shiftKey && document.activeElement === items[0]) {
+        e.preventDefault();
+        items.at(-1).focus();
+      } else if (!e.shiftKey && document.activeElement === items.at(-1)) {
+        e.preventDefault();
+        items[0].focus();
+      }
+    }
     if (e.key === 'Escape' && modal.getAttribute('data-open') === 'true') {
       close();
     }
@@ -279,7 +320,9 @@ document.getElementById('year').textContent = new Date().getFullYear();
   // Intercept download clicks — let the download proceed, then show the modal
   const DOWNLOAD_SELECTOR = 'a[href="/macos/download"], a[href="/windows/download"]';
   document.querySelectorAll(DOWNLOAD_SELECTOR).forEach((link) => {
-    link.addEventListener('click', () => {
+    link.addEventListener('click', (event) => {
+      if (link.matches('[data-platform-download], #platform-download') || event.defaultPrevented)
+        return;
       if (!shouldShow()) return;
       // Don't preventDefault — we want the actual download to start.
       setTimeout(open, OPEN_DELAY_MS);
@@ -322,12 +365,21 @@ document.getElementById('year').textContent = new Date().getFullYear();
     }
 
     if (!sections.length) return;
-    const line = window.scrollY + 128;
+    const offset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 96;
+    const line = offset + 2;
     let active = 0;
     sections.forEach((section, i) => {
-      if (section.offsetTop <= line) active = i;
+      if (section.getBoundingClientRect().top <= line) active = i;
     });
-    links.forEach((link, i) => link.classList.toggle('is-active', i === active));
+    // The final section can be too short to reach the header offset before page end.
+    if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) {
+      active = sections.length - 1;
+    }
+    links.forEach((link, i) => {
+      link.classList.toggle('is-active', i === active);
+      if (i === active) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
   }
 
   function onScroll() {
@@ -338,5 +390,54 @@ document.getElementById('year').textContent = new Date().getFullYear();
 
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('resize', onScroll);
+  window.addEventListener('hashchange', onScroll);
+  window.addEventListener('load', onScroll);
+  if (document.fonts) document.fonts.ready.then(onScroll);
   update();
+})();
+
+// Let visitors choose a desktop installer instead of guessing their platform.
+(function () {
+  const triggers = document.querySelectorAll('[data-platform-download], #platform-download');
+  if (!triggers.length) return;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'download-dialog';
+  dialog.setAttribute('aria-labelledby', 'download-dialog-title');
+  dialog.setAttribute('aria-describedby', 'download-dialog-description');
+  dialog.innerHTML = `
+    <button type="button" class="download-dialog-close" aria-label="Close download options" autofocus>×</button>
+    <h2 id="download-dialog-title">Download OmniKey</h2>
+    <p id="download-dialog-description">Choose the desktop app for your computer.</p>
+    <div class="download-dialog-options">
+      <a href="/macos/download"><strong>Download for macOS</strong><span>DMG installer</span></a>
+      <a href="/windows/download"><strong>Download for Windows</strong><span>Windows x64 ZIP</span></a>
+    </div>`;
+  document.body.append(dialog);
+  let opener = null;
+  triggers.forEach((link) => {
+    link.setAttribute('aria-haspopup', 'dialog');
+    link.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+        return;
+      event.preventDefault();
+      opener = link;
+      dialog.showModal();
+    });
+  });
+  dialog.querySelector('button').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (event) => {
+    const rect = dialog.getBoundingClientRect();
+    if (
+      event.target === dialog &&
+      (event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom)
+    )
+      dialog.close();
+  });
+  dialog
+    .querySelectorAll('a')
+    .forEach((link) => link.addEventListener('click', () => dialog.close()));
+  dialog.addEventListener('close', () => opener?.focus({ preventScroll: true }));
 })();

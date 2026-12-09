@@ -23,14 +23,15 @@
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#111318" />
+    <meta name="theme-color" content="#141416" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap"
+      href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600&amp;family=DM+Mono:wght@400;500&amp;display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/shell.css" />
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
   </head>
   <body>
@@ -42,11 +43,11 @@
           <span>OmniKey</span>
         </a>
         <div class="nav-links">
-          <a href="/#omniagent" class="nav-link-new">OmniAgent</a>
+          <a href="/agent">Agent</a>
           <a href="/docs">Docs</a>
           <a href="/blog">Blog</a>
-          <a href="/changelog" class="nav-link-active">Changelog</a>
-          <a href="/#getting-started">Get started</a>
+          <a href="/changelog" class="nav-link-active" aria-current="page">Changelog</a>
+
         </div>
         <div class="nav-actions">
           <a
@@ -63,7 +64,7 @@
             </svg>
             <span class="nav-github-label">GitHub</span>
           </a>
-          <a href="/#download" class="nav-download">Download</a>
+          <a href="/macos/download" class="nav-download" data-platform-download>Download</a>
         </div>
         <button
           type="button"
@@ -80,14 +81,19 @@
       </div>
       <div class="mobile-menu" id="mobile-menu" hidden>
         <nav class="mobile-menu-links" aria-label="Mobile">
-          <a href="/#omniagent" class="mobile-menu-link mobile-menu-link-new">OmniAgent</a>
-          <a href="/docs" class="mobile-menu-link">Docs</a>
+          <a href="/agent" class="mobile-menu-link">Agent</a>
+          <a href="/docs" class="mobile-menu-link"
+            >Docs</a
+          >
           <a href="/blog" class="mobile-menu-link">Blog</a>
-          <a href="/changelog" class="mobile-menu-link mobile-menu-link-active">Changelog</a>
-          <a href="/#getting-started" class="mobile-menu-link">Get started</a>
+          <a href="/changelog" class="mobile-menu-link mobile-menu-link-active" aria-current="page">Changelog</a>
+
         </nav>
         <div class="mobile-menu-actions">
-          <a href="/#download" class="mobile-menu-download">Download for macOS / Windows</a>
+          <a href="/macos/download" class="mobile-menu-download">Download for macOS</a>
+          <a href="/windows/download" class="mobile-menu-download mobile-menu-download--alt"
+            >Download for Windows</a
+          >
           <a
             href="https://github.com/GurinderRawala/OmniKey-AI"
             target="_blank"
@@ -130,6 +136,14 @@
           <div class="chg-meta"><span class="chg-version">Windows 1.22.5 · CLI/API 1.8.29</span><time datetime="2026-12-05">2026-12-05</time></div>
           <div class="chg-body"><h3><a href="/windows/download">Windows 1.22.5 and CLI/API 1.8.29</a></h3><p>Cache-aware usage panels and a compact Fluent tray notification with readable text and expandable guidance. CLI/API fixes Gemini reasoning counts, helper metering, duplicate-safe transactional recording, durable recovery, and test data isolation.</p></div>
         </article>
+        <article class="chg-release" id="windows-1-22-1">
+          <div class="chg-meta"><span class="chg-version">Windows 1.22.1 / CLI/API 1.8.28</span><time datetime="2026-12-04">2026-12-04</time></div>
+          <div class="chg-body"><h3><a href="/windows/download">Windows 1.22.1 and CLI/API 1.8.28</a></h3><p>Windows onboarding waits for a healthy daemon, retries local sign-in without duplicate services, and installs NSSM non-interactively in machine scope. Provider/model choices stay aligned with the running daemon; missing task instructions can be saved and resumed, with pending requests isolated to their chat. Ctrl+T with @omniAgent opens an unsent Agent Chat draft without replacing existing drafts. Groups start collapsed while the active conversation stays open. Includes sign-in race fixes, session/tool-history reliability, and Markdown editor improvements.</p></div>
+        </article>
+        <article class="chg-release" id="windows-1-22-2">
+          <div class="chg-meta"><span class="chg-version">Windows 1.22.2</span><time datetime="2026-12-04">2026-12-04</time></div>
+          <div class="chg-body"><h3><a href="/windows/download">Windows 1.22.2</a></h3><p>Choose Light or Dark in Settings &gt; Appearance. The theme applies immediately and is remembered across restarts. Improve readability on the MCP Servers page and across Windows controls in both themes. Respect active Windows contrast themes regardless of the app theme preference.</p></div>
+        </article>
         <article class="chg-release" id="windows-1-22-3">
           <div class="chg-meta"><span class="chg-version">Windows 1.22.3</span><time datetime="2026-12-04">2026-12-04</time></div>
           <div class="chg-body"><h3><a href="/windows/download">Windows 1.22.3</a></h3><p>Fix the light-mode flash when opening diffs, make collapse and expand work on the first click, and improve the file search layout. Keep session history visible on refresh failures and make older sessions reachable. Render large diffs and distinguish empty changes from failed captures.</p></div>
@@ -137,14 +151,6 @@
         <article class="chg-release" id="windows-1-22-4">
           <div class="chg-meta"><span class="chg-version">Windows 1.22.4</span><time datetime="2026-12-04">2026-12-04</time></div>
           <div class="chg-body"><h3><a href="/windows/download">Windows 1.22.4</a></h3><p>Fix diff viewers failing to open in dark mode by using opaque, theme-matched WebView2 backgrounds. Distinguish missing WebView2 Runtime, backend connection failures, and timeouts, and log diagnostic details for diff display failures.</p></div>
-        </article>
-        <article class="chg-release" id="windows-1-22-2">
-          <div class="chg-meta"><span class="chg-version">Windows 1.22.2</span><time datetime="2026-12-04">2026-12-04</time></div>
-          <div class="chg-body"><h3><a href="/windows/download">Windows 1.22.2</a></h3><p>Choose Light or Dark in Settings &gt; Appearance. The theme applies immediately and is remembered across restarts. Improve readability on the MCP Servers page and across Windows controls in both themes. Respect active Windows contrast themes regardless of the app theme preference.</p></div>
-        </article>
-        <article class="chg-release" id="windows-1-22-1">
-          <div class="chg-meta"><span class="chg-version">Windows 1.22.1 / CLI/API 1.8.28</span><time datetime="2026-12-04">2026-12-04</time></div>
-          <div class="chg-body"><h3><a href="/windows/download">Windows 1.22.1 and CLI/API 1.8.28</a></h3><p>Windows onboarding waits for a healthy daemon, retries local sign-in without duplicate services, and installs NSSM non-interactively in machine scope. Provider/model choices stay aligned with the running daemon; missing task instructions can be saved and resumed, with pending requests isolated to their chat. Ctrl+T with @omniAgent opens an unsent Agent Chat draft without replacing existing drafts. Groups start collapsed while the active conversation stays open. Includes sign-in race fixes, session/tool-history reliability, and Markdown editor improvements.</p></div>
         </article>
         <article class="chg-release" id="windows-1-22-0">
           <div class="chg-meta"><span class="chg-version">Windows 1.22.0 · CLI/API 1.8.25</span><time datetime="2026-11-29">2026-11-29</time></div>
@@ -688,7 +694,8 @@
 
     <footer>
       <p>
-        OmniKey &copy; <span id="year"></span> &nbsp;·&nbsp; <a href="/docs">Docs</a> &nbsp;·&nbsp; <a href="/blog">Blog</a> &nbsp;·&nbsp; <a href="/changelog">Changelog</a> &nbsp;·&nbsp;
+        OmniKey &copy; <span id="year"></span> &nbsp;·&nbsp; <a href="/docs">Docs</a> &nbsp;·&nbsp;
+        <a href="/blog">Blog</a> &nbsp;·&nbsp; <a href="/changelog">Changelog</a> &nbsp;·&nbsp;
         <a
           href="https://github.com/GurinderRawala/OmniKey-AI"
           target="_blank"

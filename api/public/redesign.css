@@ -1,0 +1,694 @@
+:root {
+  --p-bg: #141416;
+  --p-surface: #1c1c1f;
+  --p-ink: #ecebe6;
+  --p-muted: #b0afa8;
+  --p-accent: #aebfd0;
+  --p-accent-ink: #141416;
+  --p-action: #aebfd0;
+  --p-action-ink: #141416;
+  --p-inv-bg: #1c1c1f;
+  --p-inv-surface: #232327;
+  --p-inv-ink: #ecebe6;
+  --p-inv-muted: #b0afa8;
+  --p-inv-accent: #aebfd0;
+  --p-inv-accent-ink: #141416;
+  --p-inv-action: #ecebe6;
+  --p-inv-action-ink: #141416;
+  --font-display: 'Urbanist', system-ui, sans-serif;
+  --font-text: 'Urbanist', system-ui, sans-serif;
+  --font-mono: 'DM Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.03em;
+  --display-tracking-xl: -0.04em;
+}
+.nav__logo img {
+  border-radius: 7px;
+  flex: none;
+}
+.brand-suffix {
+  color: var(--muted);
+  font-size: 14px;
+  margin-left: -8px;
+}
+.edition-line {
+  font: 400 13px var(--font-mono);
+  margin: 0 0 24px;
+  color: var(--muted);
+}
+.hero__proof {
+  font-size: 14px;
+  line-height: 1.6;
+  margin-top: 24px;
+  color: var(--muted);
+}
+.hero-paint {
+  position: absolute;
+  inset: 0;
+  background: #232327;
+}
+.hero__art .ly-piece--main {
+  width: calc(100% - 96px);
+  left: 48px;
+  top: 48px;
+}
+.hero__art .ly-piece--note {
+  width: 280px;
+  left: 24px;
+  bottom: 32px;
+}
+.hero-note {
+  display: grid;
+  gap: 12px;
+  padding: 24px;
+  background: #232327;
+  border: 1px solid #45454c;
+  border-radius: 8px;
+  color: #ecebe6;
+}
+.hero-note span {
+  font: 13px var(--font-mono);
+}
+.hero-note strong {
+  font-size: 20px;
+  font-weight: 500;
+}
+.chat-window {
+  border-radius: 12px;
+  background: #19191b;
+  color: #efeee9;
+  border: 1px solid #4b4b50;
+  font: 15px/1.55 var(--font-text);
+  overflow: hidden;
+  box-shadow: 0 24px 64px #0003;
+}
+.chat-window-bar {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #39393d;
+  padding: 20px 24px;
+  font-size: 14px;
+}
+.chat-window-bar span:last-child {
+  color: #b3b3bb;
+}
+.chat-window-body {
+  padding: 24px;
+}
+.chat-role {
+  color: #b8b8c0;
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+.chat-message {
+  margin: 0 0 24px;
+  max-width: 44ch;
+}
+.chat-activity {
+  background: #27272b;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  margin-bottom: 24px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.chat-activity > span:last-child {
+  margin-left: auto;
+  color: #babac4;
+}
+.activity-mark {
+  color: #93b5ff;
+}
+.chat-applied {
+  color: #b5d3b2;
+  font-size: 13px;
+  margin: -8px 0 24px;
+}
+.chat-result {
+  padding: 16px 0;
+  border-top: 1px solid #3b3b40;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  font: 13px var(--font-mono);
+}
+.chat-result span:last-child {
+  color: #b5d3b2;
+}
+.chat-answer {
+  margin: 8px 0;
+}
+.chat-compose {
+  margin: 8px 24px 24px;
+  padding: 16px;
+  border: 1px solid #5c5c63;
+  border-radius: 8px;
+  color: #c0c0c8;
+  display: flex;
+  gap: 24px;
+  justify-content: space-between;
+}
+.section-head {
+  margin-bottom: 48px;
+}
+.section-head p {
+  max-width: 52ch;
+  margin: 0 0 24px;
+}
+/* Original dark macOS captures: shown whole, at their own aspect ratio, on a matching dark frame. */
+.capture-frame {
+  display: block;
+  border-radius: 8px;
+  border: 1px solid #4b4b50;
+  overflow: hidden;
+  background: #19191b;
+}
+.capture-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.steer-visual {
+  border: 1px solid #45454c;
+  padding: 32px 48px;
+  border-radius: 8px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px 48px;
+  background: #1c1c1f;
+}
+.steer-line {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.steer-line > span {
+  font: 13px var(--font-mono);
+  color: #c1bfb4;
+}
+.steer-line p {
+  font-size: clamp(20px, 2.2vw, 32px);
+  line-height: 1.35;
+}
+.steer-outcome {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: center;
+  border-top: 1px solid #45454c;
+  padding-top: 24px;
+}
+.steer-outcome > span {
+  color: #c0d8b7;
+  font-size: 14px;
+}
+.steer-outcome strong {
+  font: 400 16px var(--font-mono);
+}
+.steer-outcome p {
+  font-size: 16px;
+}
+.tool-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 8.33%;
+  align-items: start;
+}
+.tool-notes {
+  display: grid;
+  gap: 24px;
+}
+.tool-notes > div > span {
+  font: 13px var(--font-mono);
+  color: var(--muted);
+}
+.tool-notes p {
+  margin-top: 8px;
+}
+pre {
+  position: relative;
+  font: 14px/1.8 var(--font-mono);
+  background: #1c1c1f;
+  color: #ecebe6;
+  border: 1px solid #34343a;
+  border-radius: 6px;
+  padding: 20px 64px 20px 20px;
+  overflow-x: auto;
+  margin: 16px 0 0;
+}
+.copy-code {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px;
+  font: 13px var(--font-text);
+  background: #232327;
+  color: #ecebe6;
+  border: 1px solid #55555c;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.tool-capture {
+  display: block;
+  border: 1px solid #4b4b50;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #19191b;
+}
+.tool-capture img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.questions-layout > div:first-child .link {
+  display: inline-block;
+  margin-top: 32px;
+}
+.faq__item h3 {
+  font-size: 20px;
+  font-weight: 500;
+}
+.faq__item p {
+  font-size: 16px;
+  line-height: 1.6;
+}
+.closing__cta > p {
+  margin: 24px 0;
+}
+.download-options {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin: 24px 0;
+}
+.download-options .link {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.closing__cta pre {
+  max-width: 700px;
+  margin-bottom: 16px;
+}
+.closing__directory {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+}
+.closing__directory nav {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.closing__directory nav a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.legal {
+  width: 100%;
+  font-size: 13px;
+  color: var(--muted);
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .hero__art .ly-piece--main {
+    width: calc(100% - 64px);
+  }
+  .hero__art .chat-window-body {
+    padding: 16px 24px;
+  }
+  .hero__art .chat-message {
+    margin-bottom: 16px;
+  }
+  .hero__art .chat-result,
+  .hero__art .chat-answer {
+    display: none;
+  }
+  .tool-layout {
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  .section-head {
+    margin-bottom: 32px;
+  }
+}
+@media (max-width: 639px) {
+  .edition-line {
+    margin-bottom: 16px;
+  }
+  .hero__art .ly-piece--main {
+    left: 16px;
+    top: 16px;
+    width: calc(100% - 16px);
+  }
+  .hero__art .ly-piece--note {
+    display: none;
+  }
+  .hero__art .chat-window-body {
+    padding: 16px;
+  }
+  .hero__art .chat-window-bar {
+    padding: 16px;
+  }
+  .hero__art .chat-message {
+    margin-bottom: 16px;
+  }
+  .hero__art .chat-window-body > :nth-child(n + 4),
+  .hero__art .chat-compose {
+    display: none;
+  }
+  .hero__proof {
+    margin-top: 16px;
+  }
+  .section-head {
+    margin-bottom: 32px;
+  }
+  .steer-visual {
+    padding: 24px;
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .steer-line p {
+    font-size: 20px;
+  }
+  .steer-outcome {
+    gap: 16px;
+  }
+  .tool-layout {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .tool-notes {
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .tool-notes > div:first-child {
+    grid-column: 1/-1;
+  }
+  .tool-notes pre {
+    font-size: 13px;
+    padding: 16px;
+    padding-top: 56px;
+  }
+  .tool-capture {
+    max-height: 260px;
+  }
+  .tool-capture img {
+    height: 100%;
+    max-height: 260px;
+    object-fit: contain;
+  }
+  #tools {
+    --hm: 2;
+  }
+  #questions {
+    --hm: 2;
+  }
+  footer.closing {
+    --hm: 2;
+  }
+  .closing__directory {
+    align-items: start;
+  }
+  .closing__cta pre {
+    font-size: 13px;
+  }
+  .download-options {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .brand-suffix {
+    display: none;
+  }
+}
+/* Layout adapters for this site's content, using the kit's grid and control tokens. */
+.section-head.section-head--wide {
+  max-width: none;
+  column-gap: var(--gutter);
+}
+.section-head.section-head--wide > * {
+  margin-top: 0;
+}
+.hero__proof {
+  color: var(--ink);
+}
+.nav__bar > * {
+  min-width: 0;
+}
+.nav__actions .btn {
+  flex-shrink: 0;
+}
+.closing__cta,
+.closing__directory,
+.tool-layout > *,
+.tool-notes > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.closing__cta pre {
+  max-width: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+pre code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.btn--secondary {
+  border-color: currentColor;
+  background: transparent;
+}
+.steer-outcome {
+  border-top: 0;
+}
+.copy-code {
+  border: 0;
+  background: transparent;
+  text-decoration: underline;
+}
+.faq-layout {
+  min-height: 540px;
+}
+@media (min-width: 1024px) {
+  .section-head.section-head--wide {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .section-head.section-head--wide > .span-5 {
+    grid-column: 1 / span 5;
+  }
+  .section-head.section-head--wide > .start-7 {
+    grid-column: 7 / span 6;
+  }
+  .tool-layout {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: var(--gutter);
+  }
+  .tool-notes {
+    grid-column: 1 / span 5;
+  }
+  .tool-capture {
+    grid-column: 7 / span 6;
+  }
+}
+@media (max-width: 639px) {
+  .nav:not(.is-open) .nav__actions {
+    display: none;
+  }
+  .nav__logo {
+    font-size: 18px;
+    gap: 8px;
+  }
+  .hero.hero--collage {
+    min-height: 100svh;
+    height: 100svh;
+  }
+  .tool-notes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tool-notes > div:first-child {
+    grid-column: auto;
+  }
+  #tools {
+    --hm: 2;
+  }
+  #questions {
+    --hm: 2;
+  }
+  .closing__directory {
+    flex-direction: column;
+  }
+  .closing__cta > .btn {
+    width: 100%;
+  }
+}
+.steer-visual {
+  background: transparent;
+  padding-inline: 0;
+  border: 0;
+}
+.questions-icon {
+  display: block;
+  margin-top: 48px;
+  border-radius: 24px;
+}
+.closing__cta {
+  gap: 24px;
+}
+.closing__cta > * {
+  flex-shrink: 0;
+}
+.closing__cta > p {
+  margin: 0;
+}
+.closing__cta .download-options {
+  margin: 0;
+}
+@media (max-width: 639px) {
+  .hero.hero--collage {
+    height: auto;
+    min-height: 100svh;
+  }
+  .questions-icon {
+    width: 96px;
+    height: 96px;
+    margin-top: 24px;
+  }
+  #tools .tool-notes > div > span {
+    font-size: 13px;
+  }
+  .hero .hero__lead {
+    font-size: 18px;
+  }
+  .hero .edition-line {
+    margin-bottom: 8px;
+  }
+}
+@media (max-width: 639px) {
+  .nav__actions:empty {
+    display: none;
+  }
+  .nav__toggle {
+    margin-left: auto;
+  }
+  .nav__bar {
+    display: flex;
+  }
+  .nav__bar > .nav__actions {
+    position: absolute;
+    right: 0;
+  }
+  .nav__bar > .nav__actions:not(:has(*)) {
+    display: none;
+  }
+}
+.copy-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px;
+  background: transparent;
+  color: #ecebe6;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  font: 13px var(--font-text);
+}
+.btn--primary,
+.nav-download {
+  border: 1px solid var(--site-action, #aebfd0);
+}
+.btn--secondary {
+  border: 1px solid #6a6a72;
+}
+.site-header {
+  height: 0;
+}
+.activity-mark {
+  color: #93b5ff;
+}
+.questions-layout > div:first-child > .btn {
+  margin-top: 32px;
+}
+@media (max-width: 639px) {
+  .questions-layout > div:first-child > .btn {
+    width: 100%;
+  }
+}
+
+/* Content sets each section's height: no fixed one-screen boxes with empty ground under short content. */
+main > section.section:not(.hero),
+footer.closing {
+  height: auto;
+  min-height: 0;
+  padding: 120px 0;
+}
+main > section.section:not(.hero) > .wrap,
+footer.closing > .wrap {
+  height: auto;
+}
+footer.closing > .wrap {
+  grid-template-rows: auto auto;
+}
+.closing__cta > .btn {
+  align-self: flex-start;
+}
+.questions-icon {
+  width: 96px;
+  height: 96px;
+  margin-top: 48px;
+}
+/* The hero collage keeps the conversation readable: the note never covers the composer. */
+.hero__art .chat-compose {
+  display: none;
+}
+@media (max-width: 639px) {
+  main > section.section:not(.hero),
+  footer.closing {
+    padding: 72px 0;
+  }
+}
+
+/* The floating note only fits beside the conversation on a wide hero; narrower, it would cover the text. */
+@media (max-width: 1279px) {
+  .hero__art .ly-piece--note {
+    display: none;
+  }
+}
+/* Below 1024 the collage stacks under the words: the art grows with the conversation instead of
+   clipping it inside a fixed box. */
+@media (max-width: 1023px) {
+  .hero.hero--collage .hero__art {
+    height: auto;
+    min-height: 0;
+    flex: none;
+    padding: 24px;
+  }
+  .hero.hero--collage .hero__art .ly-piece--main {
+    position: relative;
+    inset: auto;
+    width: 100%;
+  }
+}
+
+/* A stacked hero must contain its copy and art, including landscape tablets. */
+@media (max-width: 1023px) {
+  .hero.hero--collage {
+    height: auto;
+    min-height: 100svh;
+  }
+  .hero.hero--collage > .wrap {
+    height: auto;
+  }
+}

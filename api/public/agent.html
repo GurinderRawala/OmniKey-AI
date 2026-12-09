@@ -1,0 +1,451 @@
+<!doctype html>
+<html
+  lang="en"
+  data-type="software"
+  data-radius="sharp"
+  data-buttons="solid"
+  data-ground="sand"
+  data-motion
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Agent — OmniKey AI Desktop Chat</title>
+    <meta
+      name="description"
+      content="Meet OmniAgent Chat: a desktop AI agent for local files, visible tool activity, mid-task steering, skills and MCP. Plus keyboard-first text tools for macOS and Windows."
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://getomnikey.com/agent" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://getomnikey.com/agent" />
+    <meta property="og:title" content="OmniKey AI — Desktop Chat Agent &amp; Text Tools" />
+    <meta
+      property="og:description"
+      content="Chat with your files, steer work in progress, and connect your chosen models and MCP tools. Free, MIT-licensed software for macOS and Windows."
+    />
+    <meta
+      property="og:image"
+      content="https://getomnikey.com/media/chat-agent/chat-workspace.webp"
+    />
+
+    <meta property="og:image:alt" content="OmniAgent Chat workspace on macOS" />
+    <meta property="og:site_name" content="OmniKey AI" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="OmniKey AI — Desktop Chat Agent &amp; Text Tools" />
+    <meta
+      name="twitter:description"
+      content="Desktop agent chat, your own instructions, and your choice of model provider."
+    />
+    <meta
+      name="twitter:image"
+      content="https://getomnikey.com/media/chat-agent/chat-workspace.webp"
+    />
+    <meta name="twitter:image:alt" content="OmniAgent Chat workspace on macOS" />
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "OmniKey AI",
+        "description": "AI-powered text enhancement tool for macOS and Windows. Desktop agent chat, your own instructions, and your choice of model provider.",
+        "applicationCategory": "ProductivityApplication",
+        "operatingSystem": "macOS 13+, Windows 10, Windows 11",
+        "url": "https://getomnikey.com/",
+        "image": "https://getomnikey.com/media/chat-agent/chat-workspace.webp"
+      }
+    </script>
+
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#141416" />
+
+    <meta name="page-type" content="software" />
+    <meta name="site-kind" content="software" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/taste/system.css" />
+    <link rel="stylesheet" href="/taste/ui/cards.css" />
+    <link rel="stylesheet" href="/taste/motion/motion.css" />
+    <link rel="stylesheet" href="/taste/layout/layout.css" />
+    <link rel="stylesheet" href="/redesign.css" />
+    <script>
+      document.documentElement.classList.add('m-enter');
+      setTimeout(() => document.documentElement.classList.add('m-enter-done'), 700);
+    </script>
+    <script>
+      document.documentElement.classList.add('mo-js');
+      setTimeout(() => document.documentElement.classList.add('mo-safe'), 2500);
+    </script>
+    <link rel="modulepreload" href="/taste/moments/moments.js" />
+    <link rel="modulepreload" href="/taste/moments/lib.js" />
+    <link rel="modulepreload" href="/taste/moments/word-highlight/moment.js" />
+    <link rel="stylesheet" href="/shell.css" />
+  </head>
+  <body>
+    <!-- software; deal: stone-blueprint, Urbanist/DM Mono, collage, nav-mega, footer-columns, close-type, dark-band, tonal. Existing client logo. Static neutral hero ground; word-highlight on control (performance-safe replacement for iris). -->
+    <header class="site-header">
+      <a class="skip-link" href="#top">Skip to main content</a>
+      <nav class="nav">
+        <div class="nav-inner">
+          <a href="/" class="nav-logo">
+            <img src="/icon-96.png" alt="" class="nav-icon" width="36" height="36" />
+            <span>OmniKey</span>
+          </a>
+          <div class="nav-links">
+            <a href="/agent" class="nav-link-active" aria-current="page">Agent</a>
+            <a href="/docs">Docs</a>
+            <a href="/blog">Blog</a>
+            <a href="/changelog">Changelog</a>
+          </div>
+          <div class="nav-actions">
+            <a
+              href="https://github.com/GurinderRawala/OmniKey-AI"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="nav-github"
+              aria-label="Star OmniKey on GitHub"
+            >
+              <svg
+                viewBox="0 0 16 16"
+                fill="currentColor"
+                width="13"
+                height="13"
+                aria-hidden="true"
+              >
+                <path
+                  d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"
+                />
+              </svg>
+              <span class="nav-github-label">GitHub</span>
+            </a>
+            <a href="/macos/download" class="nav-download" data-platform-download>Download</a>
+          </div>
+          <button
+            type="button"
+            class="nav-hamburger"
+            id="nav-hamburger"
+            aria-label="Open menu"
+            aria-expanded="false"
+            aria-controls="mobile-menu"
+          >
+            <span class="nav-hamburger-bar"></span>
+            <span class="nav-hamburger-bar"></span>
+            <span class="nav-hamburger-bar"></span>
+          </button>
+        </div>
+        <div class="mobile-menu" id="mobile-menu" hidden>
+          <nav class="mobile-menu-links" aria-label="Mobile">
+            <a href="/agent" class="mobile-menu-link mobile-menu-link-active" aria-current="page"
+              >Agent</a
+            >
+            <a href="/docs" class="mobile-menu-link">Docs</a>
+            <a href="/blog" class="mobile-menu-link">Blog</a>
+            <a href="/changelog" class="mobile-menu-link">Changelog</a>
+          </nav>
+          <div class="mobile-menu-actions">
+            <a href="/macos/download" class="mobile-menu-download">Download for macOS</a>
+            <a href="/windows/download" class="mobile-menu-download mobile-menu-download--alt"
+              >Download for Windows</a
+            >
+            <a
+              href="https://github.com/GurinderRawala/OmniKey-AI"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="mobile-menu-github"
+            >
+              <svg
+                viewBox="0 0 16 16"
+                fill="currentColor"
+                width="15"
+                height="15"
+                aria-hidden="true"
+              >
+                <path
+                  d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"
+                />
+              </svg>
+              Star on GitHub
+            </a>
+          </div>
+        </div>
+      </nav>
+    </header>
+    <main id="top">
+      <section class="hero hero--collage" data-enter aria-labelledby="hero-h">
+        <div class="wrap">
+          <div class="hero-text grid hero__grid">
+            <div class="hero__text span-5">
+              <p class="edition-line">Desktop software / MIT licensed</p>
+              <h1 id="hero-h">A desktop agent<br />for developers.</h1>
+              <p class="hero__lead">
+                Give OmniAgent a task, your instructions, and your choice of model. Work with local
+                files and follow each step in chat.
+              </p>
+              <div class="btn-row">
+                <a class="btn btn--primary" href="/macos/download" data-platform-download
+                  >Download OmniKey</a
+                ><a class="btn btn--secondary" href="/media/chat-agent/chat-workspace.webp"
+                  >See the workspace</a
+                >
+              </div>
+              <p class="hero__proof">
+                Free on macOS and Windows.<br />Cloud model usage is billed by your provider.
+              </p>
+            </div>
+            <div class="hero__art span-6 start-7" data-enter-media>
+              <div class="hero-paint" aria-hidden="true"></div>
+              <div class="ly-piece ly-piece--main">
+                <div
+                  class="chat-window"
+                  role="img"
+                  aria-label="OmniAgent conversation from the README demo: request, applied follow-up, and file saved"
+                >
+                  <div class="chat-window-bar">
+                    <span>OmniAgent</span><span>README review</span>
+                  </div>
+                  <div class="chat-window-body">
+                    <p class="chat-role">You</p>
+                    <p class="chat-message">Review the project and suggest improvements.</p>
+                    <div class="chat-activity">
+                      <span class="activity-mark">↳</span> Command activity
+                      <span>3 scripts run</span>
+                    </div>
+                    <p class="chat-role">You · follow-up</p>
+                    <p class="chat-message">
+                      Focus only on the README. Make it concise and save it.
+                    </p>
+                    <p class="chat-applied">✓ Applied to current task</p>
+                    <div class="chat-result"><span>README.md</span><span>File saved</span></div>
+                    <p class="chat-answer">
+                      Rewritten from 241 words to 91. The original is kept as a backup.
+                    </p>
+                  </div>
+                  <div class="chat-compose">
+                    <span>Ask OmniAgent anything…</span><span aria-hidden="true">↑</span>
+                  </div>
+                </div>
+              </div>
+              <div class="ly-piece ly-piece--note hero-note">
+                <span>Local file edit</span><strong>README.md saved</strong
+                ><span>241 → 91 words</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="section" id="omniagent" aria-labelledby="workspace-h">
+        <div class="wrap">
+          <div class="section-head section-head--wide grid">
+            <h2 id="workspace-h" class="span-5">Agent chat,<br />from task to result.</h2>
+            <div class="span-6 start-7">
+              <p>
+                Ask a question, read command activity, and inspect file changes. Follow up in the
+                same chat when the work needs another step.
+              </p>
+              <a class="link" href="/blog/a-desktop-agent-built-around-your-work"
+                >Read the agent story</a
+              >
+            </div>
+          </div>
+          <a
+            class="app-frame capture-frame m-zoom"
+            href="/media/chat-agent/chat-workspace.webp"
+            aria-label="View the full macOS chat screenshot"
+            ><img
+              src="/media/chat-agent/chat-workspace.webp"
+              width="2494"
+              height="1898"
+              alt="OmniAgent Chat: a README review redirected mid-task, with the instruction applied and the file saved"
+              loading="lazy"
+              decoding="async"
+              data-source="client"
+              data-subject="OmniAgent chat workspace"
+          /></a>
+        </div>
+      </section>
+      <section
+        class="section ground-inverse"
+        id="control"
+        data-moment="word-highlight"
+        aria-labelledby="control-h"
+      >
+        <div class="wrap">
+          <div class="section-head section-head--wide grid">
+            <h2 id="control-h" class="span-5">Agent instructions<br />during a task.</h2>
+            <div class="span-6 start-7">
+              <p>
+                While the agent works, send a narrower instruction. The chat shows when the update
+                is queued and when it is applied.
+              </p>
+              <a class="link" href="/media/chat-agent/chat-result.webp">See the saved result</a>
+            </div>
+          </div>
+          <div
+            class="steer-visual ui"
+            role="img"
+            aria-label="Real demo sequence: broad project review, README-only follow-up, applied instruction and saved file"
+          >
+            <div class="steer-line">
+              <span>Initial request</span>
+              <p>Review the project and suggest improvements.</p>
+            </div>
+            <div class="steer-line">
+              <span>Your follow-up</span>
+              <p>Focus only on the README. Make it concise and save it.</p>
+            </div>
+            <div class="steer-outcome">
+              <span>✓ Applied to current task</span><strong>README.md</strong>
+              <p>91 words. Original backed up.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="section" id="tools" aria-labelledby="tools-h">
+        <div class="wrap">
+          <div class="section-head section-head--wide grid">
+            <h2 id="tools-h" class="span-5">AI models, skills<br />and MCP servers.</h2>
+            <div class="span-6 start-7">
+              <p>
+                Configure task instructions, add reusable skills, and connect compatible MCP
+                servers. Choose OpenAI, Anthropic, Gemini, or an OpenAI-compatible local endpoint.
+              </p>
+              <a class="link" href="/docs">Read the setup guide</a>
+            </div>
+          </div>
+          <div class="tool-layout">
+            <div class="tool-notes">
+              <div>
+                <span>01 / Instructions</span>
+                <p>Tell the agent how to investigate, edit, and verify.</p>
+              </div>
+              <div>
+                <span>02 / Skills</span>
+                <pre><code>omnikey skills add
+omnikey skills list</code></pre>
+              </div>
+              <div>
+                <span>03 / MCP servers</span>
+                <pre><code>omnikey mcp add
+omnikey mcp list</code></pre>
+              </div>
+            </div>
+            <a
+              class="m-zoom tool-capture"
+              href="/media/chat-agent/mcp-integrations.webp"
+              aria-label="View MCP settings screenshot"
+              ><img
+                src="/media/chat-agent/mcp-integrations.webp"
+                width="1080"
+                height="758"
+                alt="OmniKey macOS MCP server settings, with private local command paths redacted"
+                loading="lazy"
+                decoding="async"
+                data-source="client"
+                data-subject="MCP configuration"
+            /></a>
+          </div>
+        </div>
+      </section>
+      <section class="section" id="questions" aria-labelledby="questions-h">
+        <div class="wrap">
+          <div class="grid questions-layout faq-layout">
+            <div class="span-5">
+              <h2 id="questions-h">Questions before<br />your first task.</h2>
+              <a class="btn btn--secondary" href="/docs">Read the setup guide</a
+              ><img
+                class="questions-icon"
+                src="/icon-192.png"
+                width="192"
+                height="192"
+                alt="OmniKey application icon"
+                loading="lazy"
+              />
+            </div>
+            <div class="faq span-6 start-7">
+              <div class="faq__item">
+                <h3>Does OmniKey keep my work local?</h3>
+                <p>
+                  Files and commands run on your computer. Cloud models receive the prompts and
+                  context you send. Remote tools communicate with their services.
+                </p>
+              </div>
+              <div class="faq__item">
+                <h3>Does OmniKey support local models?</h3>
+                <p>
+                  Yes. Configure an OpenAI-compatible endpoint such as Ollama or LM Studio. Check
+                  other tools for external calls if you need local-only execution.
+                </p>
+              </div>
+              <div class="faq__item">
+                <h3>What does OmniKey cost?</h3>
+                <p>
+                  OmniKey is free and MIT licensed. You supply the model; your provider may charge
+                  for usage.
+                </p>
+              </div>
+              <div class="faq__item">
+                <h3>What permissions does OmniAgent use?</h3>
+                <p>
+                  Configured terminal commands run with your user privileges. Review permissions,
+                  use version control, and keep credentials narrowly scoped.
+                </p>
+              </div>
+              <div class="faq__item">
+                <h3>Does OmniKey include text shortcuts?</h3>
+                <p>
+                  Yes. Enhance prompts, fix grammar, or apply saved instructions to selected text.
+                  The setup guide covers platform shortcuts.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="closing footer-columns" id="download">
+      <div class="wrap">
+        <div class="closing__cta close--type">
+          <h2>A desktop agent on your terms.</h2>
+          <p>Install the CLI, configure a model, and download the desktop app.</p>
+          <a class="btn btn--primary" href="/macos/download" id="platform-download"
+            >Download OmniKey</a
+          >
+          <div class="download-options">
+            <a class="link" href="/macos/download">Download for macOS</a
+            ><a class="link" href="/windows/download">Download for Windows</a>
+          </div>
+          <a class="link" href="/docs">Read the setup guide</a>
+        </div>
+        <div class="closing__directory">
+          <a class="nav__logo" href="/"
+            ><img src="/icon-96.png" width="32" height="32" alt="" />OmniKey AI</a
+          >
+          <nav aria-label="Footer">
+            <a href="/docs">Docs</a><a href="/blog">Blog</a><a href="/changelog">Changelog</a
+            ><a href="https://github.com/GurinderRawala/OmniKey-AI">GitHub</a>
+          </nav>
+          <p class="legal">
+            OmniKey AI © <span id="year">2026</span> · MIT license. Product screenshots: OmniKey AI.
+            Fonts: Google Fonts.
+          </p>
+        </div>
+      </div>
+    </footer>
+    <script type="module" src="/taste/system.js"></script>
+    <script type="module" src="/taste/motion/motion.js"></script>
+    <script type="module" src="/taste/layout/layout.js"></script>
+    <script src="/app.js" defer></script>
+  </body>
+</html>
