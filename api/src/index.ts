@@ -176,8 +176,8 @@ app.get('/macos/appcast', (req, res) => {
 
   // These should match the values embedded into the macOS app
   // Info.plist in macOS/build_release_dmg.sh.
-  const bundleVersion = '93';
-  const shortVersion = '1.9.31';
+  const bundleVersion = '94';
+  const shortVersion = '1.9.32';
 
   const xml = `<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0"

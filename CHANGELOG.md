@@ -1,5 +1,14 @@
 # Changelog
 
+## macOS 1.9.32 - 2026-12-08
+
+### Improved
+- Show the newest five progress summaries, with Show More revealing five earlier summaries at a time.
+- Collapse steered and interrupted turn details using the same disclosure as completed turns.
+
+### Release
+- macOS build 94. CLI/API and Windows versions are unchanged.
+
 ## Windows 1.22.7 - 2026-12-07
 
 ### Fixed
