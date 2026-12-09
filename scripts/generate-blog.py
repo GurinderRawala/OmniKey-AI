@@ -61,6 +61,8 @@ def paragraph_html(body):
                 raise ValueError(f'Invalid or missing blog image: {src}')
             caption = ' '.join(lines[1:])
             out.append(f'<figure class="blog-figure"><a href="{src}" aria-label="View full-size screenshot: {html.escape(alt, quote=True)}"><img src="{src}" alt="{html.escape(alt, quote=True)}" width="{width}" height="{height}" loading="lazy" decoding="async" /></a><figcaption>{html.escape(caption)}</figcaption></figure>')
+        elif len(lines) == 1 and lines[0].startswith('## '):
+            out.append(f'<h2>{html.escape(lines[0][3:])}</h2>')
         elif len(lines) == 1 and lines[0].upper() == lines[0] and any(c.isalpha() for c in lines[0]):
             out.append(f'<h2>{html.escape(lines[0].title())}</h2>')
         elif all(line.startswith('  ') for line in lines):

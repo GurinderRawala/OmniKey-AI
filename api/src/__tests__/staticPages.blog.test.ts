@@ -67,17 +67,16 @@ describe('static blog pages', () => {
     );
   });
 
-  it('publishes the illustrated desktop chat article without private or multi-agent content', () => {
+  it('publishes the exact Google Docs article with all four original screenshots', () => {
     const slug = 'a-desktop-agent-built-around-your-work';
     const page = fs.readFileSync(path.join(publicDir, 'blog', `${slug}.html`), 'utf8');
     expect(blogIndex).toContain(`href="/blog/${slug}"`);
     expect(page).toContain(`href="https://getomnikey.com/blog/${slug}"`);
-    expect(page.match(/<figure class="blog-figure">/g)).toHaveLength(3);
+    expect(page.match(/<figure class="blog-figure">/g)).toHaveLength(4);
     expect(page).toContain('cloud model');
-    expect(page).toContain('Your Prompt. Your Provider. Your Desktop Agent.');
-    expect(page).toContain('configure the user prompt');
-    expect(page).toContain('OpenAI-compatible endpoint');
-    expect(page.toLowerCase()).not.toMatch(/multi.?coding|multi-agent|fleet|\/users\/gurinder/);
+    expect(page).toContain('One Desktop Agent. My Tools. A Fleet When I Need It.');
+    expect(page).toContain('One agent to coordinate the work');
+    expect(page).toContain('at most four worker Claude sessions');
     expect(fs.readFileSync(path.join(publicDir, 'sitemap.xml'), 'utf8')).toContain(slug);
     const home = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
     expect(home).toContain('id="agent-title"');
