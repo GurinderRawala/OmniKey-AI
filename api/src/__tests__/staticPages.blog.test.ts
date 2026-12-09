@@ -82,7 +82,7 @@ describe('static blog pages', () => {
     expect(fs.readFileSync(path.join(publicDir, 'sitemap.xml'), 'utf8')).toContain(slug);
     const home = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
     expect(home).toContain('id="agent-title"');
-    expect(home).toContain('chat-workspace.webp');
+    expect(home).toContain('chat-light.webp');
   });
 
   it('presents desktop chat rather than keyword invocation as the agent workflow', () => {
@@ -95,5 +95,22 @@ describe('static blog pages', () => {
     expect(section).not.toContain('@omniAgent');
     expect(section).not.toContain('Invoke from any screen');
     expect(home).toContain('Work with OmniAgent Chat');
+  });
+
+  it('provides an indexable Agent page and shared navigation on reading pages', () => {
+    const agent = fs.readFileSync(path.join(publicDir, 'agent.html'), 'utf8');
+    expect(agent).toContain('href="https://getomnikey.com/agent"');
+    expect(agent).toContain('chat-light.webp');
+    expect(agent).toContain('mcp-light.webp');
+    expect(agent).toContain('aria-current="page"');
+    for (const file of ['index.html', 'docs.html', 'blog.html', 'changelog.html']) {
+      const page = fs.readFileSync(path.join(publicDir, file), 'utf8');
+      expect(page).toContain('href="/agent"');
+      expect(page).toContain('href="/shell.css"');
+    }
+    expect(fs.readFileSync(path.join(publicDir, '404.html'), 'utf8')).toContain('editorial.css');
+    expect(fs.readFileSync(path.join(publicDir, 'sitemap.xml'), 'utf8')).toContain(
+      'https://getomnikey.com/agent',
+    );
   });
 });

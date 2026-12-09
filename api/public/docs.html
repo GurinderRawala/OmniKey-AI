@@ -45,15 +45,17 @@
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#111318" />
+    <meta name="theme-color" content="#dfdedb" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600&amp;family=DM+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/editorial.css" />
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+    <link rel="stylesheet" href="/shell.css" />
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -64,8 +66,8 @@
           <span>OmniKey</span>
         </a>
         <div class="nav-links">
-          <a href="/#omniagent" class="nav-link-new">OmniAgent</a>
-          <a href="/docs" class="nav-link-active">Docs</a>
+          <a href="/agent">Agent</a>
+          <a href="/docs" class="nav-link-active" aria-current="page">Docs</a>
           <a href="/blog">Blog</a>
           <a href="/changelog">Changelog</a>
           <a href="/#getting-started">Get started</a>
@@ -102,8 +104,10 @@
       </div>
       <div class="mobile-menu" id="mobile-menu" hidden>
         <nav class="mobile-menu-links" aria-label="Mobile">
-          <a href="/#omniagent" class="mobile-menu-link mobile-menu-link-new">OmniAgent</a>
-          <a href="/docs" class="mobile-menu-link mobile-menu-link-active">Docs</a>
+          <a href="/agent" class="mobile-menu-link">Agent</a>
+          <a href="/docs" class="mobile-menu-link mobile-menu-link-active" aria-current="page"
+            >Docs</a
+          >
           <a href="/blog" class="mobile-menu-link">Blog</a>
           <a href="/changelog" class="mobile-menu-link">Changelog</a>
           <a href="/#getting-started" class="mobile-menu-link">Get started</a>
@@ -387,7 +391,12 @@ npm install -g omnikey-cli</code></pre>
               any app, select it, and press an OmniKey shortcut. OmniKey reads the selected text,
               uses your configured provider, and pastes the result back in place.
             </p>
-            <div class="docs-table-wrap">
+            <div
+              class="docs-table-wrap"
+              tabindex="0"
+              role="region"
+              aria-label="Scrollable reference table"
+            >
               <table class="docs-table">
                 <thead>
                   <tr>
@@ -498,7 +507,12 @@ npm install -g omnikey-cli</code></pre>
                 before each chat, scheduled job, or Telegram task.
               </div>
             </div>
-            <div class="docs-table-wrap">
+            <div
+              class="docs-table-wrap"
+              tabindex="0"
+              role="region"
+              aria-label="Scrollable reference table"
+            >
               <table class="docs-table">
                 <thead>
                   <tr>
@@ -549,7 +563,12 @@ npm install -g omnikey-cli</code></pre>
               setup, automation, services, and quick maintenance. Most commands expect the local
               daemon to be available.
             </p>
-            <div class="docs-table-wrap">
+            <div
+              class="docs-table-wrap"
+              tabindex="0"
+              role="region"
+              aria-label="Scrollable reference table"
+            >
               <table class="docs-table">
                 <thead>
                   <tr>
@@ -826,7 +845,12 @@ npm install -g omnikey-cli</code></pre>
                 </div>
               </article>
             </div>
-            <div class="docs-table-wrap">
+            <div
+              class="docs-table-wrap"
+              tabindex="0"
+              role="region"
+              aria-label="Scrollable reference table"
+            >
               <table class="docs-table">
                 <thead>
                   <tr>
@@ -865,9 +889,9 @@ npm install -g omnikey-cli</code></pre>
             <p>
               MCP servers expose tool capabilities to OmniAgent, such as filesystem access, browser
               automation, GitHub, databases, internal APIs, or custom company tools. Once a server
-              is registered and enabled, OmniAgent sees its name and description. It connects to
-              the server and loads its tool schemas only when they are relevant to the task.
-              Mention the configured MCP name in your request—for example,
+              is registered and enabled, OmniAgent sees its name and description. It connects to the
+              server and loads its tool schemas only when they are relevant to the task. Mention the
+              configured MCP name in your request—for example,
               <em>“Use Slack to search messages.”</em>
             </p>
             <div class="docs-two-col">
@@ -878,8 +902,8 @@ npm install -g omnikey-cli</code></pre>
                   choose <strong>stdio</strong>, <strong>HTTP</strong>, or <strong>SSE</strong>,
                   give it a clear, unique name, then provide the command, URL, arguments, headers,
                   and environment variables required by that server. Use that name when asking the
-                  agent to use the MCP. Toggle a server off to keep it configured but unavailable
-                  to agents.
+                  agent to use the MCP. Toggle a server off to keep it configured but unavailable to
+                  agents.
                 </p>
               </article>
               <article class="docs-panel">
@@ -960,7 +984,12 @@ omnikey daemon --telegram</code></pre>
               </article>
             </div>
 
-            <div class="docs-table-wrap">
+            <div
+              class="docs-table-wrap"
+              tabindex="0"
+              role="region"
+              aria-label="Scrollable reference table"
+            >
               <table class="docs-table">
                 <thead>
                   <tr>
@@ -1089,7 +1118,8 @@ Run focused validation and report remaining risk.</code></pre>
 
     <footer>
       <p>
-        OmniKey &copy; <span id="year"></span> &nbsp;·&nbsp; <a href="/docs">Docs</a> &nbsp;·&nbsp; <a href="/blog">Blog</a> &nbsp;·&nbsp; <a href="/changelog">Changelog</a> &nbsp;·&nbsp;
+        OmniKey &copy; <span id="year"></span> &nbsp;·&nbsp; <a href="/docs">Docs</a> &nbsp;·&nbsp;
+        <a href="/blog">Blog</a> &nbsp;·&nbsp; <a href="/changelog">Changelog</a> &nbsp;·&nbsp;
         <a
           href="https://github.com/GurinderRawala/OmniKey-AI"
           target="_blank"

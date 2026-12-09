@@ -1,0 +1,221 @@
+/* Presentation only: the approved homepage wording remains intact. */
+.hero {
+  background: #dfdedb;
+  text-align: left;
+  padding-block: 140px 80px;
+  min-height: 900px;
+}
+.hero-bg,
+.hero-grid,
+.hero-signal,
+.hero-badge-dot,
+.hero-install-tag,
+.hero-console-top .dot {
+  display: none;
+}
+.hero-content {
+  max-width: 1200px;
+}
+.hero-title {
+  font-size: clamp(42px, 5.6vw, 80px);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+  max-width: 980px;
+}
+.gradient-text {
+  background: none;
+  color: #26251e;
+  -webkit-text-fill-color: currentColor;
+}
+.hero-desc {
+  margin-left: 0;
+  max-width: 650px;
+  color: #26251e;
+}
+.hero-logo-lockup {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+}
+.hero-brand-name {
+  font-weight: 500;
+}
+.hero-brand-meta {
+  font-weight: 400;
+}
+.hero-badge {
+  color: #47463e;
+  background: transparent;
+  padding: 0;
+  border: 0;
+}
+.hero-actions,
+.hero-install,
+.hero-proof-grid {
+  justify-content: start;
+  margin-left: 0;
+}
+.hero-install {
+  max-width: 680px;
+}
+.hero-console {
+  margin-left: 0;
+  max-width: 680px;
+  background: #d3d2ce;
+  box-shadow: none;
+  border-color: #aaa89f;
+}
+.hero-console-body {
+  color: #26251e;
+}
+.hero-proof-card {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding-left: 0;
+}
+.hero-note {
+  text-align: left;
+}
+.project-strip {
+  background: #d3d2ce;
+  border: 0;
+}
+.oss-section,
+.how-section,
+.shortcuts-section,
+.usage-section,
+.features-section,
+.setup-section,
+.cta-section {
+  background: #dfdedb;
+}
+.oss-content h2,
+.section-header h2,
+.cta-title {
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+.section-header {
+  text-align: left;
+}
+.section-label {
+  color: #3e5265;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 500;
+}
+.section-desc {
+  margin-left: 0;
+}
+.omniagent-card,
+.shortcut-card,
+.usage-card,
+.feature-card,
+.how-step,
+.oss-feature,
+.getting-started-step {
+  background: #d3d2ce;
+  border-color: #b7b6ad;
+  box-shadow: none;
+  border-radius: 8px;
+}
+.agent-stage,
+.agent-integration-shot {
+  box-shadow: none;
+  border-color: #b7b6ad;
+  background: #d3d2ce;
+}
+.agent-stage img {
+  max-height: 560px;
+  object-fit: contain;
+  background: #f5f7fe;
+}
+.agent-stage-bar {
+  color: #47463e;
+  border-color: #aaa89f;
+}
+.agent-step,
+.agent-story-link,
+.agent-boundary {
+  color: #3e5265;
+}
+.agent-benefits p,
+.agent-detail-copy > p,
+.agent-intro-copy {
+  color: #26251e;
+}
+pre,
+.code-block {
+  background: #cecdc8;
+  color: #26251e;
+}
+.hero *,
+.scroll-reveal {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+.nav {
+  background: #dfdedb;
+}
+.nav-links a {
+  font-weight: 500;
+}
+.cta-section {
+  border-top: 1px solid #aaa89f;
+}
+@media (max-width: 760px) {
+  .hero {
+    padding: 110px 24px 56px;
+    min-height: 0;
+  }
+  .hero-title {
+    font-size: 42px;
+  }
+  .hero-proof-grid {
+    grid-template-columns: 1fr;
+  }
+  .hero-actions {
+    gap: 16px;
+  }
+  .nav-inner {
+    padding-inline: 24px;
+  }
+  .agent-stage img {
+    max-height: 360px;
+  }
+}
+.hero-console-body p {
+  background: transparent;
+  color: #26251e;
+}
+.hero-console::before,
+.hero-console::after,
+.hero-console-body::before,
+.hero-console-body::after {
+  display: none;
+}
+.hero-console .hero-console-body {
+  background: #d3d2ce;
+}
+.hero-console-body p span {
+  color: #3e5265;
+  font-size: 13px;
+}
+.feature-item,
+.setup-step,
+.contribute-panel,
+.oss-feature {
+  background: #d3d2ce;
+  color: #26251e;
+  border-color: #aaa89f;
+  box-shadow: none;
+}
+.feature-item p,
+.setup-step p,
+.contribute-panel p {
+  color: #47463e;
+}

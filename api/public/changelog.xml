@@ -27,6 +27,20 @@
       <description>Cache-aware usage panels and a compact Fluent tray notification with readable text and expandable guidance. CLI/API fixes Gemini reasoning counts, helper metering, duplicate-safe transactional recording, durable recovery, and test data isolation.</description>
     </item>
     <item>
+      <title>Windows 1.22.1 and CLI/API 1.8.28</title>
+      <link>https://getomnikey.com/windows/download</link>
+      <guid isPermaLink="false">omnikey-website-windows-1-22-1</guid>
+      <pubDate>Fri, 04 Dec 2026 00:00:00 +0000</pubDate>
+      <description>Windows onboarding waits for a healthy daemon, retries local sign-in without duplicate services, and installs NSSM non-interactively in machine scope. Provider/model choices stay aligned with the running daemon; missing task instructions can be saved and resumed, with pending requests isolated to their chat. Ctrl+T with @omniAgent opens an unsent Agent Chat draft without replacing existing drafts. Groups start collapsed while the active conversation stays open. Includes sign-in race fixes, session/tool-history reliability, and Markdown editor improvements.</description>
+    </item>
+    <item>
+      <title>Windows 1.22.2</title>
+      <link>https://getomnikey.com/windows/download</link>
+      <guid isPermaLink="false">omnikey-website-windows-1-22-2</guid>
+      <pubDate>Fri, 04 Dec 2026 00:00:00 +0000</pubDate>
+      <description>Choose Light or Dark in Settings &gt; Appearance. The theme applies immediately and is remembered across restarts. Improve readability on the MCP Servers page and across Windows controls in both themes. Respect active Windows contrast themes regardless of the app theme preference.</description>
+    </item>
+    <item>
       <title>Windows 1.22.3</title>
       <link>https://getomnikey.com/windows/download</link>
       <guid isPermaLink="false">omnikey-website-windows-1-22-3</guid>
@@ -39,20 +53,6 @@
       <guid isPermaLink="false">omnikey-website-windows-1-22-4</guid>
       <pubDate>Fri, 04 Dec 2026 00:00:00 +0000</pubDate>
       <description>Fix diff viewers failing to open in dark mode by using opaque, theme-matched WebView2 backgrounds. Distinguish missing WebView2 Runtime, backend connection failures, and timeouts, and log diagnostic details for diff display failures.</description>
-    </item>
-    <item>
-      <title>Windows 1.22.2</title>
-      <link>https://getomnikey.com/windows/download</link>
-      <guid isPermaLink="false">omnikey-website-windows-1-22-2</guid>
-      <pubDate>Fri, 04 Dec 2026 00:00:00 +0000</pubDate>
-      <description>Choose Light or Dark in Settings &gt; Appearance. The theme applies immediately and is remembered across restarts. Improve readability on the MCP Servers page and across Windows controls in both themes. Respect active Windows contrast themes regardless of the app theme preference.</description>
-    </item>
-    <item>
-      <title>Windows 1.22.1 and CLI/API 1.8.28</title>
-      <link>https://getomnikey.com/windows/download</link>
-      <guid isPermaLink="false">omnikey-website-windows-1-22-1</guid>
-      <pubDate>Fri, 04 Dec 2026 00:00:00 +0000</pubDate>
-      <description>Windows onboarding waits for a healthy daemon, retries local sign-in without duplicate services, and installs NSSM non-interactively in machine scope. Provider/model choices stay aligned with the running daemon; missing task instructions can be saved and resumed, with pending requests isolated to their chat. Ctrl+T with @omniAgent opens an unsent Agent Chat draft without replacing existing drafts. Groups start collapsed while the active conversation stays open. Includes sign-in race fixes, session/tool-history reliability, and Markdown editor improvements.</description>
     </item>
     <item>
       <title>Windows 1.22.0 and CLI/API 1.8.25</title>

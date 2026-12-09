@@ -72,18 +72,18 @@ def build():
     docs = (PUB / "docs.html").read_text(encoding="utf-8")
     # NB: slice to the OUTER </nav> (4-space indent); the inner mobile <nav> closes first.
     nav = docs[docs.index('    <a class="skip-link"') : docs.index("\n    </nav>") + len("\n    </nav>")]
-    nav = nav.replace(' class="nav-link-active"', "").replace(
-        "mobile-menu-link mobile-menu-link-active", "mobile-menu-link"
+    nav = nav.replace(' class="nav-link-active" aria-current="page"', "").replace(
+        'mobile-menu-link mobile-menu-link-active" aria-current="page', "mobile-menu-link"
     )
     # Mark the existing Changelog links active on this page.
     nav = nav.replace(
         '<a href="/changelog">Changelog</a>',
-        '<a href="/changelog" class="nav-link-active">Changelog</a>',
+        '<a href="/changelog" class="nav-link-active" aria-current="page">Changelog</a>',
         1,
     )
     nav = nav.replace(
         '<a href="/changelog" class="mobile-menu-link">Changelog</a>',
-        '<a href="/changelog" class="mobile-menu-link mobile-menu-link-active">Changelog</a>',
+        '<a href="/changelog" class="mobile-menu-link mobile-menu-link-active" aria-current="page">Changelog</a>',
         1,
     )
     footer = docs[docs.index("    <footer>") : docs.index("</footer>") + len("</footer>")]
@@ -123,7 +123,7 @@ def build():
     # Product and website updates are independent of versioned CLI releases. Keep their
     # sources so release-time regeneration does not erase published updates.
     updates = []
-    for source in (ROOT / "content" / "changelog").glob("*.txt"):
+    for source in sorted((ROOT / "content" / "changelog").glob("*.txt")):
         update = dict(line.split(": ", 1) for line in source.read_text().splitlines() if line)
         update["id"] = source.stem
         updates.append(update)
@@ -165,14 +165,16 @@ def build():
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#111318" />
+    <meta name="theme-color" content="#dfdedb" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap"
+      href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600&amp;family=DM+Mono:wght@400;500&amp;display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/editorial.css" />
+    <link rel="stylesheet" href="/shell.css" />
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
   </head>
   <body>

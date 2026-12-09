@@ -53,19 +53,21 @@
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#111318" />
+    <meta name="theme-color" content="#dfdedb" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600&amp;family=DM+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/editorial.css" />
+    <link rel="stylesheet" href="/home-redesign.css" />
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+    <link rel="stylesheet" href="/shell.css" />
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to main content</a>
-    <!-- ── Nav ── -->
     <nav class="nav">
       <div class="nav-inner">
         <a href="/" class="nav-logo">
@@ -73,7 +75,7 @@
           <span>OmniKey</span>
         </a>
         <div class="nav-links">
-          <a href="#omniagent" class="nav-link-new"> OmniAgent </a>
+          <a href="/agent">Agent</a>
           <a href="/docs">Docs</a>
           <a href="/blog">Blog</a>
           <a href="/changelog">Changelog</a>
@@ -111,7 +113,7 @@
       </div>
       <div class="mobile-menu" id="mobile-menu" hidden>
         <nav class="mobile-menu-links" aria-label="Mobile">
-          <a href="#omniagent" class="mobile-menu-link mobile-menu-link-new"> OmniAgent </a>
+          <a href="/agent" class="mobile-menu-link">Agent</a>
           <a href="/docs" class="mobile-menu-link">Docs</a>
           <a href="/blog" class="mobile-menu-link">Blog</a>
           <a href="/changelog" class="mobile-menu-link">Changelog</a>
@@ -365,14 +367,14 @@
             <span>REAL macOS SESSION</span><span>Local workspace · Your model</span>
           </div>
           <a
-            href="/media/chat-agent/chat-workspace.webp"
+            href="/media/chat-agent/chat-light.webp"
             aria-label="View full-size OmniAgent chat screenshot"
           >
             <img
-              src="/media/chat-agent/chat-workspace.webp"
-              alt="OmniAgent Chat: a README review redirected mid-task, with the instruction applied and the file saved"
-              width="2494"
-              height="1898"
+              src="/media/chat-agent/chat-light.webp"
+              alt="OmniAgent Chat in light mode with an unsent README review request"
+              width="600"
+              height="220"
               loading="lazy"
               decoding="async"
             />
@@ -424,10 +426,10 @@
           </div>
           <figure class="agent-integration-shot">
             <a
-              href="/media/chat-agent/mcp-integrations.webp"
+              href="/media/chat-agent/mcp-light.webp"
               aria-label="View full-size MCP integration settings"
               ><img
-                src="/media/chat-agent/mcp-integrations.webp"
+                src="/media/chat-agent/mcp-light.webp"
                 width="1080"
                 height="758"
                 alt="MCP settings in the macOS app showing configured tools; local command paths are hidden"

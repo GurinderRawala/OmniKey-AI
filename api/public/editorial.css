@@ -1,0 +1,250 @@
+:root {
+  --bg: #dfdedb;
+  --surface: #d3d2ce;
+  --surface-2: #c9c8c2;
+  --surface-3: #c2c1bb;
+  --text: #26251e;
+  --text-2: #47463e;
+  --text-3: #55534b;
+  --purple: #3e5265;
+  --blue: #3e5265;
+  --cyan: #3e5265;
+  --green: #3e5265;
+  --amber: #26251e;
+  --coral: #3e5265;
+  --border: #b7b6ad;
+  --border-hover: #85837a;
+  --font-body: 'Urbanist', sans-serif;
+  --font-display: 'Urbanist', sans-serif;
+  --font-mono: 'DM Mono', monospace;
+  --panel-shadow: none;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+body::before,
+body::after {
+  display: none;
+}
+.nav {
+  background: #dfdedb;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.nav-logo,
+.nav-links a,
+.nav-github,
+.nav-download {
+  color: #26251e;
+}
+.nav-download,
+.btn-primary {
+  background: #3e5265;
+  color: #fff;
+  border-color: #3e5265;
+  box-shadow: none;
+}
+.btn {
+  border-radius: 6px;
+  box-shadow: none;
+  font-weight: 500;
+}
+.btn-secondary {
+  background: transparent;
+  color: #26251e;
+  border-color: #747168;
+}
+h1,
+h2,
+h3,
+.blog-card h2 {
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+.blog-dek,
+.blog-prose,
+.docs-section p {
+  color: #26251e;
+}
+.blog-card,
+.docs-quick-card,
+.docs-step,
+.code-block,
+.docs-note {
+  border-radius: 8px;
+  background: #d3d2ce;
+  box-shadow: none;
+}
+.blog-card {
+  border: 0;
+  border-top: 1px solid #aaa89f;
+  background: transparent;
+  padding-inline: 0;
+}
+.blog-article {
+  max-width: 900px;
+}
+.blog-prose {
+  max-width: 760px;
+  margin-inline: auto;
+  font-size: 18px;
+}
+.blog-prose p {
+  line-height: 1.85;
+}
+.blog-prose h2 {
+  margin-top: 56px;
+}
+.blog-figure {
+  margin: 40px -48px;
+}
+.blog-figure img {
+  border-radius: 8px;
+}
+.blog-cta {
+  background: #d3d2ce;
+  border: 0;
+  border-radius: 8px;
+}
+.blog-prose pre,
+.code-block,
+pre {
+  color: #26251e;
+  background: #c9c8c2;
+  border-color: #aaa89f;
+}
+.copy-btn {
+  color: #26251e;
+  background: #dfdedb;
+  border: 1px solid #aaa89f;
+}
+footer {
+  border-color: #aaa89f;
+  color: #47463e;
+}
+footer a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.docs-sidebar {
+  background: #dfdedb;
+}
+.mobile-menu {
+  background: #dfdedb;
+}
+@media (max-width: 760px) {
+  .blog-figure {
+    margin-inline: 0;
+  }
+  .blog-prose {
+    font-size: 17px;
+  }
+}
+/* Explicit foregrounds replace inherited dark-theme literals. */
+.blog-prose p,
+.blog-prose li,
+.blog-prose strong,
+.blog-cta p,
+.blog-card p,
+.docs-section li,
+.docs-section strong {
+  color: #26251e;
+}
+.blog-card-meta,
+.blog-byline,
+.chg-meta time {
+  color: #55534b;
+}
+.chg-version,
+.chg-body h3,
+.chg-body li,
+.chg-body p {
+  color: #26251e;
+}
+pre code,
+.code-block code,
+.docs-step pre code {
+  color: #26251e;
+}
+.docs-step pre,
+.docs-note pre,
+.docs-table th,
+.docs-table thead {
+  background: #c9c8c2;
+  color: #26251e;
+}
+.hero-console-body {
+  background: #d3d2ce;
+}
+.hero-console-body p,
+.hero-console-body span {
+  color: #26251e;
+}
+.docs-hero-bg,
+.docs-progress,
+.docs-hero-grid,
+.docs-hero-glow {
+  display: none;
+}
+.docs-kicker {
+  color: #3e5265;
+  background: transparent;
+  border-color: #aaa89f;
+}
+.blog-figure {
+  margin-inline: 0;
+}
+.docs-table-wrap {
+  scrollbar-color: #77766f #d3d2ce;
+}
+.error-page {
+  background: #dfdedb;
+}
+.error-card {
+  background: #d3d2ce;
+  border-color: #aaa89f;
+  box-shadow: none;
+}
+@media (min-width: 1100px) {
+  .blog-figure {
+    margin-inline: -48px;
+  }
+}
+.chg-text,
+.chg-body .chg-text {
+  color: #26251e;
+}
+.chg-tag.chg-imp {
+  color: #29445d;
+  background: #c5cdd5;
+}
+.chg-tag.chg-fix {
+  color: #5b411b;
+  background: #d2c5ae;
+}
+.chg-tag.chg-new {
+  color: #284e35;
+  background: #c3cebf;
+}
+.docs-section a:not(.btn),
+.docs-section a[href$='BotFather'] {
+  color: #34495b;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.chg-tag.chg-add {
+  color: #284e35;
+  background: #c3cebf;
+}
+.chg-tag {
+  color: #34495b;
+  background: #c5cdd5;
+}
+.chg-tag.chg-doc {
+  color: #34495b;
+  background: #c5cdd5;
+}
+a[href='https://t.me/BotFather'] {
+  color: #34495b !important;
+}

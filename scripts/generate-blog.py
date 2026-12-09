@@ -18,19 +18,19 @@ SITE = 'https://getomnikey.com'
 def read_chrome():
     docs = (PUB / 'docs.html').read_text()
     nav = docs[docs.index('    <a class="skip-link"') : docs.index('\n    </nav>') + len('\n    </nav>')]
-    nav = nav.replace(' class="nav-link-active"', '').replace(
-        'mobile-menu-link mobile-menu-link-active', 'mobile-menu-link'
+    nav = nav.replace(' class="nav-link-active" aria-current="page"', '').replace(
+        'mobile-menu-link mobile-menu-link-active" aria-current="page', 'mobile-menu-link'
     )
     # docs.html already contains Blog in desktop/mobile navigation. Mark those
     # links active without inserting a duplicate.
     nav = nav.replace(
         '<a href="/blog">Blog</a>',
-        '<a href="/blog" class="nav-link-active">Blog</a>',
+        '<a href="/blog" class="nav-link-active" aria-current="page">Blog</a>',
         1,
     )
     nav = nav.replace(
         '<a href="/blog" class="mobile-menu-link">Blog</a>',
-        '<a href="/blog" class="mobile-menu-link mobile-menu-link-active">Blog</a>',
+        '<a href="/blog" class="mobile-menu-link mobile-menu-link-active" aria-current="page">Blog</a>',
         1,
     )
     footer = docs[docs.index('    <footer>') : docs.index('</footer>') + len('</footer>')]
@@ -113,11 +113,13 @@ def page_head(title, description, canonical, page_type='article', published=None
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#111318" />
+    <meta name="theme-color" content="#dfdedb" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600&amp;family=DM+Mono:wght@400;500&amp;display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/editorial.css" />
+    <link rel="stylesheet" href="/shell.css" />
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
   </head>'''
 
