@@ -1,0 +1,92 @@
+title: One Desktop Agent. My Tools. A Fleet When I Need It.
+description: How I use omniAgent to gather context, coordinate Claude CLI agents, and build workflows around my own instructions.
+date: 2026-12-08
+read_time: 5 min read
+image: /media/chat-agent/doc-screenshot-1.png
+---
+How I use omniAgent to gather context, coordinate Claude CLI agents, and build workflows around my own instructions.
+
+By Gurinder Singh · Creator of OmniKey AI
+
+My working context is spread across Slack, Linear, GitHub, and repositories on my computer. OmniAgent brings those tools into one conversation. For larger coding tasks, I give it instructions for managing a fleet of Claude CLI agents.
+
+![The omniAgent chat workspace on macOS, with model and task-instruction selection. Private conversation history is excluded.](/media/chat-agent/doc-screenshot-1.png){1655x1080}
+The omniAgent chat workspace on macOS, with model and task-instruction selection. Private conversation history is excluded.
+
+## One agent to coordinate the work
+
+My setup starts with a multi-agent task-instruction file. It tells omniAgent how I want work investigated, planned, divided, implemented, and checked.
+
+Instead of opening several agent sessions and coordinating them myself, I ask omniAgent to manage that process. It can delegate bounded tasks to Claude CLI agents running on my computer, inspect their results, and bring the work back together.
+
+My instructions allow at most four worker Claude sessions at once, and prefer fewer when that is enough. The coordinating agent stays responsible for architecture, integration, verification, and cleanup—not just accepting a worker’s claim that a task succeeded.
+
+This is my configured workflow, not something every fresh install launches automatically. You need the relevant CLI tools, authentication, permissions, and instructions.
+
+![My actual multi-agent instruction template. The coordinator owns the result and delegates only when it helps. This image shows the configuration, not a fleet execution trace.](/media/chat-agent/doc-screenshot-2.png){1920x1080}
+My actual multi-agent instruction template. The coordinator owns the result and delegates only when it helps. This image shows the configuration, not a fleet execution trace.
+
+## A task needs more than a repository
+
+The reason for a change might be in a Slack thread. Acceptance criteria might be in Linear. Implementation and review history live in GitHub. I connect those tools so omniAgent can gather relevant context before proposing a plan.
+
+Read this Slack thread, find the related Linear issue, and inspect the GitHub implementation. Explain the problem and propose a small, testable fix before changing anything.
+
+That is closer to how I actually work than an isolated code-generation prompt. Access depends on the integrations and credentials I provide; connecting a tool is not permission to read everything in it.
+
+## Instructions make the agent mine
+
+I use saved guidance for coding conventions, investigation, testing, review, and multi-agent coordination. I do not want to repeat the same expectations at the start of every task.
+
+You can write your own instructions or ask a model to help draft them. I have had good results using models such as GPT-6 Astra and Sol to develop instructions for my workflows. That is my experience—not a benchmark or a requirement to use those models.
+
+A useful instruction file defines what the agent should inspect, what it may change, when it should delegate, how it must verify the result, and when it should stop and ask you.
+
+![An example request with the multi-agent instructions selected. The message is composed but unsent; no agent execution is implied.](/media/chat-agent/doc-screenshot-3.png){1655x1080}
+An example request with the multi-agent instructions selected. The message is composed but unsent; no agent execution is implied.
+
+## Add your own skills and MCP servers
+
+Skills provide reusable instructions. MCP servers provide tools and integrations. You can add your own and compatible third-party options, rather than wait for a built-in integration.
+
+Start a session with a request like this:
+
+Install this skill using the OmniKey CLI: [link]. Review its instructions first, explain what it does, and ask me before running setup scripts.
+
+The same approach works for an MCP server:
+
+Set up this MCP server in OmniKey using the CLI: [link]. Explain the permissions it needs and help me configure it.
+
+The CLI includes these commands:
+
+  omnikey skills add
+  omnikey skills list
+
+  omnikey mcp add
+  omnikey mcp list
+
+Not every skill package is a one-click import. Some need their instructions adapted; MCP servers may need dependencies or authentication. Review both the code and the permissions before installing anything.
+
+![Configured MCP integrations in the macOS app. Local command paths are visibly hidden for privacy.](/media/chat-agent/doc-screenshot-4.png){1080x758}
+Configured MCP integrations in the macOS app. Local command paths are visibly hidden for privacy.
+
+## Your workspace stays on your computer
+
+Your repository, working files, local commands, and resulting edits stay in your local workspace. There is no OmniKey-hosted coding workspace you have to upload your project into.
+
+But running locally does not mean every piece of information stays on your machine. If you choose a cloud model—or a cloud-backed Claude CLI agent—the prompts and context sent to that service leave your computer. Remote MCP servers and services such as Slack, Linear, and GitHub communicate with their respective services too.
+
+OmniKey is not a hosted inference service between you and your model. You choose the providers and integrations. For a local-only workflow, use a local model endpoint and check that your other tools do not introduce external calls.
+
+Shell access is real access. Use version control, read-only credentials where practical, and clear boundaries around what the agent may change.
+
+## Build the agent around how you work
+
+My setup is one example: a desktop agent that gathers context, helps plan, and coordinates additional agents when the task calls for it. Yours might be a single model, a few instructions, and one integration.
+
+Start with a repeated task. Add a skill when you find yourself repeating instructions. Add an MCP server when the work needs another tool. That is what I am building OmniKey for: an agent workspace you can shape around your own work.
+
+Try OmniKey AI: https://getomnikey.com
+Free and open source · macOS and Windows
+
+What would you put in your agent’s instruction file first?

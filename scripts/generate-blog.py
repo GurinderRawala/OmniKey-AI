@@ -5,6 +5,7 @@ Usage: python3 scripts/generate-blog.py
 """
 import datetime
 import html
+import json
 import pathlib
 import re
 
@@ -17,19 +18,19 @@ SITE = 'https://getomnikey.com'
 def read_chrome():
     docs = (PUB / 'docs.html').read_text()
     nav = docs[docs.index('    <a class="skip-link"') : docs.index('\n    </nav>') + len('\n    </nav>')]
-    nav = nav.replace(' class="nav-link-active"', '').replace(
-        'mobile-menu-link mobile-menu-link-active', 'mobile-menu-link'
+    nav = nav.replace(' class="nav-link-active" aria-current="page"', '').replace(
+        'mobile-menu-link mobile-menu-link-active" aria-current="page', 'mobile-menu-link'
     )
     # docs.html already contains Blog in desktop/mobile navigation. Mark those
     # links active without inserting a duplicate.
     nav = nav.replace(
         '<a href="/blog">Blog</a>',
-        '<a href="/blog" class="nav-link-active">Blog</a>',
+        '<a href="/blog" class="nav-link-active" aria-current="page">Blog</a>',
         1,
     )
     nav = nav.replace(
         '<a href="/blog" class="mobile-menu-link">Blog</a>',
-        '<a href="/blog" class="mobile-menu-link mobile-menu-link-active">Blog</a>',
+        '<a href="/blog" class="mobile-menu-link mobile-menu-link-active" aria-current="page">Blog</a>',
         1,
     )
     footer = docs[docs.index('    <footer>') : docs.index('</footer>') + len('</footer>')]
@@ -53,21 +54,40 @@ def paragraph_html(body):
     out = []
     for block in blocks:
         lines = block.splitlines()
-        if len(lines) == 1 and lines[0].upper() == lines[0] and any(c.isalpha() for c in lines[0]):
+        image = re.fullmatch(r'!\[([^\]]+)\]\((/media/[a-z0-9/_.-]+\.(?:webp|png))\)\{([1-9][0-9]{0,4})x([1-9][0-9]{0,4})\}', lines[0])
+        if image:
+            alt, src, width, height = image.groups()
+            if '..' in src.split('/') or not (PUB / src.lstrip('/')).is_file():
+                raise ValueError(f'Invalid or missing blog image: {src}')
+            caption = ' '.join(lines[1:])
+            out.append(f'<figure class="blog-figure"><a href="{src}" aria-label="View full-size screenshot: {html.escape(alt, quote=True)}"><img src="{src}" alt="{html.escape(alt, quote=True)}" width="{width}" height="{height}" loading="lazy" decoding="async" /></a><figcaption>{html.escape(caption)}</figcaption></figure>')
+        elif len(lines) == 1 and lines[0].startswith('## '):
+            out.append(f'<h2>{html.escape(lines[0][3:])}</h2>')
+        elif len(lines) == 1 and lines[0].upper() == lines[0] and any(c.isalpha() for c in lines[0]):
             out.append(f'<h2>{html.escape(lines[0].title())}</h2>')
         elif all(line.startswith('  ') for line in lines):
             out.append('<pre><code>' + html.escape('\n'.join(line[2:] for line in lines)) + '</code></pre>')
         else:
             escaped = '<br />\n'.join(html.escape(x) for x in lines)
             escaped = re.sub(r'`([^`]+)`', r'<code>\1</code>', escaped)
-            escaped = re.sub(r'(https://omnikeyai\.ca)', r'<a href="\1">\1</a>', escaped)
+            escaped = re.sub(r'(https://getomnikey\.com)', r'<a href="\1">\1</a>', escaped)
             out.append(f'<p>{escaped}</p>')
     return '\n'.join(out)
 
 
-def page_head(title, description, canonical, page_type='article', published=None):
+def page_head(title, description, canonical, page_type='article', published=None, image=None):
     date_meta = f'\n    <meta property="article:published_time" content="{published}" />' if published else ''
     schema_type = 'BlogPosting' if page_type == 'article' else 'CollectionPage'
+    image = image or '/icon.png'
+    social_image = f'{SITE}{image}'
+    schema = {"@context": "https://schema.org", "@type": schema_type,
+              "headline": title, "description": description, "url": canonical,
+              "image": social_image,
+              "publisher": {"@type": "Organization", "name": "OmniKey AI", "url": SITE}}
+    if published:
+        schema.update(datePublished=published, dateModified=published,
+                      author={"@type": "Person", "name": "Gurinder Singh"})
+    schema_json = json.dumps(schema, ensure_ascii=False, separators=(',', ':')).replace('<', r'\u003c')
     return f'''  <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -80,21 +100,25 @@ def page_head(title, description, canonical, page_type='article', published=None
     <meta property="og:title" content="{html.escape(title, quote=True)}" />
     <meta property="og:description" content="{html.escape(description, quote=True)}" />
     <meta property="og:site_name" content="OmniKey AI" />{date_meta}
-    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image" content="{social_image}" />
+    <meta name="twitter:image" content="{social_image}" />
+    <meta property="og:image:alt" content="{html.escape(title, quote=True)}" />
     <meta name="twitter:title" content="{html.escape(title, quote=True)}" />
     <meta name="twitter:description" content="{html.escape(description, quote=True)}" />
     <script type="application/ld+json">
-      {{"@context":"https://schema.org","@type":"{schema_type}","headline":"{html.escape(title, quote=True)}","description":"{html.escape(description, quote=True)}","url":"{canonical}","publisher":{{"@type":"Organization","name":"OmniKey AI","url":"{SITE}"}}}}
+      {schema_json}
     </script>
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#111318" />
+    <meta name="theme-color" content="#141416" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600&amp;family=DM+Mono:wght@400;500&amp;display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/shell.css" />
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
   </head>'''
 
@@ -110,7 +134,7 @@ def render():
         canonical = f"{SITE}/blog/{post['slug']}"
         article = f'''<!doctype html>
 <html lang="en">
-{page_head(post['title'] + ' | OmniKey AI', post['description'], canonical, published=post['date'])}
+{page_head(post['title'] + ' | OmniKey AI', post['description'], canonical, published=post['date'], image=post.get('image'))}
   <body>
 {nav}
     <main class="blog-main" id="main-content">
@@ -128,7 +152,7 @@ def render():
           <p class="section-label">Try it where you type</p>
           <h2>One shortcut. Any app.</h2>
           <p>Free, open source, and built for macOS and Windows. Bring your own model.</p>
-          <div class="blog-cta-actions"><a href="/#download" class="btn btn-primary">Download OmniKey</a><a href="https://github.com/GurinderRawala/OmniKey-AI" class="btn btn-secondary">View source</a></div>
+          <div class="blog-cta-actions"><a href="/macos/download" class="btn btn-primary" data-platform-download>Download OmniKey</a><a href="https://github.com/GurinderRawala/OmniKey-AI" class="btn btn-secondary">View source</a></div>
         </aside>
       </article>
     </main>

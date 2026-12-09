@@ -66,4 +66,77 @@ describe('static blog pages', () => {
       `<link>https://getomnikey.com${url}</link>`,
     );
   });
+
+  it('publishes the exact Google Docs article with all four original screenshots', () => {
+    const slug = 'a-desktop-agent-built-around-your-work';
+    const page = fs.readFileSync(path.join(publicDir, 'blog', `${slug}.html`), 'utf8');
+    expect(blogIndex).toContain(`href="/blog/${slug}"`);
+    expect(page).toContain(`href="https://getomnikey.com/blog/${slug}"`);
+    expect(page.match(/<figure class="blog-figure">/g)).toHaveLength(4);
+    expect(page).toContain('cloud model');
+    expect(page).toContain('One Desktop Agent. My Tools. A Fleet When I Need It.');
+    expect(page).toContain('One agent to coordinate the work');
+    expect(page).toContain('at most four worker Claude sessions');
+    expect(page).toContain('<pre><code>omnikey mcp add\nomnikey mcp list</code></pre>');
+    expect(page).toContain('<pre><code>omnikey skills add\nomnikey skills list</code></pre>');
+    expect(fs.readFileSync(path.join(publicDir, 'sitemap.xml'), 'utf8')).toContain(slug);
+    const home = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
+    expect(home).toContain('id="agent-title"');
+    expect(home).toContain('chat-workspace.webp');
+  });
+
+  it('presents desktop chat rather than keyword invocation as the agent workflow', () => {
+    const home = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
+    const section = home.split('id="omniagent"')[1].split('</section>')[0];
+    expect(section).toContain('Desktop chat workflow');
+    expect(section).toContain('Describe your task');
+    expect(section).toContain('Follow the progress');
+    expect(section).toContain('Review and follow up');
+    expect(section).not.toContain('@omniAgent');
+    expect(section).not.toContain('Invoke from any screen');
+    expect(home).toContain('Work with OmniAgent Chat');
+  });
+
+  it('provides an indexable Agent page and shared navigation on reading pages', () => {
+    const agent = fs.readFileSync(path.join(publicDir, 'agent.html'), 'utf8');
+    expect(agent).toContain('href="https://getomnikey.com/agent"');
+    expect(agent).toContain('chat-workspace.webp');
+    expect(agent).toContain('mcp-integrations.webp');
+    expect(agent).toContain('aria-current="page"');
+    for (const file of ['index.html', 'docs.html', 'blog.html', 'changelog.html']) {
+      const page = fs.readFileSync(path.join(publicDir, file), 'utf8');
+      expect(page).toContain('href="/agent"');
+      expect(page).toContain('href="/shell.css"');
+    }
+    const notFound = fs.readFileSync(path.join(publicDir, '404.html'), 'utf8');
+    expect(notFound).toContain('href="/style.css"');
+    expect(notFound).toContain('href="/shell.css"');
+    expect(fs.readFileSync(path.join(publicDir, 'sitemap.xml'), 'utf8')).toContain(
+      'https://getomnikey.com/agent',
+    );
+  });
+
+  it('navigates to real routes and download endpoints instead of landing-page sections', () => {
+    const pages = ['index.html', 'agent.html', 'docs.html', 'blog.html', 'changelog.html'].map(
+      (file) => fs.readFileSync(path.join(publicDir, file), 'utf8'),
+    );
+    for (const page of pages) {
+      // docs.html keeps its own in-page reference anchors (#getting-started, ...); only its nav changes.
+      if (!page.includes('class="docs-sidebar"')) {
+        expect(page).not.toMatch(/href="\/?#(download|getting-started|demo)"/);
+      }
+      expect(page).not.toContain('href="/#');
+      expect(page).not.toContain('>Get started</a>');
+      expect(page).toContain('href="/macos/download" class="nav-download" data-platform-download');
+      expect(page).toContain(
+        'href="/macos/download" class="mobile-menu-download">Download for macOS',
+      );
+      expect(page).toContain('href="/windows/download"');
+    }
+    expect(pages[1]).not.toContain('href="#omniagent"');
+    const home = pages[0];
+    expect(home).toContain('<a href="/agent" class="btn btn-secondary">See it in action</a>');
+    const css = fs.readFileSync(path.join(publicDir, 'style.css'), 'utf8');
+    expect(css).not.toContain('scroll-behavior: smooth');
+  });
 });

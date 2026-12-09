@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>OmniKey - AI-Powered Text Enhancement for macOS &amp; Windows</title>
+    <title>OmniKey AI — Desktop Chat Agent &amp; Text Tools for macOS and Windows</title>
     <meta
       name="description"
-      content="OmniKey is a productivity tool that enhances text with AI anywhere on your screen. Press a shortcut to enhance prompts, fix grammar, or run custom AI tasks — in any app, on any screen."
+      content="Meet OmniAgent Chat: a desktop AI agent for local files, visible tool activity, mid-task steering, skills and MCP. Plus keyboard-first text tools for macOS and Windows."
     />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://getomnikey.com/" />
@@ -14,7 +14,7 @@
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://getomnikey.com/" />
-    <meta property="og:title" content="OmniKey - AI-Powered Text Enhancement" />
+    <meta property="og:title" content="OmniKey AI — Desktop Chat Agent &amp; Text Tools" />
     <meta
       property="og:description"
       content="Enhance prompts, fix grammar, and run custom AI tasks with a keyboard shortcut — in any app, on any screen. Works on macOS and Windows."
@@ -27,7 +27,7 @@
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="OmniKey - AI-Powered Text Enhancement" />
+    <meta name="twitter:title" content="OmniKey AI — Desktop Chat Agent &amp; Text Tools" />
     <meta
       name="twitter:description"
       content="Enhance prompts, fix grammar, and run custom AI tasks with a keyboard shortcut — in any app, on any screen."
@@ -53,19 +53,19 @@
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#111318" />
+    <meta name="theme-color" content="#141416" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600&amp;family=DM+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/style.css" />
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+    <link rel="stylesheet" href="/shell.css" />
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to main content</a>
-    <!-- ── Nav ── -->
     <nav class="nav">
       <div class="nav-inner">
         <a href="/" class="nav-logo">
@@ -73,11 +73,10 @@
           <span>OmniKey</span>
         </a>
         <div class="nav-links">
-          <a href="#omniagent" class="nav-link-new"> OmniAgent </a>
+          <a href="/agent">Agent</a>
           <a href="/docs">Docs</a>
           <a href="/blog">Blog</a>
           <a href="/changelog">Changelog</a>
-          <a href="#getting-started">Get started</a>
         </div>
         <div class="nav-actions">
           <a
@@ -94,7 +93,7 @@
             </svg>
             <span class="nav-github-label">GitHub</span>
           </a>
-          <a href="#download" class="nav-download">Download</a>
+          <a href="/macos/download" class="nav-download" data-platform-download>Download</a>
         </div>
         <button
           type="button"
@@ -111,14 +110,16 @@
       </div>
       <div class="mobile-menu" id="mobile-menu" hidden>
         <nav class="mobile-menu-links" aria-label="Mobile">
-          <a href="#omniagent" class="mobile-menu-link mobile-menu-link-new"> OmniAgent </a>
+          <a href="/agent" class="mobile-menu-link">Agent</a>
           <a href="/docs" class="mobile-menu-link">Docs</a>
           <a href="/blog" class="mobile-menu-link">Blog</a>
           <a href="/changelog" class="mobile-menu-link">Changelog</a>
-          <a href="#getting-started" class="mobile-menu-link">Get started</a>
         </nav>
         <div class="mobile-menu-actions">
-          <a href="#download" class="mobile-menu-download">Download for macOS / Windows</a>
+          <a href="/macos/download" class="mobile-menu-download">Download for macOS</a>
+          <a href="/windows/download" class="mobile-menu-download mobile-menu-download--alt"
+            >Download for Windows</a
+          >
           <a
             href="https://github.com/GurinderRawala/OmniKey-AI"
             target="_blank"
@@ -166,80 +167,84 @@
         </p>
 
         <div class="hero-actions">
-          <a href="#download" class="btn btn-primary">Download OmniKey</a>
-          <a href="#demo" class="btn btn-secondary">See it in action</a>
+          <a href="/macos/download" class="btn btn-primary" data-platform-download
+            >Download OmniKey</a
+          >
+          <a href="/agent" class="btn btn-secondary">See it in action</a>
         </div>
 
-        <div class="hero-install">
-          <div class="code-block hero-install-block">
-            <div class="code-block-header">
-              <button class="code-tab active" data-code-tab="install-mac" type="button">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  width="13"
-                  height="13"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"
-                  />
-                </svg>
-                macOS
-              </button>
-              <button class="code-tab" data-code-tab="install-win" type="button">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  width="13"
-                  height="13"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"
-                  />
-                </svg>
-                Windows
-              </button>
-              <span class="hero-install-tag">One-line install</span>
+        <div class="hero-aside">
+          <div class="hero-install">
+            <div class="code-block hero-install-block">
+              <div class="code-block-header">
+                <button class="code-tab active" data-code-tab="install-mac" type="button">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    width="13"
+                    height="13"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"
+                    />
+                  </svg>
+                  macOS
+                </button>
+                <button class="code-tab" data-code-tab="install-win" type="button">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    width="13"
+                    height="13"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"
+                    />
+                  </svg>
+                  Windows
+                </button>
+                <span class="hero-install-tag">One-line install</span>
+              </div>
+              <pre
+                data-code-content="install-mac"
+              ><code>curl -fsSL https://getomnikey.com/install.sh | bash</code></pre>
+              <pre
+                data-code-content="install-win"
+                hidden
+              ><code>iwr -useb https://getomnikey.com/install.ps1 | iex</code></pre>
             </div>
-            <pre
-              data-code-content="install-mac"
-            ><code>curl -fsSL https://getomnikey.com/install.sh | bash</code></pre>
-            <pre
-              data-code-content="install-win"
-              hidden
-            ><code>iwr -useb https://getomnikey.com/install.ps1 | iex</code></pre>
           </div>
-        </div>
 
-        <div class="hero-proof-grid" aria-label="Product highlights">
-          <div>
-            <span>Any app</span>
-            <strong>Works where you type</strong>
+          <div class="hero-proof-grid" aria-label="Product highlights">
+            <div>
+              <span>Any app</span>
+              <strong>Works where you type</strong>
+            </div>
+            <div>
+              <span>Shortcut</span>
+              <strong>Keyboard-first flow</strong>
+            </div>
+            <div>
+              <span>BYO model</span>
+              <strong>OpenAI, Anthropic, Gemini</strong>
+            </div>
           </div>
-          <div>
-            <span>Shortcut</span>
-            <strong>Keyboard-first flow</strong>
-          </div>
-          <div>
-            <span>BYO model</span>
-            <strong>OpenAI, Anthropic, Gemini</strong>
-          </div>
-        </div>
 
-        <div class="hero-console" aria-hidden="true">
-          <div class="hero-console-top">
-            <span></span>
-            <span></span>
-            <span></span>
-            <strong>omnikey.workflow</strong>
-          </div>
-          <div class="hero-console-body">
-            <p><span>1</span> Select rough text in any app</p>
-            <p><span>2</span> Press your OmniKey shortcut</p>
-            <p><span>3</span> Let your chosen model clean it up</p>
-            <p><span>4</span> Paste the improved version back</p>
+          <div class="hero-console" aria-hidden="true">
+            <div class="hero-console-top">
+              <span></span>
+              <span></span>
+              <span></span>
+              <strong>omnikey.workflow</strong>
+            </div>
+            <div class="hero-console-body">
+              <p><span>1</span> Select rough text in any app</p>
+              <p><span>2</span> Press your OmniKey shortcut</p>
+              <p><span>3</span> Let your chosen model clean it up</p>
+              <p><span>4</span> Paste the improved version back</p>
+            </div>
           </div>
         </div>
 
@@ -313,7 +318,7 @@
             run an agent task, or switch providers without moving your work into a separate tab.
           </p>
           <div class="oss-actions">
-            <a href="#demo" class="btn btn-primary">Watch the flow</a>
+            <a href="/agent" class="btn btn-primary">Watch the flow</a>
             <a href="/docs" class="btn btn-secondary">Read the docs</a>
           </div>
         </div>
@@ -344,60 +349,115 @@
 
     <main id="main-content">
       <!-- ── OmniAgent (new) ── -->
-      <section class="how-section" id="omniagent">
-        <div class="section-header">
-          <div class="section-label">OmniAgent</div>
-          <h2>One prompt away from any specialist</h2>
-          <p class="section-desc">
-            OmniAgent is a generalist with terminal access — pair it with the right MCP servers and
-            it transforms into a coder, researcher, ops engineer, or data analyst on demand.
-          </p>
+      <section class="how-section agent-showcase" id="omniagent" aria-labelledby="agent-title">
+        <div class="agent-intro">
+          <div>
+            <p class="section-label">Meet OmniAgent Chat</p>
+            <h2 id="agent-title">Less copying.<br />More getting it done.</h2>
+          </div>
+          <div class="agent-intro-copy">
+            <p>
+              A desktop conversation that works with your files and tools. Follow the progress,
+              steer the task, and inspect the result—all in one place.
+            </p>
+            <a href="/blog/a-desktop-agent-built-around-your-work" class="agent-story-link"
+              >See how I use the chat agent <span aria-hidden="true">↗</span></a
+            >
+          </div>
+        </div>
+        <figure class="agent-stage">
+          <div class="agent-stage-bar">
+            <span>REAL macOS SESSION</span><span>Local workspace · Your model</span>
+          </div>
+          <a
+            href="/media/chat-agent/chat-workspace.webp"
+            aria-label="View full-size OmniAgent chat screenshot"
+          >
+            <img
+              src="/media/chat-agent/chat-workspace.webp"
+              alt="OmniAgent Chat: a README review redirected mid-task, with the instruction applied and the file saved"
+              width="2494"
+              height="1898"
+              loading="lazy"
+              decoding="async"
+            />
+          </a>
+          <figcaption>
+            A real task on a sample project. From an open-ended review to a focused README edit.
+          </figcaption>
+        </figure>
+        <div class="agent-benefits">
+          <article>
+            <span class="agent-step">01 / CONTEXT</span>
+            <h3>Work where your files live.</h3>
+            <p>
+              Inspect a local project and run commands with the access you grant. No OmniKey-hosted
+              workspace to upload it into.
+            </p>
+          </article>
+          <article>
+            <span class="agent-step">02 / CONTROL</span>
+            <h3>Change your mind mid-task.</h3>
+            <p>
+              Send a narrower instruction while work is running. See when it is queued and when it
+              is applied.
+            </p>
+          </article>
+          <article>
+            <span class="agent-step">03 / CLARITY</span>
+            <h3>Inspect what changed.</h3>
+            <p>
+              Keep command activity, file changes, and the final explanation together. Review the
+              result before you rely on it.
+            </p>
+          </article>
+        </div>
+        <div class="agent-detail-grid">
+          <div class="agent-detail-copy">
+            <p class="section-label">Make it your own</p>
+            <h3>Your instructions.<br />Your connected tools.</h3>
+            <p>
+              Save reusable guidance as skills. Add compatible MCP servers for the services you work
+              with. Ask OmniAgent to help configure them through the OmniKey CLI.
+            </p>
+            <p class="agent-boundary">
+              Your files and execution stay in your local workspace. Cloud models receive the
+              context you send; remote integrations communicate with their services. Choose
+              permissions deliberately.
+            </p>
+            <a class="btn btn-secondary" href="/docs">Explore the setup guide</a>
+          </div>
+          <figure class="agent-integration-shot">
+            <a
+              href="/media/chat-agent/mcp-integrations.webp"
+              aria-label="View full-size MCP integration settings"
+              ><img
+                src="/media/chat-agent/mcp-integrations.webp"
+                width="1080"
+                height="758"
+                alt="MCP settings in the macOS app showing configured tools; local command paths are hidden"
+                loading="lazy"
+                decoding="async"
+            /></a>
+            <figcaption>
+              Compatible integrations, configured by you. Private local paths hidden.
+            </figcaption>
+          </figure>
         </div>
         <div class="omniagent-grid">
-          <!-- Left card: chat page -->
-          <div class="omniagent-card scroll-reveal">
-            <div class="omniagent-card-header">
-              <div class="omniagent-card-icon">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.75"
-                  width="22"
-                  height="22"
-                  aria-hidden="true"
-                >
-                  <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V6a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z" />
-                </svg>
-              </div>
-              <div class="omniagent-card-titles">
-                <div class="omniagent-card-eyebrow">Agent Chat Page</div>
-                <h3>Open the chat and ask anything</h3>
-              </div>
-            </div>
+          <div class="omniagent-card">
+            <p class="section-label">A conversation, not a one-shot prompt</p>
+            <h3>Start small. Keep the thread.</h3>
             <p>
-              Head to the <strong>Agent</strong> page in the desktop app, write a
-              <strong>base prompt</strong> that defines the role, and start chatting. OmniAgent
-              keeps the full conversation context — ask follow-ups, refine, branch off into new
-              tasks without losing the thread.
+              Ask a question, inspect the activity, and follow up with the next step. Pick your
+              model and task instructions for the work in front of you.
             </p>
-            <div class="omniagent-chat-preview" aria-hidden="true">
-              <div class="omniagent-chat-row omniagent-chat-system">
-                <span class="omniagent-chat-tag">BASE PROMPT</span>
-                <span>You are a senior TypeScript engineer working in this repo.</span>
-              </div>
-              <div class="omniagent-chat-row omniagent-chat-user">
-                <span class="omniagent-chat-tag">YOU</span>
-                <span>Refactor sessionGrouping.ts to return detailed descriptions.</span>
-              </div>
-              <div class="omniagent-chat-row omniagent-chat-agent">
-                <span class="omniagent-chat-tag">OMNIAGENT</span>
-                <span>On it — reading the file, then proposing a diff…</span>
-              </div>
-            </div>
+            <a href="/blog/a-desktop-agent-built-around-your-work" class="agent-story-link"
+              >Read the desktop-agent story <span aria-hidden="true">↗</span></a
+            >
           </div>
 
-          <!-- Right card: invoke from any screen -->
+          <!-- Primary agent workflow: desktop chat -->
           <div class="omniagent-card scroll-reveal delay-1">
             <div class="omniagent-card-header">
               <div class="omniagent-card-icon omniagent-card-icon-amber">
@@ -414,40 +474,42 @@
                 </svg>
               </div>
               <div class="omniagent-card-titles">
-                <div class="omniagent-card-eyebrow">Invoke from any screen</div>
-                <h3>Run a quick task anywhere</h3>
+                <div class="omniagent-card-eyebrow">Your chat workflow</div>
+                <h3>Open a chat. Move the work forward.</h3>
               </div>
             </div>
             <p>
-              Don&rsquo;t want to leave the app you&rsquo;re in? Trigger OmniAgent inline with a
-              keyword.
+              Start in <strong>OmniAgent Chat</strong> in the desktop app. Describe the task, follow
+              the activity, and keep the conversation going as your work evolves.
             </p>
 
-            <ol class="omniagent-flow" aria-label="Invocation flow">
+            <ol class="omniagent-flow" aria-label="Desktop chat workflow">
               <li class="omniagent-flow-step">
                 <span class="omniagent-flow-num">1</span>
                 <div class="omniagent-flow-body">
-                  <div class="omniagent-flow-title">Write the prompt</div>
+                  <div class="omniagent-flow-title">Describe your task</div>
                   <div class="omniagent-flow-snippet">
-                    <code>@omniAgent</code> find all TODOs in this project and summarise them
+                    Review this project and suggest the smallest useful improvement.
                   </div>
                 </div>
               </li>
               <li class="omniagent-flow-step">
                 <span class="omniagent-flow-num">2</span>
                 <div class="omniagent-flow-body">
-                  <div class="omniagent-flow-title">Select the text</div>
-                  <div class="omniagent-flow-meta">Highlight what you just typed in any app.</div>
+                  <div class="omniagent-flow-title">Follow the progress</div>
+                  <div class="omniagent-flow-meta">
+                    See command activity and file changes in the conversation. Narrow the request
+                    while the task is running.
+                  </div>
                 </div>
               </li>
               <li class="omniagent-flow-step">
                 <span class="omniagent-flow-num">3</span>
                 <div class="omniagent-flow-body">
-                  <div class="omniagent-flow-title">
-                    Press <span class="key">⌘T</span> / <span class="key">Ctrl+T</span>
-                  </div>
+                  <div class="omniagent-flow-title">Review and follow up</div>
                   <div class="omniagent-flow-meta">
-                    The agent picks up your selection and runs it.
+                    Inspect the result, ask a question, or give the next instruction in the same
+                    chat.
                   </div>
                 </div>
               </li>
@@ -652,17 +714,17 @@
           <div class="usage-card highlight">
             <div class="usage-icon">AI</div>
             <div class="usage-body">
-              <h3>Run the AI Agent</h3>
+              <h3>Work with OmniAgent Chat</h3>
               <p>
-                Start your instructions with <code>@omniAgent</code>, select them, and press
-                <span class="key">⌘T</span> / <span class="key">Ctrl+T</span>. The agent gathers
-                context from your <strong>terminal</strong> and the <strong>web</strong>, combines
-                your saved task instructions if configured, then completes the task and pastes the
-                result.
+                Open the chat in the desktop app, choose your model and optional task instructions,
+                and describe what you need. Follow tool activity, steer the task while it runs, and
+                review the result before continuing the conversation.
               </p>
-              <pre><code>@omniAgent find all TODO comments in my project and summarise them</code></pre>
+              <pre><code>Review this README and suggest a clearer introduction.</code></pre>
               <p class="hint">
-                Supported web search providers: DuckDuckGo, Serper, Brave Search, Tavily, SearXNG.
+                Terminal, browser, and MCP capabilities depend on your configured tools and
+                permissions.
+                <a href="/docs">See the setup guide</a>.
               </p>
             </div>
           </div>
@@ -919,7 +981,8 @@
 
     <footer>
       <p>
-        OmniKey &copy; <span id="year"></span> &nbsp;·&nbsp; <a href="/docs">Docs</a> &nbsp;·&nbsp; <a href="/blog">Blog</a> &nbsp;·&nbsp; <a href="/changelog">Changelog</a> &nbsp;·&nbsp;
+        OmniKey &copy; <span id="year"></span> &nbsp;·&nbsp; <a href="/docs">Docs</a> &nbsp;·&nbsp;
+        <a href="/blog">Blog</a> &nbsp;·&nbsp; <a href="/changelog">Changelog</a> &nbsp;·&nbsp;
         <a
           href="https://github.com/GurinderRawala/OmniKey-AI"
           target="_blank"

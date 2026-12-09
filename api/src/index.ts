@@ -47,6 +47,14 @@ app.use('/api/skills', createSkillRouter());
 app.use(express.json());
 
 // Static website pages
+app.get(['/agent', '/agent/', '/agent.html'], (req, res) => {
+  if (req.path !== '/agent') {
+    res.redirect(301, '/agent');
+    return;
+  }
+  res.sendFile(path.join(process.cwd(), 'public', 'agent.html'));
+});
+
 app.get(['/docs', '/docs/'], (req, res) => {
   if (req.path.endsWith('/')) {
     res.redirect(301, '/docs');
