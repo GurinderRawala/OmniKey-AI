@@ -1722,7 +1722,9 @@ footer a {
   text-decoration: underline;
   text-decoration-color: transparent;
   text-underline-offset: 3px;
-  transition: color 0.15s, text-decoration-color 0.15s;
+  transition:
+    color 0.15s,
+    text-decoration-color 0.15s;
 }
 
 footer a:hover,
@@ -4195,11 +4197,23 @@ body.star-modal-open {
   color: var(--text-2);
 }
 @media (max-width: 640px) {
-  .blog-main { padding: 92px 20px 72px; }
-  .blog-hero { padding: 48px 0 38px; }
-  .blog-article-header { padding: 34px 0; }
-  .blog-prose { margin-top: 34px; font-size: 1rem; line-height: 1.75; }
-  .blog-cta { padding: 24px; }
+  .blog-main {
+    padding: 92px 20px 72px;
+  }
+  .blog-hero {
+    padding: 48px 0 38px;
+  }
+  .blog-article-header {
+    padding: 34px 0;
+  }
+  .blog-prose {
+    margin-top: 34px;
+    font-size: 1rem;
+    line-height: 1.75;
+  }
+  .blog-cta {
+    padding: 24px;
+  }
 }
 .blog-cta-actions {
   display: flex;
@@ -4216,5 +4230,180 @@ body.star-modal-open {
   .blog-cta-actions .btn {
     width: 100%;
     justify-content: center;
+  }
+}
+
+/* Desktop agent: real product imagery, quiet chrome, readable responsive rhythm. */
+.agent-showcase {
+  max-width: 1200px;
+  margin-inline: auto;
+}
+.agent-intro {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 64px;
+  align-items: end;
+  margin-bottom: 40px;
+}
+.agent-intro h2 {
+  font-family: var(--font-display);
+  font-size: clamp(2.25rem, 4.5vw, 4rem);
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+  margin-top: 16px;
+}
+.agent-intro-copy {
+  color: var(--text-2);
+  font-size: 1.05rem;
+  line-height: 1.8;
+}
+.agent-story-link {
+  color: var(--purple);
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 14px;
+  font-weight: 700;
+  text-underline-offset: 5px;
+}
+.agent-story-link:hover {
+  text-decoration: underline;
+}
+.agent-stage {
+  border: 1px solid var(--border-hover);
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: var(--panel-shadow);
+}
+.agent-stage-bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 24px;
+  font: 600 0.7rem var(--font-mono);
+  letter-spacing: 0.06em;
+  color: var(--text-2);
+  border-bottom: 1px solid var(--border);
+}
+.agent-stage img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.agent-stage figcaption,
+.agent-integration-shot figcaption {
+  padding: 16px 22px;
+  color: var(--text-2);
+  font-size: 0.8rem;
+  line-height: 1.7;
+}
+.agent-benefits {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 36px;
+  margin-block: 48px 72px;
+}
+.agent-benefits article {
+  border-top: 1px solid var(--border-hover);
+  padding-top: 24px;
+}
+.agent-step {
+  color: var(--purple);
+  font: 600 0.7rem var(--font-mono);
+  letter-spacing: 0.08em;
+}
+.agent-benefits h3 {
+  margin: 16px 0 12px;
+  font-size: 1.18rem;
+}
+.agent-benefits p,
+.agent-detail-copy > p {
+  color: var(--text-2);
+  line-height: 1.85;
+}
+.agent-detail-grid {
+  display: grid;
+  grid-template-columns: 0.8fr 1.2fr;
+  gap: 48px;
+  align-items: center;
+  margin-bottom: 56px;
+}
+.agent-detail-copy h3 {
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 3vw, 2.75rem);
+  line-height: 1.15;
+  margin: 16px 0 24px;
+  letter-spacing: -0.03em;
+}
+.agent-detail-copy .agent-boundary {
+  font-size: 0.85rem;
+  padding-left: 18px;
+  border-left: 2px solid var(--purple);
+  margin-block: 24px;
+}
+.agent-integration-shot {
+  border: 1px solid var(--border-hover);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.agent-integration-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.blog-figure {
+  margin: 36px 0;
+}
+.blog-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--border-hover);
+}
+.blog-figure figcaption {
+  color: var(--text-2);
+  font-size: 0.85rem;
+  line-height: 1.7;
+  margin-top: 12px;
+}
+.agent-stage a,
+.agent-integration-shot a,
+.blog-figure a {
+  display: block;
+}
+.agent-stage a:focus-visible,
+.agent-integration-shot a:focus-visible,
+.blog-figure a:focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: -4px;
+}
+@media (max-width: 760px) {
+  .agent-intro,
+  .agent-detail-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  .agent-benefits {
+    grid-template-columns: 1fr;
+    gap: 28px;
+    margin-block: 32px 48px;
+  }
+  .agent-stage-bar {
+    flex-wrap: wrap;
+    padding: 16px;
+    font-size: 0.65rem;
+  }
+  .agent-stage,
+  .agent-integration-shot {
+    border-radius: 12px;
+  }
+  .agent-intro-copy {
+    font-size: 1rem;
+  }
+  .agent-detail-copy .btn {
+    min-height: 48px;
   }
 }

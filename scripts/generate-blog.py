@@ -5,6 +5,7 @@ Usage: python3 scripts/generate-blog.py
 """
 import datetime
 import html
+import json
 import pathlib
 import re
 
@@ -53,21 +54,38 @@ def paragraph_html(body):
     out = []
     for block in blocks:
         lines = block.splitlines()
-        if len(lines) == 1 and lines[0].upper() == lines[0] and any(c.isalpha() for c in lines[0]):
+        image = re.fullmatch(r'!\[([^\]]+)\]\((/media/[a-z0-9/_.-]+\.(?:webp|png))\)\{([1-9][0-9]{0,4})x([1-9][0-9]{0,4})\}', lines[0])
+        if image:
+            alt, src, width, height = image.groups()
+            if '..' in src.split('/') or not (PUB / src.lstrip('/')).is_file():
+                raise ValueError(f'Invalid or missing blog image: {src}')
+            caption = ' '.join(lines[1:])
+            out.append(f'<figure class="blog-figure"><a href="{src}" aria-label="View full-size screenshot: {html.escape(alt, quote=True)}"><img src="{src}" alt="{html.escape(alt, quote=True)}" width="{width}" height="{height}" loading="lazy" decoding="async" /></a><figcaption>{html.escape(caption)}</figcaption></figure>')
+        elif len(lines) == 1 and lines[0].upper() == lines[0] and any(c.isalpha() for c in lines[0]):
             out.append(f'<h2>{html.escape(lines[0].title())}</h2>')
         elif all(line.startswith('  ') for line in lines):
             out.append('<pre><code>' + html.escape('\n'.join(line[2:] for line in lines)) + '</code></pre>')
         else:
             escaped = '<br />\n'.join(html.escape(x) for x in lines)
             escaped = re.sub(r'`([^`]+)`', r'<code>\1</code>', escaped)
-            escaped = re.sub(r'(https://omnikeyai\.ca)', r'<a href="\1">\1</a>', escaped)
+            escaped = re.sub(r'(https://getomnikey\.com)', r'<a href="\1">\1</a>', escaped)
             out.append(f'<p>{escaped}</p>')
     return '\n'.join(out)
 
 
-def page_head(title, description, canonical, page_type='article', published=None):
+def page_head(title, description, canonical, page_type='article', published=None, image=None):
     date_meta = f'\n    <meta property="article:published_time" content="{published}" />' if published else ''
     schema_type = 'BlogPosting' if page_type == 'article' else 'CollectionPage'
+    image = image or '/icon.png'
+    social_image = f'{SITE}{image}'
+    schema = {"@context": "https://schema.org", "@type": schema_type,
+              "headline": title, "description": description, "url": canonical,
+              "image": social_image,
+              "publisher": {"@type": "Organization", "name": "OmniKey AI", "url": SITE}}
+    if published:
+        schema.update(datePublished=published, dateModified=published,
+                      author={"@type": "Person", "name": "Gurinder Singh"})
+    schema_json = json.dumps(schema, ensure_ascii=False, separators=(',', ':')).replace('<', r'\u003c')
     return f'''  <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -80,11 +98,14 @@ def page_head(title, description, canonical, page_type='article', published=None
     <meta property="og:title" content="{html.escape(title, quote=True)}" />
     <meta property="og:description" content="{html.escape(description, quote=True)}" />
     <meta property="og:site_name" content="OmniKey AI" />{date_meta}
-    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image" content="{social_image}" />
+    <meta name="twitter:image" content="{social_image}" />
+    <meta property="og:image:alt" content="{html.escape(title, quote=True)}" />
     <meta name="twitter:title" content="{html.escape(title, quote=True)}" />
     <meta name="twitter:description" content="{html.escape(description, quote=True)}" />
     <script type="application/ld+json">
-      {{"@context":"https://schema.org","@type":"{schema_type}","headline":"{html.escape(title, quote=True)}","description":"{html.escape(description, quote=True)}","url":"{canonical}","publisher":{{"@type":"Organization","name":"OmniKey AI","url":"{SITE}"}}}}
+      {schema_json}
     </script>
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
@@ -110,7 +131,7 @@ def render():
         canonical = f"{SITE}/blog/{post['slug']}"
         article = f'''<!doctype html>
 <html lang="en">
-{page_head(post['title'] + ' | OmniKey AI', post['description'], canonical, published=post['date'])}
+{page_head(post['title'] + ' | OmniKey AI', post['description'], canonical, published=post['date'], image=post.get('image'))}
   <body>
 {nav}
     <main class="blog-main" id="main-content">

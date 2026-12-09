@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>A Desktop AI Agent Built Around Your Work | OmniKey AI</title>
+    <meta name="description" content="How I use OmniAgent Chat to work with local files, follow a task, change direction, and connect my own skills and MCP tools." />
+    <link rel="canonical" href="https://getomnikey.com/blog/a-desktop-agent-built-around-your-work" />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="https://getomnikey.com/blog/a-desktop-agent-built-around-your-work" />
+    <meta property="og:title" content="A Desktop AI Agent Built Around Your Work | OmniKey AI" />
+    <meta property="og:description" content="How I use OmniAgent Chat to work with local files, follow a task, change direction, and connect my own skills and MCP tools." />
+    <meta property="og:site_name" content="OmniKey AI" />
+    <meta property="article:published_time" content="2026-12-08" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image" content="https://getomnikey.com/media/chat-agent/chat-workspace.webp" />
+    <meta name="twitter:image" content="https://getomnikey.com/media/chat-agent/chat-workspace.webp" />
+    <meta property="og:image:alt" content="A Desktop AI Agent Built Around Your Work | OmniKey AI" />
+    <meta name="twitter:title" content="A Desktop AI Agent Built Around Your Work | OmniKey AI" />
+    <meta name="twitter:description" content="How I use OmniAgent Chat to work with local files, follow a task, change direction, and connect my own skills and MCP tools." />
+    <script type="application/ld+json">
+      {"@context":"https://schema.org","@type":"BlogPosting","headline":"A Desktop AI Agent Built Around Your Work | OmniKey AI","description":"How I use OmniAgent Chat to work with local files, follow a task, change direction, and connect my own skills and MCP tools.","url":"https://getomnikey.com/blog/a-desktop-agent-built-around-your-work","image":"https://getomnikey.com/media/chat-agent/chat-workspace.webp","publisher":{"@type":"Organization","name":"OmniKey AI","url":"https://getomnikey.com"},"datePublished":"2026-12-08","dateModified":"2026-12-08","author":{"@type":"Person","name":"Gurinder Singh"}}
+    </script>
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#111318" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <nav class="nav">
+      <div class="nav-inner">
+        <a href="/" class="nav-logo">
+          <img src="/icon-96.png" alt="" class="nav-icon" width="36" height="36" />
+          <span>OmniKey</span>
+        </a>
+        <div class="nav-links">
+          <a href="/#omniagent" class="nav-link-new">OmniAgent</a>
+          <a href="/docs">Docs</a>
+          <a href="/blog" class="nav-link-active">Blog</a>
+          <a href="/changelog">Changelog</a>
+          <a href="/#getting-started">Get started</a>
+        </div>
+        <div class="nav-actions">
+          <a
+            href="https://github.com/GurinderRawala/OmniKey-AI"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="nav-github"
+            aria-label="Star OmniKey on GitHub"
+          >
+            <svg viewBox="0 0 16 16" fill="currentColor" width="13" height="13" aria-hidden="true">
+              <path
+                d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"
+              />
+            </svg>
+            <span class="nav-github-label">GitHub</span>
+          </a>
+          <a href="/#download" class="nav-download">Download</a>
+        </div>
+        <button
+          type="button"
+          class="nav-hamburger"
+          id="nav-hamburger"
+          aria-label="Open menu"
+          aria-expanded="false"
+          aria-controls="mobile-menu"
+        >
+          <span class="nav-hamburger-bar"></span>
+          <span class="nav-hamburger-bar"></span>
+          <span class="nav-hamburger-bar"></span>
+        </button>
+      </div>
+      <div class="mobile-menu" id="mobile-menu" hidden>
+        <nav class="mobile-menu-links" aria-label="Mobile">
+          <a href="/#omniagent" class="mobile-menu-link mobile-menu-link-new">OmniAgent</a>
+          <a href="/docs" class="mobile-menu-link">Docs</a>
+          <a href="/blog" class="mobile-menu-link mobile-menu-link-active">Blog</a>
+          <a href="/changelog" class="mobile-menu-link">Changelog</a>
+          <a href="/#getting-started" class="mobile-menu-link">Get started</a>
+        </nav>
+        <div class="mobile-menu-actions">
+          <a href="/#download" class="mobile-menu-download">Download for macOS / Windows</a>
+          <a
+            href="https://github.com/GurinderRawala/OmniKey-AI"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="mobile-menu-github"
+          >
+            <svg viewBox="0 0 16 16" fill="currentColor" width="15" height="15" aria-hidden="true">
+              <path
+                d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"
+              />
+            </svg>
+            Star on GitHub
+          </a>
+        </div>
+      </div>
+    </nav>
+    <main class="blog-main" id="main-content">
+      <article class="blog-article">
+        <header class="blog-article-header">
+          <a href="/blog" class="blog-back">&larr; All posts</a>
+          <h1>A Desktop AI Agent Built Around Your Work</h1>
+          <p class="blog-dek">How I use OmniAgent Chat to work with local files, follow a task, change direction, and connect my own skills and MCP tools.</p>
+          <div class="blog-byline"><time datetime="2026-12-08">December 8, 2026</time><span>&middot;</span><span>4 min read</span></div>
+        </header>
+        <div class="blog-prose">
+<p>I use OmniAgent as the place where a task starts—not another chat window where I paste code and carry the answer back. It is the desktop chat agent inside OmniKey AI: a conversation that can work with my local files and the tools I configure.</p>
+<p>The useful part is keeping the request, progress, follow-up instructions, and result together. I can inspect what happened and decide what to ask next.</p>
+<figure class="blog-figure"><a href="/media/chat-agent/chat-workspace.webp" aria-label="View full-size screenshot: OmniAgent Chat showing a real README task, steering message and saved result"><img src="/media/chat-agent/chat-workspace.webp" alt="OmniAgent Chat showing a real README task, steering message and saved result" width="2494" height="1898" loading="lazy" decoding="async" /></a><figcaption>A real macOS session on a synthetic notes project. The private history sidebar is excluded.</figcaption></figure>
+<h2>Start With The Work In Front Of You</h2>
+<p>My context is spread across local repositories, Slack threads, Linear issues, and GitHub. With the appropriate integrations configured, I can ask the agent to gather the relevant information before suggesting a change.</p>
+<pre><code>Read this Slack thread, find the related Linear issue, and inspect the GitHub implementation. Explain the problem and propose a small, testable fix before changing anything.</code></pre>
+<p>This is an example prompt, not a claim that every integration is ready out of the box. Access depends on the tools, permissions, and credentials I provide.</p>
+<h2>Change Direction Without Starting Over</h2>
+<p>For a small demonstration, I asked OmniAgent to review a sample project and suggest improvements. While it was working, I narrowed the task:</p>
+<pre><code>Actually, focus only on the README: rewrite it to be concise and save it.</code></pre>
+<p>The conversation showed the update queued, then applied to the current task. The agent rewrote the README from 241 words to 91, saved the file, kept a backup, and explained the changes. It also called out limitations in the sample project instead of presenting the edit as a complete project fix.</p>
+<figure class="blog-figure"><a href="/media/chat-agent/chat-result.webp" aria-label="View full-size screenshot: The applied steering instruction and a README edit summary in OmniAgent"><img src="/media/chat-agent/chat-result.webp" alt="The applied steering instruction and a README edit summary in OmniAgent" width="1550" height="1440" loading="lazy" decoding="async" /></a><figcaption>A narrower instruction, an inspectable file change, and a clear summary. This is a small demo—not a performance benchmark.</figcaption></figure>
+<h2>Make Repeatable Work Easier With Skills</h2>
+<p>I use saved guidance for investigation, coding conventions, testing, and review. That means I do not need to repeat the same expectations every time.</p>
+<p>Write your own instructions, or ask your chosen model to help draft them. Define what the agent should inspect, what it may change, how it should verify the result, and when it should ask you. Useful boundaries matter more than a long prompt.</p>
+<p>You can start a session by asking:</p>
+<pre><code>Install this skill using the OmniKey CLI: [link]. Review its instructions first, explain what it does, and ask before running setup scripts.</code></pre>
+<p>The CLI supports <code>omnikey skills add</code> and <code>omnikey skills list</code>. Third-party instruction files may need adapting; not every skill package is a one-click import. Add a trigger keyword and use it when you want the saved guidance to apply.</p>
+<h2>Connect The Tools Your Task Needs</h2>
+<p>MCP servers expose tools and integrations to the agent. Skills describe how you want it to work; MCP provides additional capabilities.</p>
+<pre><code>Set up this MCP server in OmniKey using the CLI: [link]. Explain the permissions it needs and help me configure it.</code></pre>
+<p>Use <code>omnikey mcp add</code> to configure a server and <code>omnikey mcp list</code> to inspect the installed servers. Some need dependencies, authentication, or a running service. Review third-party code and keep credentials narrowly scoped.</p>
+<figure class="blog-figure"><a href="/media/chat-agent/mcp-integrations.webp" aria-label="View full-size screenshot: Configured MCP integrations in the macOS app, with local command paths hidden"><img src="/media/chat-agent/mcp-integrations.webp" alt="Configured MCP integrations in the macOS app, with local command paths hidden" width="1080" height="758" loading="lazy" decoding="async" /></a><figcaption>My configured integrations. Local command paths are visibly hidden for privacy.</figcaption></figure>
+<h2>Local Workspace, Your Choice Of Model</h2>
+<p>Your repository, commands, and file edits live in your local workspace. You do not have to upload a project into an OmniKey-hosted coding environment. OmniKey is not a hosted inference service between you and your model.</p>
+<p>Local execution does not mean all information stays on your computer. With a cloud model, the prompts and selected context sent to that provider leave your machine. Remote MCP servers and services such as Slack and GitHub communicate with their respective services too.</p>
+<p>For a local-only setup, use a local model endpoint and check that the tools you enable do not introduce external calls. Shell access is real access: use version control, read-only credentials where practical, and review important edits.</p>
+<h2>Start With One Task You Can Verify</h2>
+<p>Try a README review, an explanation of a small repository, or an investigation of a failing test. Follow the activity, narrow the request if needed, and inspect the result.</p>
+<p>That is what I want from a desktop agent: useful work, visible progress, and room to change my mind.</p>
+<p>Try OmniKey AI at <a href="https://getomnikey.com">https://getomnikey.com</a>. Free, MIT-licensed, macOS and Windows. Which repeated task would you try first?</p>
+        </div>
+        <aside class="blog-cta">
+          <p class="section-label">Try it where you type</p>
+          <h2>One shortcut. Any app.</h2>
+          <p>Free, open source, and built for macOS and Windows. Bring your own model.</p>
+          <div class="blog-cta-actions"><a href="/#download" class="btn btn-primary">Download OmniKey</a><a href="https://github.com/GurinderRawala/OmniKey-AI" class="btn btn-secondary">View source</a></div>
+        </aside>
+      </article>
+    </main>
+    <footer>
+      <p>
+        OmniKey &copy; <span id="year"></span> &nbsp;·&nbsp; <a href="/docs">Docs</a> &nbsp;·&nbsp; <a href="/blog">Blog</a> &nbsp;·&nbsp; <a href="/changelog">Changelog</a> &nbsp;·&nbsp;
+        <a
+          href="https://github.com/GurinderRawala/OmniKey-AI"
+          target="_blank"
+          rel="noopener noreferrer"
+          >GitHub</a
+        >
+      </p>
+    </footer>
+    <script src="/app.js" defer></script>
+  </body>
+</html>

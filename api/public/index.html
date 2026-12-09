@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>OmniKey - AI-Powered Text Enhancement for macOS &amp; Windows</title>
+    <title>OmniKey AI — Desktop Chat Agent &amp; Text Tools for macOS and Windows</title>
     <meta
       name="description"
-      content="OmniKey is a productivity tool that enhances text with AI anywhere on your screen. Press a shortcut to enhance prompts, fix grammar, or run custom AI tasks — in any app, on any screen."
+      content="Meet OmniAgent Chat: a desktop AI agent for local files, visible tool activity, mid-task steering, skills and MCP. Plus keyboard-first text tools for macOS and Windows."
     />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://getomnikey.com/" />
@@ -14,7 +14,7 @@
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://getomnikey.com/" />
-    <meta property="og:title" content="OmniKey - AI-Powered Text Enhancement" />
+    <meta property="og:title" content="OmniKey AI — Desktop Chat Agent &amp; Text Tools" />
     <meta
       property="og:description"
       content="Enhance prompts, fix grammar, and run custom AI tasks with a keyboard shortcut — in any app, on any screen. Works on macOS and Windows."
@@ -27,7 +27,7 @@
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="OmniKey - AI-Powered Text Enhancement" />
+    <meta name="twitter:title" content="OmniKey AI — Desktop Chat Agent &amp; Text Tools" />
     <meta
       name="twitter:description"
       content="Enhance prompts, fix grammar, and run custom AI tasks with a keyboard shortcut — in any app, on any screen."
@@ -344,57 +344,112 @@
 
     <main id="main-content">
       <!-- ── OmniAgent (new) ── -->
-      <section class="how-section" id="omniagent">
-        <div class="section-header">
-          <div class="section-label">OmniAgent</div>
-          <h2>One prompt away from any specialist</h2>
-          <p class="section-desc">
-            OmniAgent is a generalist with terminal access — pair it with the right MCP servers and
-            it transforms into a coder, researcher, ops engineer, or data analyst on demand.
-          </p>
+      <section class="how-section agent-showcase" id="omniagent" aria-labelledby="agent-title">
+        <div class="agent-intro">
+          <div>
+            <p class="section-label">Meet OmniAgent Chat</p>
+            <h2 id="agent-title">Less copying.<br />More getting it done.</h2>
+          </div>
+          <div class="agent-intro-copy">
+            <p>
+              A desktop conversation that works with your files and tools. Follow the progress,
+              steer the task, and inspect the result—all in one place.
+            </p>
+            <a href="/blog/a-desktop-agent-built-around-your-work" class="agent-story-link"
+              >See how I use the chat agent <span aria-hidden="true">↗</span></a
+            >
+          </div>
+        </div>
+        <figure class="agent-stage">
+          <div class="agent-stage-bar">
+            <span>REAL macOS SESSION</span><span>Local workspace · Your model</span>
+          </div>
+          <a
+            href="/media/chat-agent/chat-workspace.webp"
+            aria-label="View full-size OmniAgent chat screenshot"
+          >
+            <img
+              src="/media/chat-agent/chat-workspace.webp"
+              alt="OmniAgent Chat: a README review redirected mid-task, with the instruction applied and the file saved"
+              width="2494"
+              height="1898"
+              loading="lazy"
+              decoding="async"
+            />
+          </a>
+          <figcaption>
+            A real task on a sample project. From an open-ended review to a focused README edit.
+          </figcaption>
+        </figure>
+        <div class="agent-benefits">
+          <article>
+            <span class="agent-step">01 / CONTEXT</span>
+            <h3>Work where your files live.</h3>
+            <p>
+              Inspect a local project and run commands with the access you grant. No OmniKey-hosted
+              workspace to upload it into.
+            </p>
+          </article>
+          <article>
+            <span class="agent-step">02 / CONTROL</span>
+            <h3>Change your mind mid-task.</h3>
+            <p>
+              Send a narrower instruction while work is running. See when it is queued and when it
+              is applied.
+            </p>
+          </article>
+          <article>
+            <span class="agent-step">03 / CLARITY</span>
+            <h3>Inspect what changed.</h3>
+            <p>
+              Keep command activity, file changes, and the final explanation together. Review the
+              result before you rely on it.
+            </p>
+          </article>
+        </div>
+        <div class="agent-detail-grid">
+          <div class="agent-detail-copy">
+            <p class="section-label">Make it your own</p>
+            <h3>Your instructions.<br />Your connected tools.</h3>
+            <p>
+              Save reusable guidance as skills. Add compatible MCP servers for the services you work
+              with. Ask OmniAgent to help configure them through the OmniKey CLI.
+            </p>
+            <p class="agent-boundary">
+              Your files and execution stay in your local workspace. Cloud models receive the
+              context you send; remote integrations communicate with their services. Choose
+              permissions deliberately.
+            </p>
+            <a class="btn btn-secondary" href="/docs">Explore the setup guide</a>
+          </div>
+          <figure class="agent-integration-shot">
+            <a
+              href="/media/chat-agent/mcp-integrations.webp"
+              aria-label="View full-size MCP integration settings"
+              ><img
+                src="/media/chat-agent/mcp-integrations.webp"
+                width="1080"
+                height="758"
+                alt="MCP settings in the macOS app showing configured tools; local command paths are hidden"
+                loading="lazy"
+                decoding="async"
+            /></a>
+            <figcaption>
+              Compatible integrations, configured by you. Private local paths hidden.
+            </figcaption>
+          </figure>
         </div>
         <div class="omniagent-grid">
-          <!-- Left card: chat page -->
-          <div class="omniagent-card scroll-reveal">
-            <div class="omniagent-card-header">
-              <div class="omniagent-card-icon">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.75"
-                  width="22"
-                  height="22"
-                  aria-hidden="true"
-                >
-                  <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V6a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z" />
-                </svg>
-              </div>
-              <div class="omniagent-card-titles">
-                <div class="omniagent-card-eyebrow">Agent Chat Page</div>
-                <h3>Open the chat and ask anything</h3>
-              </div>
-            </div>
+          <div class="omniagent-card">
+            <p class="section-label">A conversation, not a one-shot prompt</p>
+            <h3>Start small. Keep the thread.</h3>
             <p>
-              Head to the <strong>Agent</strong> page in the desktop app, write a
-              <strong>base prompt</strong> that defines the role, and start chatting. OmniAgent
-              keeps the full conversation context — ask follow-ups, refine, branch off into new
-              tasks without losing the thread.
+              Ask a question, inspect the activity, and follow up with the next step. Pick your
+              model and task instructions for the work in front of you.
             </p>
-            <div class="omniagent-chat-preview" aria-hidden="true">
-              <div class="omniagent-chat-row omniagent-chat-system">
-                <span class="omniagent-chat-tag">BASE PROMPT</span>
-                <span>You are a senior TypeScript engineer working in this repo.</span>
-              </div>
-              <div class="omniagent-chat-row omniagent-chat-user">
-                <span class="omniagent-chat-tag">YOU</span>
-                <span>Refactor sessionGrouping.ts to return detailed descriptions.</span>
-              </div>
-              <div class="omniagent-chat-row omniagent-chat-agent">
-                <span class="omniagent-chat-tag">OMNIAGENT</span>
-                <span>On it — reading the file, then proposing a diff…</span>
-              </div>
-            </div>
+            <a href="/blog/a-desktop-agent-built-around-your-work" class="agent-story-link"
+              >Read the desktop-agent story <span aria-hidden="true">↗</span></a
+            >
           </div>
 
           <!-- Right card: invoke from any screen -->
@@ -919,7 +974,8 @@
 
     <footer>
       <p>
-        OmniKey &copy; <span id="year"></span> &nbsp;·&nbsp; <a href="/docs">Docs</a> &nbsp;·&nbsp; <a href="/blog">Blog</a> &nbsp;·&nbsp; <a href="/changelog">Changelog</a> &nbsp;·&nbsp;
+        OmniKey &copy; <span id="year"></span> &nbsp;·&nbsp; <a href="/docs">Docs</a> &nbsp;·&nbsp;
+        <a href="/blog">Blog</a> &nbsp;·&nbsp; <a href="/changelog">Changelog</a> &nbsp;·&nbsp;
         <a
           href="https://github.com/GurinderRawala/OmniKey-AI"
           target="_blank"

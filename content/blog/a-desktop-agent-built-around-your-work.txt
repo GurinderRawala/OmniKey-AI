@@ -1,0 +1,70 @@
+title: A Desktop AI Agent Built Around Your Work
+description: How I use OmniAgent Chat to work with local files, follow a task, change direction, and connect my own skills and MCP tools.
+date: 2026-12-08
+read_time: 4 min read
+image: /media/chat-agent/chat-workspace.webp
+---
+I use OmniAgent as the place where a task starts—not another chat window where I paste code and carry the answer back. It is the desktop chat agent inside OmniKey AI: a conversation that can work with my local files and the tools I configure.
+
+The useful part is keeping the request, progress, follow-up instructions, and result together. I can inspect what happened and decide what to ask next.
+
+![OmniAgent Chat showing a real README task, steering message and saved result](/media/chat-agent/chat-workspace.webp){2494x1898}
+A real macOS session on a synthetic notes project. The private history sidebar is excluded.
+
+START WITH THE WORK IN FRONT OF YOU
+
+My context is spread across local repositories, Slack threads, Linear issues, and GitHub. With the appropriate integrations configured, I can ask the agent to gather the relevant information before suggesting a change.
+
+  Read this Slack thread, find the related Linear issue, and inspect the GitHub implementation. Explain the problem and propose a small, testable fix before changing anything.
+
+This is an example prompt, not a claim that every integration is ready out of the box. Access depends on the tools, permissions, and credentials I provide.
+
+CHANGE DIRECTION WITHOUT STARTING OVER
+
+For a small demonstration, I asked OmniAgent to review a sample project and suggest improvements. While it was working, I narrowed the task:
+
+  Actually, focus only on the README: rewrite it to be concise and save it.
+
+The conversation showed the update queued, then applied to the current task. The agent rewrote the README from 241 words to 91, saved the file, kept a backup, and explained the changes. It also called out limitations in the sample project instead of presenting the edit as a complete project fix.
+
+![The applied steering instruction and a README edit summary in OmniAgent](/media/chat-agent/chat-result.webp){1550x1440}
+A narrower instruction, an inspectable file change, and a clear summary. This is a small demo—not a performance benchmark.
+
+MAKE REPEATABLE WORK EASIER WITH SKILLS
+
+I use saved guidance for investigation, coding conventions, testing, and review. That means I do not need to repeat the same expectations every time.
+
+Write your own instructions, or ask your chosen model to help draft them. Define what the agent should inspect, what it may change, how it should verify the result, and when it should ask you. Useful boundaries matter more than a long prompt.
+
+You can start a session by asking:
+
+  Install this skill using the OmniKey CLI: [link]. Review its instructions first, explain what it does, and ask before running setup scripts.
+
+The CLI supports `omnikey skills add` and `omnikey skills list`. Third-party instruction files may need adapting; not every skill package is a one-click import. Add a trigger keyword and use it when you want the saved guidance to apply.
+
+CONNECT THE TOOLS YOUR TASK NEEDS
+
+MCP servers expose tools and integrations to the agent. Skills describe how you want it to work; MCP provides additional capabilities.
+
+  Set up this MCP server in OmniKey using the CLI: [link]. Explain the permissions it needs and help me configure it.
+
+Use `omnikey mcp add` to configure a server and `omnikey mcp list` to inspect the installed servers. Some need dependencies, authentication, or a running service. Review third-party code and keep credentials narrowly scoped.
+
+![Configured MCP integrations in the macOS app, with local command paths hidden](/media/chat-agent/mcp-integrations.webp){1080x758}
+My configured integrations. Local command paths are visibly hidden for privacy.
+
+LOCAL WORKSPACE, YOUR CHOICE OF MODEL
+
+Your repository, commands, and file edits live in your local workspace. You do not have to upload a project into an OmniKey-hosted coding environment. OmniKey is not a hosted inference service between you and your model.
+
+Local execution does not mean all information stays on your computer. With a cloud model, the prompts and selected context sent to that provider leave your machine. Remote MCP servers and services such as Slack and GitHub communicate with their respective services too.
+
+For a local-only setup, use a local model endpoint and check that the tools you enable do not introduce external calls. Shell access is real access: use version control, read-only credentials where practical, and review important edits.
+
+START WITH ONE TASK YOU CAN VERIFY
+
+Try a README review, an explanation of a small repository, or an investigation of a failing test. Follow the activity, narrow the request if needed, and inspect the result.
+
+That is what I want from a desktop agent: useful work, visible progress, and room to change my mind.
+
+Try OmniKey AI at https://getomnikey.com. Free, MIT-licensed, macOS and Windows. Which repeated task would you try first?
