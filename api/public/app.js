@@ -42,10 +42,6 @@ document.querySelectorAll('#year').forEach((node) => {
     document.querySelectorAll('.btn-mac').forEach((el) => el.classList.add('btn-active'));
   } else if (isWin) {
     document.querySelectorAll('.btn-win').forEach((el) => el.classList.add('btn-active'));
-    // Single "Download" links default to macOS; send Windows visitors to their installer.
-    document
-      .querySelectorAll('a[data-platform-download]')
-      .forEach((el) => el.setAttribute('href', '/windows/download'));
   }
 
   // Copy-to-clipboard for code blocks
@@ -324,7 +320,9 @@ document.querySelectorAll('#year').forEach((node) => {
   // Intercept download clicks — let the download proceed, then show the modal
   const DOWNLOAD_SELECTOR = 'a[href="/macos/download"], a[href="/windows/download"]';
   document.querySelectorAll(DOWNLOAD_SELECTOR).forEach((link) => {
-    link.addEventListener('click', () => {
+    link.addEventListener('click', (event) => {
+      if (link.matches('[data-platform-download], #platform-download') || event.defaultPrevented)
+        return;
       if (!shouldShow()) return;
       // Don't preventDefault — we want the actual download to start.
       setTimeout(open, OPEN_DELAY_MS);
@@ -396,4 +394,50 @@ document.querySelectorAll('#year').forEach((node) => {
   window.addEventListener('load', onScroll);
   if (document.fonts) document.fonts.ready.then(onScroll);
   update();
+})();
+
+// Let visitors choose a desktop installer instead of guessing their platform.
+(function () {
+  const triggers = document.querySelectorAll('[data-platform-download], #platform-download');
+  if (!triggers.length) return;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'download-dialog';
+  dialog.setAttribute('aria-labelledby', 'download-dialog-title');
+  dialog.setAttribute('aria-describedby', 'download-dialog-description');
+  dialog.innerHTML = `
+    <button type="button" class="download-dialog-close" aria-label="Close download options" autofocus>×</button>
+    <h2 id="download-dialog-title">Download OmniKey</h2>
+    <p id="download-dialog-description">Choose the desktop app for your computer.</p>
+    <div class="download-dialog-options">
+      <a href="/macos/download"><strong>Download for macOS</strong><span>DMG installer</span></a>
+      <a href="/windows/download"><strong>Download for Windows</strong><span>Windows x64 ZIP</span></a>
+    </div>`;
+  document.body.append(dialog);
+  let opener = null;
+  triggers.forEach((link) => {
+    link.setAttribute('aria-haspopup', 'dialog');
+    link.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+        return;
+      event.preventDefault();
+      opener = link;
+      dialog.showModal();
+    });
+  });
+  dialog.querySelector('button').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (event) => {
+    const rect = dialog.getBoundingClientRect();
+    if (
+      event.target === dialog &&
+      (event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom)
+    )
+      dialog.close();
+  });
+  dialog
+    .querySelectorAll('a')
+    .forEach((link) => link.addEventListener('click', () => dialog.close()));
+  dialog.addEventListener('close', () => opener?.focus({ preventScroll: true }));
 })();

@@ -286,3 +286,78 @@ html {
     gap: 32px;
   }
 }
+
+.download-dialog {
+  width: min(520px, calc(100vw - 40px));
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  margin: auto;
+  padding: 40px 32px 32px;
+  border: 1px solid #45454d;
+  border-radius: 12px;
+  background: #1c1c1f;
+  color: #ecebe6;
+  box-shadow: 0 24px 80px #0008;
+  font-family: 'Urbanist', sans-serif;
+}
+.download-dialog::backdrop {
+  background: #000b;
+}
+.download-dialog h2 {
+  font-size: 28px;
+  font-weight: 500;
+  margin: 0 32px 12px 0;
+}
+.download-dialog p {
+  color: #bdbcb5;
+  line-height: 1.6;
+  margin: 0 0 24px;
+}
+.download-dialog-close {
+  position: absolute;
+  right: 12px;
+  top: 10px;
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  border: 0;
+  color: #ecebe6;
+  font-size: 28px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.download-dialog-options {
+  display: grid;
+  gap: 16px;
+}
+.download-dialog-options a {
+  display: grid;
+  gap: 6px;
+  min-height: 80px;
+  padding: 20px;
+  background: #232327;
+  border: 1px solid #55555e;
+  border-radius: 8px;
+  color: #ecebe6;
+  text-decoration: none;
+}
+.download-dialog-options strong {
+  font-weight: 500;
+  font-size: 18px;
+}
+.download-dialog-options span {
+  color: #bdbcb5;
+  font-size: 14px;
+}
+.download-dialog-options a:hover,
+.download-dialog-close:hover {
+  background: #303037;
+}
+@media (max-width: 400px) {
+  .download-dialog {
+    padding: 40px 20px 24px;
+  }
+  .download-dialog h2 {
+    font-size: 24px;
+  }
+}
