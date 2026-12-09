@@ -1,12 +1,20 @@
-title: A Desktop AI Agent Built Around Your Work
-description: How I use OmniAgent Chat to work with local files, follow a task, change direction, and connect my own skills and MCP tools.
+title: Your Prompt. Your Provider. Your Desktop Agent.
+description: Configure your own user prompt and choose your AI provider. Shape OmniAgent Chat around your workflow, with local files, skills, and MCP tools.
 date: 2026-12-08
 read_time: 4 min read
 image: /media/chat-agent/chat-workspace.webp
 ---
-I use OmniAgent as the place where a task starts—not another chat window where I paste code and carry the answer back. It is the desktop chat agent inside OmniKey AI: a conversation that can work with my local files and the tools I configure.
+Your agent should work from your instructions—not force you into someone else’s workflow. In OmniAgent Chat, you can configure the user prompt and choose the AI provider you want to use.
 
-The useful part is keeping the request, progress, follow-up instructions, and result together. I can inspect what happened and decide what to ask next.
+Write instructions for how the agent should investigate a problem, make changes, and verify its work. Then choose a supported provider: OpenAI, Anthropic, Google Gemini, or an OpenAI-compatible endpoint, including a local model. You are not tied to one model vendor.
+
+That is how I use OmniAgent: my instructions, my chosen model, and my tools in a desktop conversation. The model follows the guidance I configure, while I follow the progress, steer the task, and inspect the result. Custom instructions guide the agent; they do not guarantee perfect compliance or replace reviewing its work.
+
+YOUR USER PROMPT SETS THE WORKFLOW
+
+For a code review, I might ask the agent to inspect the relevant files, explain its findings, and wait before editing. For an implementation task, I can ask it to make a small change and run focused tests. I configure that guidance instead of repeating my expectations in every message.
+
+The same desktop workspace supports my choice of provider. Provider capabilities, costs, and data handling differ, so I pick the model that fits the task rather than assume every model behaves identically.
 
 ![OmniAgent Chat showing a real README task, steering message and saved result](/media/chat-agent/chat-workspace.webp){2494x1898}
 A real macOS session on a synthetic notes project. The private history sidebar is excluded.

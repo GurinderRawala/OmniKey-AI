@@ -74,6 +74,9 @@ describe('static blog pages', () => {
     expect(page).toContain(`href="https://getomnikey.com/blog/${slug}"`);
     expect(page.match(/<figure class="blog-figure">/g)).toHaveLength(3);
     expect(page).toContain('cloud model');
+    expect(page).toContain('Your Prompt. Your Provider. Your Desktop Agent.');
+    expect(page).toContain('configure the user prompt');
+    expect(page).toContain('OpenAI-compatible endpoint');
     expect(page.toLowerCase()).not.toMatch(/multi.?coding|multi-agent|fleet|\/users\/gurinder/);
     expect(fs.readFileSync(path.join(publicDir, 'sitemap.xml'), 'utf8')).toContain(slug);
     const home = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
