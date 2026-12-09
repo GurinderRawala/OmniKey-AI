@@ -1,10 +1,22 @@
 /* Shared navigation. Kept independent of landing and reading-page layout. */
 :root {
-  --site-paper: #dfdedb;
-  --site-ink: #26251e;
-  --site-muted: #47463e;
-  --site-action: #3e5265;
-  --site-line: #aaa89f;
+  --site-paper: #141416;
+  --site-ink: #ecebe6;
+  --site-muted: #bdbcb5;
+  --site-action: #aebfd0;
+  --site-line: #34343a;
+  /* One content width for header, pages and the Agent kit (its --gut: 24 / 48 / 80). */
+  --site-wrap: calc(100% - 48px);
+}
+@media (min-width: 640px) {
+  :root {
+    --site-wrap: calc(100% - 96px);
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --site-wrap: min(100% - 160px, 1280px);
+  }
 }
 body {
   margin: 0;
@@ -21,14 +33,23 @@ body {
   box-shadow: none;
 }
 .nav .nav-inner {
-  width: min(100% - 96px, 1280px);
+  width: var(--site-wrap);
   height: 100%;
   padding: 0;
+  max-width: none;
+  min-height: 0;
   margin: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  pointer-events: auto;
 }
 .nav-logo {
   display: inline-flex;
@@ -91,7 +112,7 @@ body {
   padding: 0 20px;
   border-radius: 6px;
   background: var(--site-action);
-  color: white;
+  color: var(--site-paper);
   font:
     500 15px 'Urbanist',
     sans-serif;
@@ -116,8 +137,8 @@ body {
   transform: translateY(-180%);
   padding: 12px 20px;
   z-index: 1000;
-  background: #26251e;
-  color: white;
+  background: var(--site-ink);
+  color: var(--site-paper);
   border-radius: 4px;
   text-decoration: none;
 }
@@ -144,7 +165,6 @@ html {
     height: 64px;
   }
   .nav .nav-inner {
-    width: calc(100% - 48px);
     gap: 16px;
   }
   .nav-links,
@@ -172,6 +192,15 @@ html {
     height: 2px;
     background: var(--site-ink);
     transition: transform 0.15s;
+  }
+  .nav-hamburger[aria-expanded='true'] .nav-hamburger-bar:nth-child(1) {
+    transform: translateY(7px) rotate(45deg);
+  }
+  .nav-hamburger[aria-expanded='true'] .nav-hamburger-bar:nth-child(2) {
+    opacity: 0;
+  }
+  .nav-hamburger[aria-expanded='true'] .nav-hamburger-bar:nth-child(3) {
+    transform: translateY(-7px) rotate(-45deg);
   }
   .mobile-menu {
     position: fixed;
@@ -241,4 +270,9 @@ html {
 }
 .nav-logo {
   min-height: 44px;
+}
+.mobile-menu-download--alt {
+  background: transparent;
+  color: var(--site-ink);
+  border-color: var(--site-line);
 }

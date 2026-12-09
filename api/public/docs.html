@@ -45,7 +45,7 @@
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#dfdedb" />
+    <meta name="theme-color" content="#141416" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -53,7 +53,6 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/style.css" />
-    <link rel="stylesheet" href="/editorial.css" />
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <link rel="stylesheet" href="/shell.css" />
   </head>
@@ -70,7 +69,7 @@
           <a href="/docs" class="nav-link-active" aria-current="page">Docs</a>
           <a href="/blog">Blog</a>
           <a href="/changelog">Changelog</a>
-          <a href="/#getting-started">Get started</a>
+          <a href="/docs">Get started</a>
         </div>
         <div class="nav-actions">
           <a
@@ -87,7 +86,7 @@
             </svg>
             <span class="nav-github-label">GitHub</span>
           </a>
-          <a href="/#download" class="nav-download">Download</a>
+          <a href="/macos/download" class="nav-download" data-platform-download>Download</a>
         </div>
         <button
           type="button"
@@ -110,10 +109,13 @@
           >
           <a href="/blog" class="mobile-menu-link">Blog</a>
           <a href="/changelog" class="mobile-menu-link">Changelog</a>
-          <a href="/#getting-started" class="mobile-menu-link">Get started</a>
+          <a href="/docs" class="mobile-menu-link">Get started</a>
         </nav>
         <div class="mobile-menu-actions">
-          <a href="/#download" class="mobile-menu-download">Download for macOS / Windows</a>
+          <a href="/macos/download" class="mobile-menu-download">Download for macOS</a>
+          <a href="/windows/download" class="mobile-menu-download mobile-menu-download--alt"
+            >Download for Windows</a
+          >
           <a
             href="https://github.com/GurinderRawala/OmniKey-AI"
             target="_blank"

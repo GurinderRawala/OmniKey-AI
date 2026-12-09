@@ -165,7 +165,7 @@ def build():
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#dfdedb" />
+    <meta name="theme-color" content="#141416" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -173,7 +173,6 @@ def build():
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/style.css" />
-    <link rel="stylesheet" href="/editorial.css" />
     <link rel="stylesheet" href="/shell.css" />
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
   </head>

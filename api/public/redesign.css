@@ -1,20 +1,20 @@
 :root {
-  --p-bg: #dfdedb;
-  --p-surface: #d3d2ce;
-  --p-ink: #26251e;
-  --p-muted: #5a5850;
-  --p-accent: #3e5265;
-  --p-accent-ink: #fff;
-  --p-action: #3e5265;
-  --p-action-ink: #fff;
-  --p-inv-bg: #26251e;
-  --p-inv-surface: #313029;
-  --p-inv-ink: #dfdedb;
-  --p-inv-muted: #9e9d99;
-  --p-inv-accent: #dfdedb;
-  --p-inv-accent-ink: #26251e;
-  --p-inv-action: #dfdedb;
-  --p-inv-action-ink: #26251e;
+  --p-bg: #141416;
+  --p-surface: #1c1c1f;
+  --p-ink: #ecebe6;
+  --p-muted: #b0afa8;
+  --p-accent: #aebfd0;
+  --p-accent-ink: #141416;
+  --p-action: #aebfd0;
+  --p-action-ink: #141416;
+  --p-inv-bg: #1c1c1f;
+  --p-inv-surface: #232327;
+  --p-inv-ink: #ecebe6;
+  --p-inv-muted: #b0afa8;
+  --p-inv-accent: #aebfd0;
+  --p-inv-accent-ink: #141416;
+  --p-inv-action: #ecebe6;
+  --p-inv-action-ink: #141416;
   --font-display: 'Urbanist', system-ui, sans-serif;
   --font-text: 'Urbanist', system-ui, sans-serif;
   --font-mono: 'DM Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
@@ -45,10 +45,10 @@
 .hero-paint {
   position: absolute;
   inset: 0;
-  background: #c1c3c0;
+  background: #232327;
 }
 .hero__art .ly-piece--main {
-  width: calc(100% - 32px);
+  width: calc(100% - 96px);
   left: 48px;
   top: 48px;
 }
@@ -61,10 +61,10 @@
   display: grid;
   gap: 12px;
   padding: 24px;
-  background: #d3d2ce;
-  border: 1px solid #b6b5b0;
+  background: #232327;
+  border: 1px solid #45454c;
   border-radius: 8px;
-  color: #26251e;
+  color: #ecebe6;
 }
 .hero-note span {
   font: 13px var(--font-mono);
@@ -160,27 +160,27 @@
   max-width: 52ch;
   margin: 0 0 24px;
 }
+/* Original dark macOS captures: shown whole, at their own aspect ratio, on a matching dark frame. */
 .capture-frame {
   display: block;
   border-radius: 8px;
-  border: 1px solid #77766f;
-  height: min(53vh, 520px);
+  border: 1px solid #4b4b50;
   overflow: hidden;
   background: #19191b;
 }
 .capture-frame img {
+  display: block;
   width: 100%;
-  height: 100%;
-  object-fit: contain;
+  height: auto;
 }
 .steer-visual {
-  border: 1px solid #76756d;
+  border: 1px solid #45454c;
   padding: 32px 48px;
   border-radius: 8px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 32px 48px;
-  background: #313029;
+  background: #1c1c1f;
 }
 .steer-line {
   display: grid;
@@ -201,7 +201,7 @@
   flex-wrap: wrap;
   gap: 24px;
   align-items: center;
-  border-top: 1px solid #76756d;
+  border-top: 1px solid #45454c;
   padding-top: 24px;
 }
 .steer-outcome > span {
@@ -234,9 +234,9 @@
 pre {
   position: relative;
   font: 14px/1.8 var(--font-mono);
-  background: #cecdc8;
-  color: #26251e;
-  border: 1px solid #aaa9a0;
+  background: #1c1c1f;
+  color: #ecebe6;
+  border: 1px solid #34343a;
   border-radius: 6px;
   padding: 20px 64px 20px 20px;
   overflow-x: auto;
@@ -250,15 +250,15 @@ pre {
   min-width: 44px;
   padding: 8px;
   font: 13px var(--font-text);
-  background: #dfdedb;
-  color: #26251e;
-  border: 1px solid #8c8a80;
+  background: #232327;
+  color: #ecebe6;
+  border: 1px solid #55555c;
   border-radius: 4px;
   cursor: pointer;
 }
 .tool-capture {
   display: block;
-  border: 1px solid #77766f;
+  border: 1px solid #4b4b50;
   border-radius: 8px;
   overflow: hidden;
   background: #19191b;
@@ -370,9 +370,6 @@ pre {
   .hero__proof {
     margin-top: 16px;
   }
-  .capture-frame {
-    height: 46vh;
-  }
   .section-head {
     margin-bottom: 32px;
   }
@@ -469,10 +466,7 @@ pre code {
 }
 .btn--secondary {
   border-color: currentColor;
-}
-.steer-visual {
-  min-height: 460px;
-  align-content: center;
+  background: transparent;
 }
 .steer-outcome {
   border-top: 0;
@@ -530,9 +524,6 @@ pre code {
   #questions {
     --hm: 2;
   }
-  .steer-visual {
-    min-height: 380px;
-  }
   .closing__directory {
     flex-direction: column;
   }
@@ -572,37 +563,8 @@ pre code {
     height: 96px;
     margin-top: 24px;
   }
-  #tools,
-  #questions,
-  footer.closing {
-    --hm: 1;
-  }
-  #tools .tool-notes {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  #tools .tool-notes > div:first-child {
-    grid-column: 1/-1;
-  }
   #tools .tool-notes > div > span {
     font-size: 13px;
-  }
-  #tools .tool-capture {
-    max-height: 220px;
-  }
-  #tools .tool-capture img {
-    max-height: 220px;
-  }
-  #tools {
-    height: auto;
-    min-height: 100svh;
-  }
-  #questions {
-    height: auto;
-    min-height: 100svh;
-  }
-  footer.closing {
-    height: auto;
-    min-height: 100svh;
   }
   .hero .hero__lead {
     font-size: 18px;
@@ -629,54 +591,6 @@ pre code {
     display: none;
   }
 }
-.capture-frame {
-  background: #f5f7fe;
-}
-.chat-window {
-  background: #f5f7fe;
-  color: #242832;
-  border-color: #c4c8d0;
-}
-.chat-window-bar {
-  border-color: #d2d5dc;
-}
-.chat-window-bar span:last-child,
-.chat-role {
-  color: #505663;
-}
-.chat-activity {
-  background: #e4e7ef;
-}
-.chat-activity > span:last-child {
-  color: #505663;
-}
-.chat-applied,
-.chat-result span:last-child {
-  color: #355e3a;
-}
-.chat-result {
-  border-color: #c4c8d0;
-}
-.chat-compose {
-  color: #505663;
-  border-color: #939aa6;
-}
-@media (min-width: 640px) and (max-width: 1023px) {
-  .steer-visual {
-    min-height: 560px;
-  }
-}
-.capture-frame {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.capture-frame img {
-  width: min(100%, 600px);
-  height: auto;
-  max-height: 100%;
-  object-fit: contain;
-}
 .copy-btn {
   position: absolute;
   top: 8px;
@@ -685,7 +599,7 @@ pre code {
   min-height: 44px;
   padding: 8px;
   background: transparent;
-  color: #26251e;
+  color: #ecebe6;
   border: 0;
   border-radius: 6px;
   cursor: pointer;
@@ -693,22 +607,77 @@ pre code {
 }
 .btn--primary,
 .nav-download {
-  border: 1px solid var(--site-action, #3e5265);
+  border: 1px solid var(--site-action, #aebfd0);
 }
 .btn--secondary {
-  border: 1px solid #75746b;
+  border: 1px solid #6a6a72;
 }
 .site-header {
   height: 0;
 }
 .activity-mark {
-  color: #3e5265;
+  color: #93b5ff;
 }
 .questions-layout > div:first-child > .btn {
   margin-top: 32px;
 }
 @media (max-width: 639px) {
   .questions-layout > div:first-child > .btn {
+    width: 100%;
+  }
+}
+
+/* Content sets each section's height: no fixed one-screen boxes with empty ground under short content. */
+main > section.section:not(.hero),
+footer.closing {
+  height: auto;
+  min-height: 0;
+  padding: 120px 0;
+}
+main > section.section:not(.hero) > .wrap,
+footer.closing > .wrap {
+  height: auto;
+}
+footer.closing > .wrap {
+  grid-template-rows: auto auto;
+}
+.closing__cta > .btn {
+  align-self: flex-start;
+}
+.questions-icon {
+  width: 96px;
+  height: 96px;
+  margin-top: 48px;
+}
+/* The hero collage keeps the conversation readable: the note never covers the composer. */
+.hero__art .chat-compose {
+  display: none;
+}
+@media (max-width: 639px) {
+  main > section.section:not(.hero),
+  footer.closing {
+    padding: 72px 0;
+  }
+}
+
+/* The floating note only fits beside the conversation on a wide hero; narrower, it would cover the text. */
+@media (max-width: 1279px) {
+  .hero__art .ly-piece--note {
+    display: none;
+  }
+}
+/* Below 1024 the collage stacks under the words: the art grows with the conversation instead of
+   clipping it inside a fixed box. */
+@media (max-width: 1023px) {
+  .hero.hero--collage .hero__art {
+    height: auto;
+    min-height: 0;
+    flex: none;
+    padding: 24px;
+  }
+  .hero.hero--collage .hero__art .ly-piece--main {
+    position: relative;
+    inset: auto;
     width: 100%;
   }
 }

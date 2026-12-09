@@ -3,7 +3,7 @@
   lang="en"
   data-type="software"
   data-radius="sharp"
-  data-buttons="tonal"
+  data-buttons="solid"
   data-ground="sand"
   data-motion
 >
@@ -26,9 +26,12 @@
       property="og:description"
       content="Chat with your files, steer work in progress, and connect your chosen models and MCP tools. Free, MIT-licensed software for macOS and Windows."
     />
-    <meta property="og:image" content="https://getomnikey.com/media/chat-agent/chat-light.webp" />
+    <meta
+      property="og:image"
+      content="https://getomnikey.com/media/chat-agent/chat-workspace.webp"
+    />
 
-    <meta property="og:image:alt" content="OmniAgent Chat workspace in light mode" />
+    <meta property="og:image:alt" content="OmniAgent Chat workspace on macOS" />
     <meta property="og:site_name" content="OmniKey AI" />
 
     <!-- Twitter Card -->
@@ -38,8 +41,11 @@
       name="twitter:description"
       content="Desktop agent chat, your own instructions, and your choice of model provider."
     />
-    <meta name="twitter:image" content="https://getomnikey.com/media/chat-agent/chat-light.webp" />
-    <meta name="twitter:image:alt" content="OmniAgent Chat workspace in light mode" />
+    <meta
+      name="twitter:image"
+      content="https://getomnikey.com/media/chat-agent/chat-workspace.webp"
+    />
+    <meta name="twitter:image:alt" content="OmniAgent Chat workspace on macOS" />
 
     <!-- Structured Data -->
     <script type="application/ld+json">
@@ -51,7 +57,7 @@
         "applicationCategory": "ProductivityApplication",
         "operatingSystem": "macOS 13+, Windows 10, Windows 11",
         "url": "https://getomnikey.com/",
-        "image": "https://getomnikey.com/media/chat-agent/chat-light.webp"
+        "image": "https://getomnikey.com/media/chat-agent/chat-workspace.webp"
       }
     </script>
 
@@ -59,7 +65,7 @@
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#dfdedb" />
+    <meta name="theme-color" content="#141416" />
 
     <meta name="page-type" content="software" />
     <meta name="site-kind" content="software" />
@@ -102,7 +108,7 @@
             <a href="/docs">Docs</a>
             <a href="/blog">Blog</a>
             <a href="/changelog">Changelog</a>
-            <a href="/#getting-started">Get started</a>
+            <a href="/docs">Get started</a>
           </div>
           <div class="nav-actions">
             <a
@@ -125,7 +131,7 @@
               </svg>
               <span class="nav-github-label">GitHub</span>
             </a>
-            <a href="/#download" class="nav-download">Download</a>
+            <a href="/macos/download" class="nav-download" data-platform-download>Download</a>
           </div>
           <button
             type="button"
@@ -148,10 +154,13 @@
             <a href="/docs" class="mobile-menu-link">Docs</a>
             <a href="/blog" class="mobile-menu-link">Blog</a>
             <a href="/changelog" class="mobile-menu-link">Changelog</a>
-            <a href="/#getting-started" class="mobile-menu-link">Get started</a>
+            <a href="/docs" class="mobile-menu-link">Get started</a>
           </nav>
           <div class="mobile-menu-actions">
-            <a href="/#download" class="mobile-menu-download">Download for macOS / Windows</a>
+            <a href="/macos/download" class="mobile-menu-download">Download for macOS</a>
+            <a href="/windows/download" class="mobile-menu-download mobile-menu-download--alt"
+              >Download for Windows</a
+            >
             <a
               href="https://github.com/GurinderRawala/OmniKey-AI"
               target="_blank"
@@ -187,8 +196,11 @@
                 files and follow each step in chat.
               </p>
               <div class="btn-row">
-                <a class="btn btn--primary" href="#download">Download OmniKey</a
-                ><a class="btn btn--secondary" href="#omniagent">See the workspace</a>
+                <a class="btn btn--primary" href="/macos/download" data-platform-download
+                  >Download OmniKey</a
+                ><a class="btn btn--secondary" href="/media/chat-agent/chat-workspace.webp"
+                  >See the workspace</a
+                >
               </div>
               <p class="hero__proof">
                 Free on macOS and Windows.<br />Cloud model usage is billed by your provider.
@@ -251,13 +263,13 @@
           </div>
           <a
             class="app-frame capture-frame m-zoom"
-            href="/media/chat-agent/chat-light.webp"
+            href="/media/chat-agent/chat-workspace.webp"
             aria-label="View the full macOS chat screenshot"
             ><img
-              src="/media/chat-agent/chat-light.webp"
-              width="600"
-              height="220"
-              alt="OmniAgent in light mode with an unsent README review request and model controls"
+              src="/media/chat-agent/chat-workspace.webp"
+              width="2494"
+              height="1898"
+              alt="OmniAgent Chat: a README review redirected mid-task, with the instruction applied and the file saved"
               loading="lazy"
               decoding="async"
               data-source="client"
@@ -333,10 +345,10 @@ omnikey mcp list</code></pre>
             </div>
             <a
               class="m-zoom tool-capture"
-              href="/media/chat-agent/mcp-light.webp"
+              href="/media/chat-agent/mcp-integrations.webp"
               aria-label="View MCP settings screenshot"
               ><img
-                src="/media/chat-agent/mcp-light.webp"
+                src="/media/chat-agent/mcp-integrations.webp"
                 width="1080"
                 height="758"
                 alt="OmniKey macOS MCP server settings, with private local command paths redacted"

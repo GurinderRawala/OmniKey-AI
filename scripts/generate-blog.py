@@ -113,12 +113,11 @@ def page_head(title, description, canonical, page_type='article', published=None
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#dfdedb" />
+    <meta name="theme-color" content="#141416" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600&amp;family=DM+Mono:wght@400;500&amp;display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/style.css" />
-    <link rel="stylesheet" href="/editorial.css" />
     <link rel="stylesheet" href="/shell.css" />
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
   </head>'''
@@ -153,7 +152,7 @@ def render():
           <p class="section-label">Try it where you type</p>
           <h2>One shortcut. Any app.</h2>
           <p>Free, open source, and built for macOS and Windows. Bring your own model.</p>
-          <div class="blog-cta-actions"><a href="/#download" class="btn btn-primary">Download OmniKey</a><a href="https://github.com/GurinderRawala/OmniKey-AI" class="btn btn-secondary">View source</a></div>
+          <div class="blog-cta-actions"><a href="/macos/download" class="btn btn-primary" data-platform-download>Download OmniKey</a><a href="https://github.com/GurinderRawala/OmniKey-AI" class="btn btn-secondary">View source</a></div>
         </aside>
       </article>
     </main>

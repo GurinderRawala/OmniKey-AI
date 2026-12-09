@@ -82,7 +82,7 @@ describe('static blog pages', () => {
     expect(fs.readFileSync(path.join(publicDir, 'sitemap.xml'), 'utf8')).toContain(slug);
     const home = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
     expect(home).toContain('id="agent-title"');
-    expect(home).toContain('chat-light.webp');
+    expect(home).toContain('chat-workspace.webp');
   });
 
   it('presents desktop chat rather than keyword invocation as the agent workflow', () => {
@@ -100,17 +100,43 @@ describe('static blog pages', () => {
   it('provides an indexable Agent page and shared navigation on reading pages', () => {
     const agent = fs.readFileSync(path.join(publicDir, 'agent.html'), 'utf8');
     expect(agent).toContain('href="https://getomnikey.com/agent"');
-    expect(agent).toContain('chat-light.webp');
-    expect(agent).toContain('mcp-light.webp');
+    expect(agent).toContain('chat-workspace.webp');
+    expect(agent).toContain('mcp-integrations.webp');
     expect(agent).toContain('aria-current="page"');
     for (const file of ['index.html', 'docs.html', 'blog.html', 'changelog.html']) {
       const page = fs.readFileSync(path.join(publicDir, file), 'utf8');
       expect(page).toContain('href="/agent"');
       expect(page).toContain('href="/shell.css"');
     }
-    expect(fs.readFileSync(path.join(publicDir, '404.html'), 'utf8')).toContain('editorial.css');
+    const notFound = fs.readFileSync(path.join(publicDir, '404.html'), 'utf8');
+    expect(notFound).toContain('href="/style.css"');
+    expect(notFound).toContain('href="/shell.css"');
     expect(fs.readFileSync(path.join(publicDir, 'sitemap.xml'), 'utf8')).toContain(
       'https://getomnikey.com/agent',
     );
+  });
+
+  it('navigates to real routes and download endpoints instead of landing-page sections', () => {
+    const pages = ['index.html', 'agent.html', 'docs.html', 'blog.html', 'changelog.html'].map(
+      (file) => fs.readFileSync(path.join(publicDir, file), 'utf8'),
+    );
+    for (const page of pages) {
+      // docs.html keeps its own in-page reference anchors (#getting-started, ...); only its nav changes.
+      if (!page.includes('class="docs-sidebar"')) {
+        expect(page).not.toMatch(/href="\/?#(download|getting-started|demo)"/);
+      }
+      expect(page).not.toContain('href="/#');
+      expect(page).toContain('href="/docs" class="mobile-menu-link">Get started</a>');
+      expect(page).toContain('href="/macos/download" class="nav-download" data-platform-download');
+      expect(page).toContain(
+        'href="/macos/download" class="mobile-menu-download">Download for macOS',
+      );
+      expect(page).toContain('href="/windows/download"');
+    }
+    expect(pages[1]).not.toContain('href="#omniagent"');
+    const home = pages[0];
+    expect(home).toContain('<a href="/agent" class="btn btn-secondary">See it in action</a>');
+    const css = fs.readFileSync(path.join(publicDir, 'style.css'), 'utf8');
+    expect(css).not.toContain('scroll-behavior: smooth');
   });
 });

@@ -42,6 +42,10 @@ document.querySelectorAll('#year').forEach((node) => {
     document.querySelectorAll('.btn-mac').forEach((el) => el.classList.add('btn-active'));
   } else if (isWin) {
     document.querySelectorAll('.btn-win').forEach((el) => el.classList.add('btn-active'));
+    // Single "Download" links default to macOS; send Windows visitors to their installer.
+    document
+      .querySelectorAll('a[data-platform-download]')
+      .forEach((el) => el.setAttribute('href', '/windows/download'));
   }
 
   // Copy-to-clipboard for code blocks
