@@ -210,7 +210,7 @@ test('every code-copy button: clipboard success, denied permission and missing A
       const expected = await button.locator('..').locator('code').innerText();
       await button.click();
       await p.waitForFunction(() =>
-        [...document.querySelectorAll('.copy-btn')].some((b) => b.textContent === 'Copied'),
+        [...document.querySelectorAll('.copy-btn')].some((b) => b.dataset.state === 'copied'),
       );
       assert.equal(await p.evaluate(() => navigator.clipboard.readText()), expected.trim());
     }
@@ -223,13 +223,12 @@ test('every code-copy button: clipboard success, denied permission and missing A
         value:
           mode === 'missing' ? undefined : { writeText: () => Promise.reject(Error('denied')) },
       });
+      document.execCommand = () => false;
     }, mode);
     const button = p.locator('.copy-btn').first();
     await button.click();
     await button.waitFor({ state: 'visible' });
-    await p.waitForFunction(
-      () => document.querySelector('.copy-btn').textContent === 'Select text',
-    );
+    await p.waitForFunction(() => document.querySelector('.copy-btn').dataset.state === 'error');
   }
   await c.close();
 });
@@ -353,5 +352,62 @@ test('actual Express redirects and 404 status/robots', async () => {
     assert.equal(r.status(), 404);
     assert((await r.text()).includes('noindex, follow'));
   }
+  await c.close();
+});
+
+test('shared code blocks: no header row, fixed copy rail, horizontal scroll, both themes', async () => {
+  const c = await context();
+  const p = await c.newPage();
+  for (const theme of ['light', 'dark']) {
+    await c.addInitScript((t) => localStorage.setItem('omnikey-theme', t), theme);
+    for (const width of [320, 768, 1440]) {
+      await p.setViewportSize({ width, height: 900 });
+      for (const route of [
+        '/',
+        '/agent',
+        '/docs',
+        '/blog/a-desktop-agent-built-around-your-work',
+      ]) {
+        await goto(p, route);
+        for (const pre of await p.locator('pre.code-copy:visible').all()) {
+          const result = await pre.evaluate((pre) => {
+            const code = pre.querySelector('code'),
+              button = pre.querySelector('.copy-btn');
+            const a = pre.getBoundingClientRect(),
+              text = code.getBoundingClientRect(),
+              before = button.getBoundingClientRect();
+            code.scrollLeft = 100000;
+            const after = button.getBoundingClientRect();
+            return {
+              padding: getComputedStyle(pre).paddingTop,
+              offset: text.top - a.top,
+              buttonDelta: after.left - before.left,
+              overlap: text.right > after.left,
+              buttons: pre.querySelectorAll('.copy-btn').length,
+              scroll: getComputedStyle(code).overflowX,
+            };
+          });
+          assert.equal(result.padding, '0px', `${theme} ${route} ${width}`);
+          assert(result.offset <= 2, JSON.stringify(result));
+          assert.equal(result.buttonDelta, 0);
+          assert.equal(result.overlap, false);
+          assert.equal(result.buttons, 1);
+          assert.equal(result.scroll, 'auto');
+        }
+        assert.equal(
+          await p.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+          false,
+        );
+      }
+    }
+  }
+  // The fallback must really copy when the native API is absent, not claim success.
+  await goto(p, '/agent');
+  await p.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined }),
+  );
+  await p.locator('.copy-btn').first().click();
+  await p.waitForFunction(() => document.querySelector('.copy-btn').dataset.state === 'copied');
+  assert(await p.locator('.code-copy-status').first().textContent());
   await c.close();
 });

@@ -167,16 +167,16 @@ html[data-theme='light'].docs-paper .docs-step > span {
 html[data-theme='light'].docs-paper .docs-step::after {
   display: none;
 }
-html[data-theme='light'].docs-paper pre,
-html[data-theme='light'].docs-paper .docs-step pre,
-html[data-theme='light'].docs-paper .docs-panel pre {
+html[data-theme='light'].docs-paper pre:not(.code-copy),
+html[data-theme='light'].docs-paper .docs-step pre:not(.code-copy),
+html[data-theme='light'].docs-paper .docs-panel pre:not(.code-copy) {
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 56px 20px 20px;
+  padding: 20px;
 }
-html[data-theme='light'].docs-paper pre code {
+html[data-theme='light'].docs-paper pre:not(.code-copy) code {
   color: var(--text);
   font-size: 14px;
   line-height: 1.8;
@@ -184,14 +184,8 @@ html[data-theme='light'].docs-paper pre code {
   overflow-wrap: normal;
   white-space: pre;
 }
-html[data-theme='light'].docs-paper pre {
+html[data-theme='light'].docs-paper pre:not(.code-copy) {
   overflow-x: auto;
-}
-html[data-theme='light'].docs-paper .copy-btn {
-  background: var(--bg);
-  border-color: var(--border-hover);
-  color: var(--text);
-  min-height: 36px;
 }
 html[data-theme='light'].docs-paper .docs-section p code,
 html[data-theme='light'].docs-paper .docs-section li code,
@@ -323,11 +317,6 @@ html[data-theme='light'].docs-paper footer {
   }
 }
 @media print {
-  html[data-theme='light'].docs-paper .nav,
-  html[data-theme='light'].docs-paper .docs-sidebar,
-  html[data-theme='light'].docs-paper .copy-btn {
-    display: none;
-  }
   html[data-theme='light'].docs-paper .docs-main {
     padding-top: 0;
     width: 100%;

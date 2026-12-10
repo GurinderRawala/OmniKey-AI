@@ -149,7 +149,7 @@ describe('static blog pages', () => {
   it('scopes the paper reading theme to documentation', () => {
     const docs = fs.readFileSync(path.join(publicDir, 'docs.html'), 'utf8');
     expect(docs).toContain('class="docs-paper"');
-    expect(docs).toContain('href="/docs-paper.css"');
+    expect(docs).toContain('href="/docs-paper.css?v=code-copy-2"');
     for (const file of ['index.html', 'agent.html', 'blog.html']) {
       expect(fs.readFileSync(path.join(publicDir, file), 'utf8')).not.toContain(
         'href="/docs-paper.css"',

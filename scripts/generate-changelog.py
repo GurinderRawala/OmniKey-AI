@@ -181,6 +181,7 @@ def build():
     <link rel="stylesheet" href="/shell.css" />
     <link rel="stylesheet" href="/theme.css" />
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+  <link rel="stylesheet" href="/code-copy.css?v=2" />
   </head>
   <body>
 {nav}
@@ -208,6 +209,8 @@ def build():
 {footer}
 
     <script src="/app.js" defer></script>
+  <script src="/vendor/clipboard/clipboard-copy.js" defer></script>
+    <script src="/code-copy.js" defer></script>
   </body>
 </html>
 """
