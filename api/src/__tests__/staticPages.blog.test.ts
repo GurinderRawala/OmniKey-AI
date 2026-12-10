@@ -73,6 +73,12 @@ describe('static blog pages', () => {
     expect(blogIndex).toContain(`href="/blog/${slug}"`);
     expect(page).toContain(`href="https://getomnikey.com/blog/${slug}"`);
     expect(page.match(/<figure class="blog-figure">/g)).toHaveLength(4);
+    const intro =
+      'How I use omniAgent to gather context, coordinate Claude CLI agents, and build workflows around my own instructions.';
+    const prose = page.split('<div class="blog-prose">')[1].split('<aside class="blog-cta">')[0];
+    expect(prose).not.toContain(intro);
+    expect(page).toContain(`<p class="blog-dek">${intro}</p>`);
+
     expect(page).toContain('cloud model');
     expect(page).toContain('One Desktop Agent. My Tools. A Fleet When I Need It.');
     expect(page).toContain('One agent to coordinate the work');

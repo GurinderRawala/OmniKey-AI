@@ -3839,7 +3839,7 @@ body.star-modal-open {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 12px;
+  border-radius: 24px;
   border: 1px solid var(--border-hover);
 }
 .blog-figure figcaption {
@@ -3943,7 +3943,7 @@ h3,
   margin: 40px 0;
 }
 .blog-figure img {
-  border-radius: 8px;
+  border-radius: 24px;
 }
 .blog-cta {
   background: var(--surface);

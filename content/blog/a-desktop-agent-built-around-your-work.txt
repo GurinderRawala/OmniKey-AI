@@ -4,8 +4,6 @@ date: 2026-12-08
 read_time: 5 min read
 image: /media/chat-agent/doc-screenshot-1.png
 ---
-How I use omniAgent to gather context, coordinate Claude CLI agents, and build workflows around my own instructions.
-
 By Gurinder Singh · Creator of OmniKey AI
 
 My working context is spread across Slack, Linear, GitHub, and repositories on my computer. OmniAgent brings those tools into one conversation. For larger coding tasks, I give it instructions for managing a fleet of Claude CLI agents.
