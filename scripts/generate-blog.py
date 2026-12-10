@@ -90,6 +90,7 @@ def page_head(title, description, canonical, page_type='article', published=None
     schema_json = json.dumps(schema, ensure_ascii=False, separators=(',', ':')).replace('<', r'\u003c')
     return f'''  <head>
     <meta charset="UTF-8" />
+    <script src="/theme.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{html.escape(title)}</title>
     <meta name="description" content="{html.escape(description, quote=True)}" />
@@ -119,6 +120,7 @@ def page_head(title, description, canonical, page_type='article', published=None
     <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600&amp;family=DM+Mono:wght@400;500&amp;display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/shell.css" />
+    <link rel="stylesheet" href="/theme.css" />
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
   </head>'''
 
