@@ -101,6 +101,8 @@ struct ChatBlock: Identifiable, Equatable {
     /// Blocks hydrated from history share the hydration timestamp, so the
     /// view falls back to hiding timings when every block has the same value.
     var createdAt: Date = Date()
+    /// Genuine server send time, distinct from the legacy hydration clock.
+    var sentAt: Date? = nil
     /// Stable server-provided identity used to pair the start and result of
     /// concurrent tool calls without relying on arrival order.
     var workingDirectory: String? = nil
@@ -118,6 +120,7 @@ struct ChatBlock: Identifiable, Equatable {
         kind: ChatBlockKind,
         text: String,
         createdAt: Date = Date(),
+        sentAt: Date? = nil,
         workingDirectory: String? = nil,
         activityId: String? = nil,
         activityPhase: ChatActivityPhase? = nil,
@@ -132,6 +135,7 @@ struct ChatBlock: Identifiable, Equatable {
         self.kind = kind
         self.text = text
         self.createdAt = createdAt
+        self.sentAt = sentAt
         self.workingDirectory = workingDirectory
         self.activityId = activityId
         self.activityPhase = activityPhase
@@ -146,6 +150,7 @@ struct ChatBlock: Identifiable, Equatable {
     static func == (lhs: ChatBlock, rhs: ChatBlock) -> Bool {
         return lhs.id == rhs.id
             && lhs.text == rhs.text
+            && lhs.sentAt == rhs.sentAt
             && lhs.workingDirectory == rhs.workingDirectory
             && lhs.activityId == rhs.activityId
             && lhs.activityPhase == rhs.activityPhase
@@ -449,6 +454,14 @@ final class ChatModel: ObservableObject {
     @Published private(set) var fullContentLoadingIDs: Set<String> = []
 
     /// True while a turn is in flight (WebSocket open, awaiting final answer).
+    /// Uses the actual redirect target, not the last row (a pending steer is a user row).
+    func isStreamingMessage(_ message: ChatMessage) -> Bool {
+        guard isRunning, message.role == .assistant,
+              let state = states[activeStateKey], let id = state.streamingAssistantMessageID
+        else { return false }
+        return message.id == (state.assistantRedirects[id] ?? id)
+    }
+
     @Published var isRunning: Bool = false
 
     /// Ids of every session with at least one turn in flight — not just the
@@ -1338,7 +1351,7 @@ final class ChatModel: ObservableObject {
                     if ChatModel.isInjectedUserPrompt(entry.text) { return nil }
                     // Server history carries no per-message timestamp, so the
                     // send time is unknown rather than "now".
-                    return ChatMessage.user(entry.text, sentAt: nil, id: "server:\(entry.id)")
+                    return ChatMessage.user(entry.text, sentAt: entry.sentAt, id: "server:\(entry.id)")
                 }
 
                 guard entry.role == "assistant" else { return nil }
@@ -1372,6 +1385,7 @@ final class ChatModel: ObservableObject {
                         kind: kind,
                         text: block.text,
                         createdAt: hydratedAt,
+                        sentAt: block.sentAt,
                         workingDirectory: block.workingDirectory,
                         activityId: block.activityId,
                         activityPhase: block.activityPhase,
@@ -1407,7 +1421,8 @@ final class ChatModel: ObservableObject {
                 id: "server:\(displayEntry.id):final",
                 kind: .finalAnswer,
                 text: text,
-                createdAt: hydratedAt
+                createdAt: hydratedAt,
+                sentAt: displayEntry.sentAt
             ))
             result.append(message)
             pendingAssistantEntries = []
@@ -1417,7 +1432,7 @@ final class ChatModel: ObservableObject {
             if entry.role == "user" {
                 if ChatModel.isInjectedUserPrompt(entry.text) { continue }
                 flushAssistant()
-                result.append(ChatMessage.user(entry.text, sentAt: nil, id: "server:\(entry.id)"))
+                result.append(ChatMessage.user(entry.text, sentAt: entry.sentAt, id: "server:\(entry.id)"))
             } else if entry.role == "assistant" {
                 pendingAssistantEntries.append(entry)
             }
