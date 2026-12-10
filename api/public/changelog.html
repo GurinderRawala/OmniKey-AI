@@ -39,6 +39,7 @@
     <link rel="stylesheet" href="/shell.css" />
     <link rel="stylesheet" href="/theme.css" />
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+  <link rel="stylesheet" href="/code-copy.css?v=2" />
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -128,7 +129,11 @@
         <p class="chg-latest">Latest release <strong>v1.8.32</strong> &nbsp;&middot;&nbsp; December 7, 2026</p>
       </section>
 
-      <section class="docs-section" id="website-updates"><h2>Product and website updates</h2>        <article class="chg-release" id="macos-1-9-32">
+      <section class="docs-section" id="website-updates"><h2>Product and website updates</h2>        <article class="chg-release" id="macos-1-9-33">
+          <div class="chg-meta"><span class="chg-version">macOS 1.9.33</span><time datetime="2026-12-10">2026-12-10</time></div>
+          <div class="chg-body"><h3><a href="https://github.com/GurinderRawala/OmniKey-AI/releases/tag/macos-v1.9.33">Polished chat workspace and clearer conversation controls</a></h3><p>macOS 1.9.33 (build 95) brings a rounded conversation canvas, a lighter charcoal sidebar, consistent spacing, and calmer controls. Preserve the bottom-positioned running-script dropdown and expandable progress history. Keep stopped and pre-steer responses readable with expandable details, and avoid premature interruption notices while steering is pending. Move user-message copy below the message, show it on hover, and retain it for three seconds after copying; final-answer copy stays visible. Show localized timestamps only when genuine send-time metadata exists. Improve user-card padding, restored-draft sizing, and accessible timestamp context. Universal Apple Silicon/Intel bundle, Developer ID signed, notarized, and stapled. CLI/API and Windows versions are unchanged.</p></div>
+        </article>
+        <article class="chg-release" id="macos-1-9-32">
           <div class="chg-meta"><span class="chg-version">macOS 1.9.32</span><time datetime="2026-12-08">2026-12-08</time></div>
           <div class="chg-body"><h3><a href="https://github.com/GurinderRawala/OmniKey-AI/releases/tag/macos-v1.9.32">Compact progress summaries and interrupted turn details</a></h3><p>Show the newest five progress summaries and reveal five earlier summaries with Show More. Steered and interrupted turn details now collapse like completed turns. macOS build 94; CLI/API and Windows versions are unchanged.</p></div>
         </article>
@@ -710,5 +715,7 @@
     </footer>
 
     <script src="/app.js" defer></script>
+  <script src="/vendor/clipboard/clipboard-copy.js" defer></script>
+    <script src="/code-copy.js" defer></script>
   </body>
 </html>

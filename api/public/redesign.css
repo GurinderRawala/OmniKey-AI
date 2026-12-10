@@ -242,20 +242,6 @@ pre {
   overflow-x: auto;
   margin: 16px 0 0;
 }
-.copy-code {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 8px;
-  font: 13px var(--font-text);
-  background: #232327;
-  color: #ecebe6;
-  border: 1px solid #55555c;
-  border-radius: 4px;
-  cursor: pointer;
-}
 .tool-capture {
   display: block;
   border: 1px solid #4b4b50;
@@ -398,7 +384,6 @@ pre {
   .tool-notes pre {
     font-size: 13px;
     padding: 16px;
-    padding-top: 56px;
   }
   .tool-capture {
     max-height: 260px;
@@ -470,11 +455,6 @@ pre code {
 }
 .steer-outcome {
   border-top: 0;
-}
-.copy-code {
-  border: 0;
-  background: transparent;
-  text-decoration: underline;
 }
 .faq-layout {
   min-height: 540px;
@@ -590,20 +570,6 @@ pre code {
   .nav__bar > .nav__actions:not(:has(*)) {
     display: none;
   }
-}
-.copy-btn {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 8px;
-  background: transparent;
-  color: #ecebe6;
-  border: 0;
-  border-radius: 6px;
-  cursor: pointer;
-  font: 13px var(--font-text);
 }
 .btn--primary,
 .nav-download {

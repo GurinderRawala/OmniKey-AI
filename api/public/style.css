@@ -1169,46 +1169,6 @@ pre code {
   margin-bottom: 0 !important;
 }
 
-/* ── Copy button ── */
-.copy-btn {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  background: var(--surface-3);
-  border: 1px solid var(--border);
-  color: var(--text-2);
-  min-width: 30px;
-  height: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition:
-    background 0.15s,
-    border-color 0.15s,
-    color 0.15s,
-    transform 0.15s;
-  padding: 0 6px;
-  border-radius: 7px;
-}
-
-.copy-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.18);
-  color: var(--text);
-  transform: scale(1.05);
-}
-
-.copy-btn:active {
-  transform: scale(0.95);
-}
-
-.copy-btn svg {
-  width: 13px;
-  height: 13px;
-  stroke-width: 2;
-}
-
 /* ── Setup / Getting started ── */
 .setup-section {
   padding: 0 0 80px;
