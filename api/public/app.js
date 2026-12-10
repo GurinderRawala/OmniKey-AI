@@ -56,8 +56,8 @@ document.querySelectorAll('#year').forEach((node) => {
 
     btn.addEventListener('click', () => {
       const code = pre.querySelector('code');
-      navigator.clipboard
-        .writeText(code?.textContent?.trim() ?? '')
+      Promise.resolve()
+        .then(() => navigator.clipboard.writeText(code?.textContent?.trim() ?? ''))
         .then(() => {
           btn.textContent = 'Copied';
           btn.setAttribute('aria-label', 'Command copied');
@@ -81,13 +81,21 @@ document.querySelectorAll('#year').forEach((node) => {
     tab.addEventListener('click', () => {
       const target = tab.dataset.codeTab;
       const block = tab.closest('.code-block');
-      block.querySelectorAll('.code-tab').forEach((t) => t.classList.remove('active'));
+      block.querySelectorAll('.code-tab').forEach((t) => {
+        t.classList.remove('active');
+        t.setAttribute('aria-pressed', 'false');
+      });
       tab.classList.add('active');
+      tab.setAttribute('aria-pressed', 'true');
       block.querySelectorAll('[data-code-content]').forEach((panel) => {
         panel.hidden = panel.dataset.codeContent !== target;
       });
     });
   });
+
+  document
+    .querySelectorAll('.code-tab')
+    .forEach((tab) => tab.setAttribute('aria-pressed', String(tab.classList.contains('active'))));
 
   // Authenticated-browsing manual-setup tab switcher
   function activateAuthTab(tab) {
@@ -146,24 +154,17 @@ document.querySelectorAll('#year').forEach((node) => {
       lastFocused = null;
     }
   }
-  menu.addEventListener('keydown', (event) => {
-    if (event.key !== 'Tab') return;
+  btn.closest('.nav').addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab' || btn.getAttribute('aria-expanded') !== 'true') return;
     const items = [btn, ...menu.querySelectorAll('a, button')];
     const first = items[0],
       last = items[items.length - 1];
     if (event.shiftKey && document.activeElement === first) {
       event.preventDefault();
       last.focus();
-    }
-    if (!event.shiftKey && document.activeElement === last) {
+    } else if (!event.shiftKey && document.activeElement === last) {
       event.preventDefault();
       first.focus();
-    }
-  });
-  btn.addEventListener('keydown', (event) => {
-    if (event.key === 'Tab' && event.shiftKey && btn.getAttribute('aria-expanded') === 'true') {
-      event.preventDefault();
-      menu.querySelector('a:last-child')?.focus();
     }
   });
 

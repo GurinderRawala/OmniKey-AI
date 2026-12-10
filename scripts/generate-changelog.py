@@ -144,6 +144,7 @@ def build():
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script src="/theme.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>OmniKey AI Changelog - Releases, Fixes &amp; New Features</title>
     <meta
@@ -156,7 +157,11 @@ def build():
     <meta property="og:title" content="OmniKey AI Changelog" />
     <meta property="og:description" content="Every OmniKey AI release: new features, fixes, and desktop app updates." />
     <meta property="og:site_name" content="OmniKey AI" />
-    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image" content="https://getomnikey.com/icon.png" />
+    <meta property="og:image:alt" content="OmniKey AI app icon" />
+    <meta name="twitter:image" content="https://getomnikey.com/icon.png" />
+    <meta name="twitter:image:alt" content="OmniKey AI app icon" />
     <meta name="twitter:title" content="OmniKey AI Changelog" />
     <meta name="twitter:description" content="Every OmniKey AI release: new features, fixes, and desktop app updates." />
     <meta name="robots" content="index, follow" />
@@ -174,6 +179,7 @@ def build():
     />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/shell.css" />
+    <link rel="stylesheet" href="/theme.css" />
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
   </head>
   <body>

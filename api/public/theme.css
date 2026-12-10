@@ -1,0 +1,304 @@
+html {
+  color-scheme: dark;
+}
+.theme-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--site-ink, #ecebe6);
+  font:
+    500 14px 'Urbanist',
+    sans-serif;
+  flex-shrink: 0;
+}
+.theme-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 72px;
+  height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--site-line);
+  border-radius: 999px;
+  background: var(--surface, #1c1c1f);
+  color: var(--site-ink);
+  cursor: pointer;
+  isolation: isolate;
+}
+.theme-switch svg {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.theme-switch-thumb {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--site-action);
+  transition: transform 160ms ease;
+}
+.theme-switch[aria-checked='true'] .theme-switch-thumb {
+  transform: translateX(28px);
+}
+.theme-switch[aria-checked='false'] .theme-sun,
+.theme-switch[aria-checked='true'] .theme-moon {
+  color: var(--on-accent, #141416);
+}
+.theme-switch:hover {
+  border-color: var(--site-muted);
+}
+.theme-switch:focus-visible {
+  outline: 3px solid var(--site-action);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-switch-thumb {
+    transition: none;
+  }
+}
+html[data-theme='light'] {
+  --bg: #f5f2eb;
+  --surface: #ede8de;
+  --surface-2: #e6e0d4;
+  --surface-3: #ddd6c8;
+  --text: #292b28;
+  --text-2: #43473f;
+  --text-3: #5c6158;
+  --border: #d5cfc2;
+  --border-hover: #aaa391;
+  --purple: #355b72;
+  --blue: #355b72;
+  --cyan: #355b72;
+  --green: #355b72;
+  --amber: #4b5546;
+  --on-accent: #fff;
+  --site-paper: #f5f2eb;
+  --site-ink: #292b28;
+  --site-muted: #43473f;
+  --site-action: #355b72;
+  --site-line: #d5cfc2;
+  --p-bg: #f5f2eb;
+  --p-surface: #ede8de;
+  --p-ink: #292b28;
+  --p-muted: #43473f;
+  --p-accent: #355b72;
+  --p-accent-ink: #fff;
+  --p-action: #355b72;
+  --p-action-ink: #fff;
+  --p-inv-bg: #ede8de;
+  --p-inv-surface: #e6e0d4;
+  --p-inv-ink: #292b28;
+  --p-inv-muted: #43473f;
+  --p-inv-accent: #355b72;
+  --p-inv-action: #355b72;
+  --p-inv-action-ink: #fff;
+}
+html[data-theme='light'] body {
+  background: var(--bg);
+  color: var(--text);
+}
+html[data-theme='light'] .nav-download,
+html[data-theme='light'] .mobile-menu-download {
+  color: #fff;
+}
+html[data-theme='light'] .hero,
+html[data-theme='light'] .hero-console,
+html[data-theme='light'] .hero-console-body,
+html[data-theme='light'] .hero-console-body p,
+html[data-theme='light'] .docs-sidebar,
+html[data-theme='light'] .docs-step,
+html[data-theme='light'] .docs-panel,
+html[data-theme='light'] .docs-quick-card,
+html[data-theme='light'] .feature-item,
+html[data-theme='light'] .setup-step,
+html[data-theme='light'] .contribute-panel,
+html[data-theme='light'] .oss-feature,
+html[data-theme='light'] .shortcut-card,
+html[data-theme='light'] .usage-card,
+html[data-theme='light'] .omniagent-card,
+html[data-theme='light'] .error-card {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+html[data-theme='light'] pre,
+html[data-theme='light'] .code-block,
+html[data-theme='light'] .docs-step pre,
+html[data-theme='light'] .docs-panel pre {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+html[data-theme='light'] pre code,
+html[data-theme='light'] .code-block code {
+  color: var(--text);
+}
+html[data-theme='light'] .copy-btn {
+  background: var(--bg);
+  color: var(--text);
+  border-color: var(--border-hover);
+}
+html[data-theme='light'] .blog-prose p,
+html[data-theme='light'] .blog-prose li,
+html[data-theme='light'] .chg-text,
+html[data-theme='light'] .chg-version {
+  color: var(--text);
+}
+html[data-theme='light'] .chg-tag {
+  color: #29445d;
+  background: #dce3e6;
+}
+html[data-theme='light'] .chg-tag.chg-fix {
+  color: #5b411b;
+  background: #e6dbc6;
+}
+html[data-theme='light'] .chg-tag.chg-add,
+html[data-theme='light'] .chg-tag.chg-new {
+  color: #284e35;
+  background: #dae4d5;
+}
+html[data-theme='light'] .btn-primary {
+  background: #355b72;
+  color: #fff;
+  border-color: #355b72;
+}
+html[data-theme='light'] .btn-secondary {
+  color: var(--text);
+  border-color: #787e73;
+  background: transparent;
+}
+html[data-theme='light'] .docs-table th {
+  background: var(--surface);
+  color: var(--text);
+}
+html[data-theme='light'] .docs-table td,
+html[data-theme='light'] .docs-section p,
+html[data-theme='light'] .docs-section li {
+  color: var(--text);
+}
+html[data-theme='light'] .hero-note {
+  background: var(--surface);
+  color: var(--text);
+}
+html[data-theme='light'] .download-dialog,
+html[data-theme='light'] .star-modal-card {
+  background: #f5f2eb;
+  color: #292b28;
+  border-color: #aaa391;
+}
+html[data-theme='light'] .download-dialog p,
+html[data-theme='light'] .download-dialog-options span,
+html[data-theme='light'] .star-modal-desc {
+  color: #43473f;
+}
+html[data-theme='light'] .download-dialog-options a {
+  background: #ede8de;
+  color: #292b28;
+  border-color: #aaa391;
+}
+html[data-theme='light'] .download-dialog-close {
+  color: #292b28;
+}
+html[data-theme='light'] .steer-line > span,
+html[data-theme='light'] .steer-outcome p,
+html[data-theme='light'] .steer-outcome strong {
+  color: var(--text);
+}
+html[data-theme='light'] .steer-outcome > span {
+  color: #355d39;
+}
+/* Real product screenshots and their app chrome retain their original dark appearance. */
+@media (max-width: 860px) {
+  .theme-control {
+    margin-left: auto;
+  }
+  .theme-control > span {
+    display: none;
+  }
+  .nav .nav-inner {
+    gap: 12px;
+  }
+  .nav-hamburger {
+    margin-left: 0;
+  }
+  .theme-control {
+    order: 2;
+  }
+  .nav-hamburger {
+    order: 3;
+  }
+}
+@media (min-width: 861px) and (max-width: 1100px) {
+  .nav-links,
+  .nav-actions {
+    gap: 16px;
+  }
+  .theme-control > span {
+    display: none;
+  }
+}
+html[data-theme='light'] .demo-showcase,
+html[data-theme='light'] .demo-window,
+html[data-theme='light'] .demo-window-body,
+html[data-theme='light'] .demo-before,
+html[data-theme='light'] .demo-after,
+html[data-theme='light'] .demo-transform {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+html[data-theme='light'] .demo-selected,
+html[data-theme='light'] .demo-result {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* Drawn homepage panels use the selected palette; only real app captures stay dark. */
+html[data-theme='light'] .demo-card,
+html[data-theme='light'] .oss-copy {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+html[data-theme='light'] .oss-copy::before,
+html[data-theme='light'] .oss-copy::after {
+  display: none;
+}
+html[data-theme='light'] .hero {
+  background: var(--bg);
+}
+html[data-theme='light'] .agent-stage-bar,
+html[data-theme='light'] .agent-stage figcaption,
+html[data-theme='light'] .agent-integration-shot figcaption {
+  background: var(--surface);
+  color: var(--text-2);
+  border-color: var(--border);
+}
+html[data-theme='light'] .agent-stage,
+html[data-theme='light'] .agent-integration-shot {
+  border-color: var(--border);
+}
+html[data-theme='light'] .omniagent-card:hover,
+html[data-theme='light'] .feature-item:hover,
+html[data-theme='light'] .shortcut-card:hover,
+html[data-theme='light'] .usage-card:hover {
+  background: var(--surface-2);
+}
+html[data-theme='light'] .oss-grid article {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+html[data-theme='light'] .contribute-list a {
+  background: var(--bg);
+  color: var(--text-2);
+  border-color: var(--border);
+}
+html[data-theme='light'] .contribute-list a:hover {
+  background: var(--surface-2);
+  border-color: var(--border-hover);
+}

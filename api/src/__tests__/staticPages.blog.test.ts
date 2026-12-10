@@ -73,6 +73,12 @@ describe('static blog pages', () => {
     expect(blogIndex).toContain(`href="/blog/${slug}"`);
     expect(page).toContain(`href="https://getomnikey.com/blog/${slug}"`);
     expect(page.match(/<figure class="blog-figure">/g)).toHaveLength(4);
+    const intro =
+      'How I use omniAgent to gather context, coordinate Claude CLI agents, and build workflows around my own instructions.';
+    const prose = page.split('<div class="blog-prose">')[1].split('<aside class="blog-cta">')[0];
+    expect(prose).not.toContain(intro);
+    expect(page).toContain(`<p class="blog-dek">${intro}</p>`);
+
     expect(page).toContain('cloud model');
     expect(page).toContain('One Desktop Agent. My Tools. A Fleet When I Need It.');
     expect(page).toContain('One agent to coordinate the work');
@@ -138,5 +144,33 @@ describe('static blog pages', () => {
     expect(home).toContain('<a href="/agent" class="btn btn-secondary">See it in action</a>');
     const css = fs.readFileSync(path.join(publicDir, 'style.css'), 'utf8');
     expect(css).not.toContain('scroll-behavior: smooth');
+  });
+
+  it('scopes the paper reading theme to documentation', () => {
+    const docs = fs.readFileSync(path.join(publicDir, 'docs.html'), 'utf8');
+    expect(docs).toContain('class="docs-paper"');
+    expect(docs).toContain('href="/docs-paper.css"');
+    for (const file of ['index.html', 'agent.html', 'blog.html']) {
+      expect(fs.readFileSync(path.join(publicDir, file), 'utf8')).not.toContain(
+        'href="/docs-paper.css"',
+      );
+    }
+  });
+
+  it('loads the shared theme resolver before styles on every public page', () => {
+    for (const file of [
+      'index.html',
+      'agent.html',
+      'docs.html',
+      'blog.html',
+      'changelog.html',
+      '404.html',
+      'blog/a-desktop-agent-built-around-your-work.html',
+    ]) {
+      const page = fs.readFileSync(path.join(publicDir, file), 'utf8');
+      expect(page).toContain('src="/theme.js"');
+      expect(page).toContain('href="/theme.css"');
+      expect(page.indexOf('src="/theme.js"')).toBeLessThan(page.indexOf('rel="stylesheet"'));
+    }
   });
 });
