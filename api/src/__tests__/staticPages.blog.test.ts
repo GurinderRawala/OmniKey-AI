@@ -145,4 +145,15 @@ describe('static blog pages', () => {
     const css = fs.readFileSync(path.join(publicDir, 'style.css'), 'utf8');
     expect(css).not.toContain('scroll-behavior: smooth');
   });
+
+  it('scopes the paper reading theme to documentation', () => {
+    const docs = fs.readFileSync(path.join(publicDir, 'docs.html'), 'utf8');
+    expect(docs).toContain('class="docs-paper"');
+    expect(docs).toContain('href="/docs-paper.css"');
+    for (const file of ['index.html', 'agent.html', 'blog.html']) {
+      expect(fs.readFileSync(path.join(publicDir, file), 'utf8')).not.toContain(
+        'href="/docs-paper.css"',
+      );
+    }
+  });
 });
