@@ -6,6 +6,13 @@
     <description>New features, fixes, and improvements in OmniKey AI.</description>
     <language>en</language>
     <item>
+      <title>Polished chat workspace and clearer conversation controls</title>
+      <link>https://getomnikey.comhttps://github.com/GurinderRawala/OmniKey-AI/releases/tag/macos-v1.9.33</link>
+      <guid isPermaLink="false">omnikey-website-macos-1-9-33</guid>
+      <pubDate>Thu, 10 Dec 2026 00:00:00 +0000</pubDate>
+      <description>macOS 1.9.33 (build 95) brings a rounded conversation canvas, a lighter charcoal sidebar, consistent spacing, and calmer controls. Preserve the bottom-positioned running-script dropdown and expandable progress history. Keep stopped and pre-steer responses readable with expandable details, and avoid premature interruption notices while steering is pending. Move user-message copy below the message, show it on hover, and retain it for three seconds after copying; final-answer copy stays visible. Show localized timestamps only when genuine send-time metadata exists. Improve user-card padding, restored-draft sizing, and accessible timestamp context. Universal Apple Silicon/Intel bundle, Developer ID signed, notarized, and stapled. CLI/API and Windows versions are unchanged.</description>
+    </item>
+    <item>
       <title>Compact progress summaries and interrupted turn details</title>
       <link>https://getomnikey.comhttps://github.com/GurinderRawala/OmniKey-AI/releases/tag/macos-v1.9.32</link>
       <guid isPermaLink="false">omnikey-website-macos-1-9-32</guid>

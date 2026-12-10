@@ -137,11 +137,6 @@ html[data-theme='light'] pre code,
 html[data-theme='light'] .code-block code {
   color: var(--text);
 }
-html[data-theme='light'] .copy-btn {
-  background: var(--bg);
-  color: var(--text);
-  border-color: var(--border-hover);
-}
 html[data-theme='light'] .blog-prose p,
 html[data-theme='light'] .blog-prose li,
 html[data-theme='light'] .chg-text,

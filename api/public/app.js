@@ -44,38 +44,6 @@ document.querySelectorAll('#year').forEach((node) => {
     document.querySelectorAll('.btn-win').forEach((el) => el.classList.add('btn-active'));
   }
 
-  // Copy-to-clipboard for code blocks
-  document.querySelectorAll('pre').forEach((pre) => {
-    const btn = document.createElement('button');
-    btn.className = 'copy-btn';
-    btn.type = 'button';
-    btn.setAttribute('aria-label', 'Copy');
-    btn.innerHTML = canRenderLucide ? '<i data-lucide="copy"></i>' : 'Copy';
-    pre.appendChild(btn);
-    renderIcons([btn]);
-
-    btn.addEventListener('click', () => {
-      const code = pre.querySelector('code');
-      Promise.resolve()
-        .then(() => navigator.clipboard.writeText(code?.textContent?.trim() ?? ''))
-        .then(() => {
-          btn.textContent = 'Copied';
-          btn.setAttribute('aria-label', 'Command copied');
-        })
-        .catch(() => {
-          btn.textContent = 'Select text';
-          btn.setAttribute('aria-label', 'Copy unavailable; select command text');
-        })
-        .finally(() => {
-          setTimeout(() => {
-            btn.innerHTML = canRenderLucide ? '<i data-lucide="copy"></i>' : 'Copy';
-            btn.setAttribute('aria-label', 'Copy');
-            renderIcons([btn]);
-          }, 2000);
-        });
-    });
-  });
-
   // Inline install command tab switcher
   document.querySelectorAll('.code-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
