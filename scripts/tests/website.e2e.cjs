@@ -136,7 +136,7 @@ test('all pages: both themes, five widths, images, metadata, anchors and interna
   await c.close();
 });
 
-test('theme: OS, remembered choice, keyboard, Auto, cross-tab and unavailable settings', async () => {
+test('theme: OS, remembered choice, keyboard, cross-tab and unavailable settings', async () => {
   const c = await context({ colorScheme: 'light' });
   const p = await c.newPage();
   await goto(p, '/');
@@ -151,7 +151,10 @@ test('theme: OS, remembered choice, keyboard, Auto, cross-tab and unavailable se
   assert.equal(await other.locator('html').getAttribute('data-theme'), 'dark');
   await sw.click();
   await other.waitForFunction(() => document.documentElement.dataset.theme === 'light');
-  await p.getByRole('button', { name: 'Use system theme' }).click();
+  assert.equal(await p.locator('[data-theme-system]').count(), 0);
+  // With no saved choice, OS changes still apply automatically.
+  await p.evaluate(() => localStorage.removeItem('omnikey-theme'));
+  await p.reload();
   await p.emulateMedia({ colorScheme: 'dark' });
   await p.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
   await c.close();

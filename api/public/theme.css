@@ -51,24 +51,9 @@ html {
 .theme-switch:hover {
   border-color: var(--site-muted);
 }
-.theme-switch:focus-visible,
-.theme-system:focus-visible {
+.theme-switch:focus-visible {
   outline: 3px solid var(--site-action);
   outline-offset: 3px;
-}
-.theme-system {
-  min-height: 44px;
-  padding: 0 8px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.theme-system[hidden] {
-  display: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .theme-switch-thumb {
