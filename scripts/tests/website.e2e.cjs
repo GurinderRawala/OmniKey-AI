@@ -1,0 +1,354 @@
+/* Run against the real local API: WEBSITE_BASE_URL=http://127.0.0.1:9091 node --test scripts/tests/website.e2e.cjs
+ * Install dependencies with pnpm install. Set CHROME_PATH when Chrome is not in a standard location.
+ * Downloads and third-party calls are fixtures: this suite never installs software or sends messages.
+ */
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { createRequire } = require('node:module');
+const path = require('node:path');
+const fs = require('node:fs');
+const { chromium } = createRequire(path.resolve(__dirname, '../../api/package.json'))(
+  'playwright-core',
+);
+const base = process.env.WEBSITE_BASE_URL || 'http://127.0.0.1:9091';
+if (!['127.0.0.1', 'localhost'].includes(new URL(base).hostname))
+  throw Error('Use a local test server');
+const routes = [
+  '/',
+  '/agent',
+  '/docs',
+  '/blog',
+  '/changelog',
+  '/404.html',
+  '/blog/your-ai-assistant-lives-in-the-wrong-place',
+  '/blog/i-gave-my-keyboard-shortcut-a-terminal-and-a-browser',
+  '/blog/a-desktop-agent-built-around-your-work',
+];
+let browser;
+before(async () => {
+  const candidates = [
+    process.env.CHROME_PATH,
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/google-chrome',
+  ].filter(Boolean);
+  const executablePath = candidates.find((p) => fs.existsSync(p));
+  if (!executablePath) throw Error('Install Chrome or set CHROME_PATH');
+  browser = await chromium.launch({ executablePath, headless: true });
+});
+after(async () => {
+  await browser?.close();
+});
+async function context(options = {}) {
+  const c = await browser.newContext({ reducedMotion: 'reduce', ...options });
+  await c.route('https://getomnikey.com/downloads/stats', (r) =>
+    r.fulfill({ json: { macos: 2, windows: 3 } }),
+  );
+  await c.route('https://api.github.com/repos/GurinderRawala/OmniKey-AI', (r) =>
+    r.fulfill({ json: { stargazers_count: 10 } }),
+  );
+  return c;
+}
+async function goto(p, route) {
+  const r = await p.goto(base + route, { waitUntil: 'networkidle' });
+  if (r) assert.equal(r.status(), 200, route); // Same-document hash navigation has no HTTP response.
+  await p.evaluate(() => document.fonts.ready);
+}
+
+test('all pages: both themes, five widths, images, metadata, anchors and internal URLs', async () => {
+  const c = await context();
+  const p = await c.newPage();
+  const checked = new Set();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  const descriptions = new Set(),
+    titles = new Set();
+  for (const theme of ['light', 'dark']) {
+    await c.addInitScript((t) => localStorage.setItem('omnikey-theme', t), theme);
+    for (const route of routes)
+      for (const width of [320, 375, 768, 1024, 1440]) {
+        await p.setViewportSize({ width, height: 900 });
+        await goto(p, route);
+        await p.evaluate(async () => {
+          await Promise.all(
+            [...document.images].map((i) => {
+              i.loading = 'eager';
+              return i.decode();
+            }),
+          );
+        });
+        assert.equal(await p.locator('html').getAttribute('data-theme'), theme);
+        assert.equal(
+          await p.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+          false,
+          `${theme} ${route} ${width}`,
+        );
+        assert.equal(await p.locator('h1').count(), 1, route);
+        assert.equal(await p.locator('img:not([alt])').count(), 0, route);
+        if (width !== 1440 || theme !== 'light') continue;
+        const meta = await p.evaluate(() => ({
+          title: document.title,
+          description: document.querySelector('meta[name=description]')?.content,
+          canonical: document.querySelector('link[rel=canonical]')?.href,
+          robots: document.querySelector('meta[name=robots]')?.content,
+          schema: [...document.querySelectorAll('script[type="application/ld+json"]')].map((e) =>
+            JSON.parse(e.textContent),
+          ),
+          social: document.querySelector('meta[property="og:image"]')?.content,
+        }));
+        assert(meta.title && meta.description);
+        assert(!titles.has(meta.title));
+        titles.add(meta.title);
+        assert(!descriptions.has(meta.description), 'Duplicate description: ' + route);
+        descriptions.add(meta.description);
+        if (route !== '/404.html') {
+          assert.equal(meta.canonical, 'https://getomnikey.com' + (route === '/' ? '/' : route));
+          assert(meta.social);
+          assert(!meta.robots.includes('noindex'));
+        } else assert(meta.robots.includes('noindex'));
+        for (const href of await p
+          .locator('a[href]')
+          .evaluateAll((es) => es.map((e) => e.getAttribute('href')))) {
+          if (href.startsWith('#')) {
+            assert(
+              await p.evaluate(
+                (h) => !!document.getElementById(decodeURIComponent(h.slice(1))),
+                href,
+              ),
+              `${route}: ${href}`,
+            );
+            continue;
+          }
+          if (
+            !href.startsWith('/') ||
+            href.startsWith('//') ||
+            /\/(macos|windows)\/download/.test(href) ||
+            checked.has(href)
+          )
+            continue;
+          checked.add(href);
+          const response = await c.request.get(base + href);
+          assert(response.ok(), `${href}: ${response.status()}`);
+        }
+      }
+  }
+  assert.deepEqual(errors, []);
+  await c.close();
+});
+
+test('theme: OS, remembered choice, keyboard, Auto, cross-tab and unavailable settings', async () => {
+  const c = await context({ colorScheme: 'light' });
+  const p = await c.newPage();
+  await goto(p, '/');
+  assert.equal(await p.locator('html').getAttribute('data-theme'), 'light');
+  const sw = p.getByRole('switch', { name: 'Dark mode' });
+  await sw.focus();
+  await p.keyboard.press('Space');
+  await p.reload();
+  assert.equal(await sw.getAttribute('aria-checked'), 'true');
+  const other = await c.newPage();
+  await goto(other, '/docs');
+  assert.equal(await other.locator('html').getAttribute('data-theme'), 'dark');
+  await sw.click();
+  await other.waitForFunction(() => document.documentElement.dataset.theme === 'light');
+  await p.getByRole('button', { name: 'Use system theme' }).click();
+  await p.emulateMedia({ colorScheme: 'dark' });
+  await p.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+  await c.close();
+  for (const type of ['unknown', 'blocked']) {
+    const fallback = await context();
+    await fallback.addInitScript((type) => {
+      window.matchMedia = () => {
+        if (type === 'blocked') throw Error('unavailable');
+        return { matches: false, addEventListener() {} };
+      };
+      if (type === 'blocked')
+        Object.defineProperty(window, 'localStorage', {
+          get() {
+            throw Error('blocked');
+          },
+        });
+    }, type);
+    const page = await fallback.newPage();
+    await goto(page, '/blog');
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+    await fallback.close();
+  }
+});
+
+test('mobile menu: every page, first/last keyboard boundary, Escape, no hidden focus', async () => {
+  const c = await context({ viewport: { width: 375, height: 900 } });
+  const p = await c.newPage();
+  for (const route of routes.filter((r) => r !== '/404.html')) {
+    await goto(p, route);
+    await p.keyboard.press('Tab');
+    assert(await p.locator('.skip-link').evaluate((e) => document.activeElement === e));
+    const button = p.getByRole('button', { name: 'Open menu', exact: true });
+    await button.click();
+    const items = p.locator('#mobile-menu a, #mobile-menu button');
+    await p.locator('#nav-hamburger').focus();
+    await p.keyboard.press('Shift+Tab');
+    assert(await items.last().evaluate((e) => document.activeElement === e));
+    await p.keyboard.press('Tab');
+    assert(await p.locator('#nav-hamburger').evaluate((e) => document.activeElement === e));
+    await p.keyboard.press('Escape');
+    assert(await p.locator('#mobile-menu').isHidden());
+    assert.equal(await p.locator('main').evaluate((e) => e.inert), false);
+  }
+  await c.close();
+});
+
+test('every code-copy button: clipboard success, denied permission and missing API', async () => {
+  const c = await context({ permissions: ['clipboard-read', 'clipboard-write'] });
+  const p = await c.newPage();
+  for (const route of routes.filter((r) => r !== '/404.html')) {
+    await goto(p, route);
+    for (const button of await p.locator('pre:visible .copy-btn').all()) {
+      const expected = await button.locator('..').locator('code').innerText();
+      await button.click();
+      await p.waitForFunction(() =>
+        [...document.querySelectorAll('.copy-btn')].some((b) => b.textContent === 'Copied'),
+      );
+      assert.equal(await p.evaluate(() => navigator.clipboard.readText()), expected.trim());
+    }
+  }
+  for (const mode of ['denied', 'missing']) {
+    await goto(p, '/agent');
+    await p.evaluate((mode) => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value:
+          mode === 'missing' ? undefined : { writeText: () => Promise.reject(Error('denied')) },
+      });
+    }, mode);
+    const button = p.locator('.copy-btn').first();
+    await button.click();
+    await button.waitFor({ state: 'visible' });
+    await p.waitForFunction(
+      () => document.querySelector('.copy-btn').textContent === 'Select text',
+    );
+  }
+  await c.close();
+});
+
+test('all installer tabs expose selected state and matching panel', async () => {
+  const c = await context();
+  const p = await c.newPage();
+  await goto(p, '/');
+  for (const tab of await p.locator('.code-tab').all()) {
+    await tab.click();
+    assert.equal(await tab.getAttribute('aria-pressed'), 'true');
+    assert(
+      await tab.evaluate((tab) => {
+        const panel = tab
+          .closest('.code-block')
+          .querySelector(`[data-code-content="${tab.dataset.codeTab}"]`);
+        return panel && !panel.hidden && getComputedStyle(panel).display !== 'none';
+      }),
+    );
+  }
+  await c.close();
+});
+
+test('docs sections, direct links, short last section and 200% zoom', async () => {
+  const c = await context();
+  const p = await c.newPage();
+  for (const width of [375, 768, 1440]) {
+    await p.setViewportSize({ width, height: 900 });
+    await goto(p, '/docs');
+    for (const link of await p.locator('#docs-sidebar a[href^="#"]').all()) {
+      const hash = await link.getAttribute('href');
+      await link.click();
+      await p.waitForFunction(
+        (hash) => document.querySelector('#docs-sidebar .is-active')?.getAttribute('href') === hash,
+        hash,
+      );
+      assert.equal(await link.getAttribute('aria-current'), 'location');
+      assert(
+        await p.evaluate(
+          (h) =>
+            document.querySelector(h).getBoundingClientRect().top >=
+            document.querySelector('.nav').getBoundingClientRect().bottom,
+          hash,
+        ),
+      );
+    }
+  }
+  await goto(p, '/docs#mcp-servers');
+  await p.waitForFunction(
+    () => document.querySelector('#docs-sidebar .is-active')?.hash === '#mcp-servers',
+  );
+  await p.setViewportSize({ width: 1280, height: 900 });
+  await p.evaluate(() => (document.body.style.zoom = '200%'));
+  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  await c.close();
+});
+
+test('download chooser: no automatic request, both bundles, Escape/backdrop and focus', async () => {
+  const c = await context();
+  const p = await c.newPage();
+  let count = 0;
+  await c.route(/\/(macos|windows)\/download$/, (r) => {
+    count++;
+    return r.fulfill({
+      status: 200,
+      body: 'fixture',
+      headers: {
+        'content-type': 'application/octet-stream',
+        'content-disposition': 'attachment; filename="test-bundle.txt"',
+      },
+    });
+  });
+  for (const route of routes.filter((r) => r !== '/404.html')) {
+    await goto(p, route);
+    const trigger = p.locator('[data-platform-download],#platform-download').first();
+    await trigger.click();
+    assert.equal(count, 0);
+    assert(await p.locator('dialog').isVisible());
+    await p.keyboard.press('Escape');
+    assert(await p.locator('dialog').isHidden());
+    assert(await trigger.evaluate((e) => document.activeElement === e));
+    for (const os of ['macos', 'windows']) {
+      await trigger.click();
+      await Promise.all([
+        p.waitForEvent('download'),
+        p.locator(`dialog a[href="/${os}/download"]`).click(),
+      ]);
+      assert(await p.locator('dialog').isHidden());
+    }
+    count = 0;
+  }
+  await goto(p, '/');
+  await p.evaluate(() => window.__omnikeyShowStarModal());
+  await p.waitForTimeout(250);
+  assert(await p.locator('#star-modal').isVisible());
+  await p.keyboard.press('Escape');
+  assert(await p.locator('#star-modal').isHidden());
+  assert.equal(await p.locator('main').evaluate((e) => e.inert), false);
+  await c.close();
+});
+
+test('actual Express redirects and 404 status/robots', async () => {
+  const c = await context();
+  for (const [alias, target] of [
+    ['/index.html', '/'],
+    ['/docs/', '/docs'],
+    ['/docs.html', '/docs'],
+    ['/agent/', '/agent'],
+    ['/agent.html', '/agent'],
+    ['/blog/', '/blog'],
+    ['/blog.html', '/blog'],
+    ['/changelog/', '/changelog'],
+    ['/changelog.html', '/changelog'],
+  ]) {
+    const r = await c.request.get(base + alias, { maxRedirects: 0 });
+    assert.equal(r.status(), 301, alias);
+    assert.equal(r.headers().location, target);
+  }
+  for (const route of ['/definitely-not-a-page', '/blog/not-a-post']) {
+    const r = await c.request.get(base + route, { headers: { accept: 'text/html' } });
+    assert.equal(r.status(), 404);
+    assert((await r.text()).includes('noindex, follow'));
+  }
+  await c.close();
+});

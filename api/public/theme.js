@@ -44,6 +44,7 @@
   });
   window.addEventListener('storage', (event) => {
     if (event.key !== key && event.key !== null) return;
+    if (event.storageArea && event.storageArea !== localStorage) return;
     preference =
       event.newValue === 'light' || event.newValue === 'dark' ? event.newValue : 'system';
     apply();

@@ -271,3 +271,49 @@ html[data-theme='light'] .demo-result {
   background: var(--surface-2);
   color: var(--text);
 }
+
+/* Drawn homepage panels use the selected palette; only real app captures stay dark. */
+html[data-theme='light'] .demo-card,
+html[data-theme='light'] .oss-copy {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+html[data-theme='light'] .oss-copy::before,
+html[data-theme='light'] .oss-copy::after {
+  display: none;
+}
+html[data-theme='light'] .hero {
+  background: var(--bg);
+}
+html[data-theme='light'] .agent-stage-bar,
+html[data-theme='light'] .agent-stage figcaption,
+html[data-theme='light'] .agent-integration-shot figcaption {
+  background: var(--surface);
+  color: var(--text-2);
+  border-color: var(--border);
+}
+html[data-theme='light'] .agent-stage,
+html[data-theme='light'] .agent-integration-shot {
+  border-color: var(--border);
+}
+html[data-theme='light'] .omniagent-card:hover,
+html[data-theme='light'] .feature-item:hover,
+html[data-theme='light'] .shortcut-card:hover,
+html[data-theme='light'] .usage-card:hover {
+  background: var(--surface-2);
+}
+html[data-theme='light'] .oss-grid article {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+html[data-theme='light'] .contribute-list a {
+  background: var(--bg);
+  color: var(--text-2);
+  border-color: var(--border);
+}
+html[data-theme='light'] .contribute-list a:hover {
+  background: var(--surface-2);
+  border-color: var(--border-hover);
+}
