@@ -15,13 +15,14 @@ enum ChatLayoutMetrics {
     /// Sidebar + conversation + inspector must fit; below this the
     /// expanded sidebar yields to the rail while the inspector is open.
     static func usesCompactSidebar(windowWidth: CGFloat, inspectorOpen: Bool) -> Bool {
-        inspectorOpen && windowWidth < sidebarExpandedWidth + 1 + conversationMinWidth + inspectorIdealWidth
+        inspectorOpen && windowWidth < sidebarExpandedWidth + ChatTheme.canvasInset + 1 + conversationMinWidth + inspectorIdealWidth
     }
 }
 
 struct ChatView: View {
     @ObservedObject var model: ChatModel
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Persisted collapse state. The sidebar collapses to a narrow rail
     /// of icons (new chat + recent sessions) so the conversation area
@@ -30,24 +31,15 @@ struct ChatView: View {
     /// Mirror of the Agent Access diff view setting; off hides snapshots.
     @AppStorage(AgentDiffViewSetting.defaultsKey) private var diffViewEnabled: Bool = true
 
-    // Give project names and session titles a little more breathing room.
-    // 264 pt is exactly 10% wider than the previous 240 pt sidebar while
-    // remaining compact enough for the minimum supported chat window.
-    private var sidebarWidth: CGFloat {
-        sidebarCollapsed
-            ? ChatLayoutMetrics.sidebarCollapsedWidth
-            : ChatLayoutMetrics.sidebarExpandedWidth
-    }
-
     private func toggleSidebar() {
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
             sidebarCollapsed.toggle()
         }
     }
 
     var body: some View {
         ZStack {
-            NordTheme.windowBackground(colorScheme).ignoresSafeArea()
+            ChatTheme.sidebar(colorScheme).ignoresSafeArea()
             GeometryReader { proxy in
                 let inspector = diffViewEnabled ? model.changesInspectorSource : nil
                 // With the inspector open in a narrow window, show the rail
@@ -70,9 +62,6 @@ struct ChatView: View {
                         ? ChatLayoutMetrics.sidebarCollapsedWidth
                         : ChatLayoutMetrics.sidebarExpandedWidth)
 
-                    Rectangle()
-                        .fill(NordTheme.border(colorScheme))
-                        .frame(width: 1)
                     // Keep the conversation at the same structural location
                     // when opening/closing a saved snapshot inspector.
                     HSplitView {
@@ -86,6 +75,14 @@ struct ChatView: View {
                                        maxWidth: .infinity, maxHeight: .infinity)
                         }
                     }
+                    .background(ChatTheme.canvas(colorScheme))
+                    .clipShape(RoundedRectangle(cornerRadius: ChatTheme.canvasRadius, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: ChatTheme.canvasRadius, style: .continuous)
+                            .strokeBorder(NordTheme.border(colorScheme), lineWidth: 1)
+                            .allowsHitTesting(false)
+                    }
+                    .padding([.top, .bottom, .trailing], ChatTheme.canvasInset)
                 }
             }
         }
@@ -201,7 +198,7 @@ struct ChatSidebarView: View {
                 } else {
                     SidebarIconButton(icon: "arrow.clockwise", help: "Refresh chats") {
                         isRefreshing = true
-                        model.refreshSessions { isRefreshing = false }
+                        model.refreshSessions { Task { @MainActor in isRefreshing = false } }
                         model.fetchGroups()
                         // Also revalidate the "Update available" state
                         // — the refresh button doubles as a manual
@@ -209,9 +206,6 @@ struct ChatSidebarView: View {
                         updateChecker.refreshNow()
                         cliUpdateChecker.refreshNow()
                     }
-                }
-                SidebarIconButton(icon: "square.and.pencil", help: "New Chat (\u{2318}N)") {
-                    model.startNewChat()
                 }
                 SidebarIconButton(icon: "sidebar.left", help: "Collapse sidebar (\u{2318}\u{2325}S)") {
                     onCollapse()
@@ -232,6 +226,26 @@ struct ChatSidebarView: View {
             .padding(.horizontal, 12)
             .padding(.top, 14)
             .padding(.bottom, 8)
+
+            Button(action: { model.startNewChat() }) {
+                HStack(spacing: 9) {
+                    Image(systemName: "square.and.pencil")
+                    Text("New chat").fontWeight(.medium)
+                    Spacer()
+                    Text("⌘N").font(.system(size: 11))
+                        .foregroundColor(ChatTheme.secondaryText(colorScheme))
+                }
+                .font(.system(size: 13))
+                .foregroundColor(NordTheme.primaryText(colorScheme))
+                .padding(.horizontal, 12)
+                .frame(height: 36)
+                .background(ChatTheme.subtle(colorScheme), in: RoundedRectangle(cornerRadius: 9))
+                .contentShape(RoundedRectangle(cornerRadius: 9))
+            }
+            .buttonStyle(.plain)
+            .help("New chat (⌘N)")
+            .padding(.horizontal, 10)
+            .padding(.bottom, 12)
 
             // Search field — filters sessions by title, project group,
             // and (lazily fetched) full user-message transcript so the
@@ -261,7 +275,7 @@ struct ChatSidebarView: View {
                     .buttonStyle(.plain)
                     .help("Clear search")
                 }
-                .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(0.6))
+                .foregroundColor(ChatTheme.secondaryText(colorScheme))
                 .padding(.horizontal, 13)
                 .padding(.bottom, 8)
                 .transition(.opacity)
@@ -545,7 +559,7 @@ struct ChatSidebarView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(NordTheme.panelBackground(colorScheme))
+        .background(ChatTheme.sidebar(colorScheme))
     }
 
     /// Ensure newly discovered groups start collapsed without affecting
@@ -583,7 +597,7 @@ private struct ChatSidebarEmptyState: View {
         VStack(alignment: .leading, spacing: 10) {
             Image(systemName: "bubble.left.and.bubble.right")
                 .font(.system(size: 20, weight: .light))
-                .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(0.35))
+                .foregroundColor(ChatTheme.secondaryText(colorScheme).opacity(0.35))
 
             VStack(alignment: .leading, spacing: 3) {
                 Text("No chats yet")
@@ -591,7 +605,7 @@ private struct ChatSidebarEmptyState: View {
                     .foregroundColor(NordTheme.primaryText(colorScheme).opacity(0.8))
                 Text("Start a conversation and it will appear here, grouped by project.")
                     .font(.system(size: 11))
-                    .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(0.6))
+                    .foregroundColor(ChatTheme.secondaryText(colorScheme))
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -696,7 +710,7 @@ private struct ChatSidebarGroupHeader: View {
                 .font(.system(size: 10, weight: .medium))
                 .monospacedDigit()
         }
-        .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(hovered ? 0.75 : 0.45))
+        .foregroundColor(ChatTheme.secondaryText(colorScheme))
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
@@ -763,13 +777,13 @@ private struct ChatSidebarUpdateBanner: View {
                     if let subtitle, !subtitle.isEmpty {
                         Text(subtitle)
                             .font(.system(size: 10))
-                            .foregroundColor(NordTheme.secondaryText(colorScheme))
+                            .foregroundColor(ChatTheme.secondaryText(colorScheme))
                     }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(0.7))
+                    .foregroundColor(ChatTheme.secondaryText(colorScheme))
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
@@ -822,7 +836,7 @@ private struct ChatSidebarSearchField: View {
                 .foregroundColor(
                     isFocused
                         ? NordTheme.primaryText(colorScheme).opacity(0.85)
-                        : NordTheme.secondaryText(colorScheme).opacity(0.65)
+                        : ChatTheme.secondaryText(colorScheme)
                 )
                 .frame(width: 14)
 
@@ -848,7 +862,7 @@ private struct ChatSidebarSearchField: View {
                 Button(action: { query = "" }) {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 12, weight: .regular))
-                        .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(0.7))
+                        .foregroundColor(ChatTheme.secondaryText(colorScheme))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -863,7 +877,7 @@ private struct ChatSidebarSearchField: View {
             RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .fill(
                     isFocused
-                        ? NordTheme.editorBackground(colorScheme)
+                        ? ChatTheme.elevated(colorScheme)
                         : NordTheme.badgeFill(colorScheme).opacity(isHovered ? 1.0 : 0.75)
                 )
         )
@@ -904,7 +918,7 @@ private struct ChatSidebarSearchEmptyState: View {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(0.6))
+                    .foregroundColor(ChatTheme.secondaryText(colorScheme))
                 Text("No matches")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundColor(NordTheme.primaryText(colorScheme).opacity(0.85))
@@ -912,7 +926,7 @@ private struct ChatSidebarSearchEmptyState: View {
 
             Text("No chats or messages match \u{201C}\(query)\u{201D}.")
                 .font(.system(size: 11))
-                .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(0.65))
+                .foregroundColor(ChatTheme.secondaryText(colorScheme))
                 .lineLimit(2)
                 .truncationMode(.tail)
                 .fixedSize(horizontal: false, vertical: true)
@@ -963,7 +977,7 @@ private struct SidebarIconButton: View {
                 .foregroundColor(
                     hovered
                         ? NordTheme.primaryText(colorScheme)
-                        : NordTheme.secondaryText(colorScheme).opacity(0.7)
+                        : ChatTheme.secondaryText(colorScheme)
                 )
                 .frame(width: 28, height: 28, alignment: .center)
                 .background(
@@ -974,6 +988,7 @@ private struct SidebarIconButton: View {
         }
         .buttonStyle(.plain)
         .help(help)
+        .accessibilityLabel(help)
         .onHover { hovered = $0 }
         .animation(.easeInOut(duration: 0.12), value: hovered)
     }
@@ -1003,7 +1018,7 @@ struct ChatSidebarRailView: View {
                 ZStack(alignment: .topTrailing) {
                     Image(systemName: "sidebar.left")
                         .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(NordTheme.secondaryText(colorScheme))
+                        .foregroundColor(ChatTheme.secondaryText(colorScheme))
                         .frame(width: 36, height: 36)
                         .background(
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -1081,7 +1096,7 @@ struct ChatSidebarRailView: View {
                                 .foregroundColor(
                                     isActive
                                         ? NordTheme.accent(colorScheme)
-                                        : NordTheme.secondaryText(colorScheme)
+                                        : ChatTheme.secondaryText(colorScheme)
                                 )
                         }
                         .id("rail-pending-new-chat")
@@ -1119,7 +1134,7 @@ struct ChatSidebarRailView: View {
                                         .foregroundColor(
                                             item.isActive
                                                 ? NordTheme.accent(colorScheme)
-                                                : NordTheme.secondaryText(colorScheme)
+                                                : ChatTheme.secondaryText(colorScheme)
                                         )
                                 }
 
@@ -1153,7 +1168,7 @@ struct ChatSidebarRailView: View {
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(NordTheme.panelBackground(colorScheme))
+        .background(ChatTheme.sidebar(colorScheme))
     }
 }
 
@@ -1244,8 +1259,9 @@ enum ChatSidebarRelativeDate {
         if seconds < 3600 { return "\(Int(seconds / 60))m" }
 
         let calendar = Calendar.current
-        if calendar.isDateInToday(date) { return "\(Int(seconds / 3600))h" }
-        if calendar.isDateInYesterday(date) { return "Yesterday" }
+        if calendar.isDate(date, inSameDayAs: now) { return "\(Int(seconds / 3600))h" }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
+           calendar.isDate(date, inSameDayAs: yesterday) { return "Yesterday" }
 
         if seconds < 7 * 24 * 3600 { return "\(Int(seconds / 86_400))d" }
         if calendar.isDate(date, equalTo: now, toGranularity: .year) {
@@ -1301,12 +1317,6 @@ struct ChatSessionRowView: View {
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: 0) {
-                // Active indicator bar
-                RoundedRectangle(cornerRadius: 1.5)
-                    .fill(isActive ? NordTheme.accent(colorScheme) : Color.clear)
-                    .frame(width: 3)
-                    .padding(.vertical, 8)
-
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 5) {
                         if isRunning {
@@ -1332,7 +1342,7 @@ struct ChatSessionRowView: View {
                         if session.isPinned && !isRenaming {
                             Image(systemName: "pin.fill")
                                 .font(.system(size: 8.5, weight: .medium))
-                                .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(0.55))
+                                .foregroundColor(ChatTheme.secondaryText(colorScheme))
                                 .accessibilityLabel("Pinned")
                         }
                     }
@@ -1343,7 +1353,7 @@ struct ChatSessionRowView: View {
                     if let subtitle = subtitleText {
                         Text(subtitle)
                             .font(.system(size: 10))
-                            .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(0.5))
+                            .foregroundColor(ChatTheme.secondaryText(colorScheme))
                             .lineLimit(1)
                     }
                 }
@@ -1357,7 +1367,7 @@ struct ChatSessionRowView: View {
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
                     .fill(
                         isActive
-                            ? NordTheme.accent(colorScheme).opacity(colorScheme == .dark ? 0.12 : 0.08)
+                            ? ChatTheme.selection(colorScheme)
                             : isHovered
                                 ? NordTheme.badgeFill(colorScheme)
                                 : Color.clear
@@ -1439,7 +1449,7 @@ struct ChatSessionRowView: View {
     /// no query is active or the query does not appear in the title (it may
     /// have matched the transcript instead).
     private var highlightedTitle: Text {
-        let base = NordTheme.secondaryText(colorScheme)
+        let base = ChatTheme.secondaryText(colorScheme)
         let color: Color =
             isActive
             ? NordTheme.primaryText(colorScheme)
@@ -1567,14 +1577,14 @@ struct ChatPendingSessionRowView: View {
                         .foregroundColor(
                             isActive
                                 ? NordTheme.accent(colorScheme)
-                                : NordTheme.secondaryText(colorScheme).opacity(0.6)
+                                : ChatTheme.secondaryText(colorScheme)
                         )
                     Text("New Chat")
                         .font(.system(size: 13, weight: isActive ? .medium : .regular))
                         .foregroundColor(
                             isActive
                                 ? NordTheme.primaryText(colorScheme)
-                                : NordTheme.secondaryText(colorScheme)
+                                : ChatTheme.secondaryText(colorScheme)
                         )
                         .lineLimit(1)
                 }
@@ -1587,7 +1597,7 @@ struct ChatPendingSessionRowView: View {
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
                     .fill(
                         isActive
-                            ? NordTheme.accent(colorScheme).opacity(colorScheme == .dark ? 0.12 : 0.08)
+                            ? ChatTheme.selection(colorScheme)
                             : isHovered
                                 ? NordTheme.badgeFill(colorScheme)
                                 : Color.clear
@@ -1659,14 +1669,14 @@ struct ChatConversationView: View {
                         .frame(maxWidth: .infinity, alignment: .trailing)
                     LandingInputComposer(model: model)
                 }
-                    .frame(maxWidth: 980)
+                    .frame(maxWidth: ChatTheme.columnWidth)
+                    .padding(.horizontal, 24)
                     .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.horizontal, 22)
                     .padding(.vertical, 14)
-                    .background(NordTheme.editorBackground(colorScheme))
+                    .background(ChatTheme.canvas(colorScheme))
             }
         }
-        .background(NordTheme.editorBackground(colorScheme))
+        .background(ChatTheme.canvas(colorScheme))
     }
 
     @ViewBuilder
@@ -1692,7 +1702,7 @@ struct ChatConversationView: View {
                 ForEach(Array(model.messages.enumerated()), id: \.element.id) { index, message in
                     ChatMessageView(
                         message: message,
-                        isStreaming: model.isRunning && message.id == model.messages.last?.id
+                        isStreaming: model.isStreamingMessage(message)
                     )
                     // `.equatable()` lets SwiftUI short-circuit body
                     // evaluation for messages whose content + streaming
@@ -1702,15 +1712,15 @@ struct ChatConversationView: View {
                     .equatable()
                     .id(message.id)
                     .background(ChatReadingAnchor(id: readingAnchors[message.id] ?? message.id))
-                    .padding(.top, index == 0 ? 8 : 18)
+                    .padding(.top, index == 0 ? 12 : 28)
                     .padding(.bottom, index == model.messages.count - 1 ? 8 : 0)
                 }
                 Color.clear.frame(height: 1).id("bottom")
             }
-            .padding(.horizontal, 32)
+            .padding(.horizontal, 24)
             .padding(.top, 12)
             .padding(.bottom, 16)
-            .frame(maxWidth: 820, alignment: .leading)
+            .frame(maxWidth: ChatTheme.columnWidth, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .center)
             .background(
                 ChatReadingViewport(
@@ -1763,15 +1773,9 @@ struct ChatHeaderBar: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Button(action: { model.startNewChat() }) {
-                Image(systemName: "square.and.pencil")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(0.75))
-                    .frame(width: 30, height: 30)
-                    .contentShape(Rectangle())
+            SidebarIconButton(icon: "square.and.pencil", help: "New chat") {
+                model.startNewChat()
             }
-            .buttonStyle(.plain)
-            .help("New Chat")
 
             Text(model.activeSessionTitle)
                 .font(.system(size: 14, weight: .semibold))
@@ -1837,17 +1841,9 @@ private struct ChatSessionInfoCard: View {
                 .fixedSize(horizontal: true, vertical: false)
         }
         .font(OKFont.captionSmall)
-        .foregroundColor(NordTheme.secondaryText(colorScheme))
+        .foregroundColor(ChatTheme.secondaryText(colorScheme))
         .padding(.horizontal, 10)
         .frame(height: 30)
-        .background(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(NordTheme.badgeFill(colorScheme).opacity(0.72))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .strokeBorder(NordTheme.border(colorScheme), lineWidth: 1)
-        )
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
             [presentation.project, presentation.turns].joined(separator: ", ")
@@ -1883,7 +1879,7 @@ struct ChatEmptyStateView: View {
 
             Text("Ask anything. Existing chats are in the sidebar.")
                 .font(OKFont.bodyCompact)
-                .foregroundColor(NordTheme.secondaryText(colorScheme))
+                .foregroundColor(ChatTheme.secondaryText(colorScheme))
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: 320)
@@ -1924,7 +1920,7 @@ private struct ChatHistoryTopLoader: View {
                         .opacity(0.72)
                 }
             }
-            .foregroundColor(error == nil ? NordTheme.secondaryText(colorScheme) : .red)
+            .foregroundColor(error == nil ? ChatTheme.secondaryText(colorScheme) : .red)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
             .background(Capsule().fill(NordTheme.badgeFill(colorScheme)))
@@ -1951,7 +1947,7 @@ private struct ChatLoadingStateView: View {
                 .scaleEffect(0.75)
             Text("Opening chat…")
                 .font(OKFont.bodyCompact)
-                .foregroundColor(NordTheme.secondaryText(colorScheme))
+                .foregroundColor(ChatTheme.secondaryText(colorScheme))
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 96)
@@ -1976,14 +1972,11 @@ struct ChatNewChatLandingView: View {
                     VStack(spacing: 20) {
                         // Greeting
                         VStack(spacing: 7) {
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 26, weight: .light))
-                                .foregroundColor(NordTheme.accentPurple(colorScheme).opacity(0.65))
                             Text("What can I help with?")
-                                .font(.system(size: 19, weight: .semibold))
+                                .font(.system(size: 25, weight: .semibold))
                                 .foregroundColor(NordTheme.primaryText(colorScheme))
                         }
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, alignment: .leading)
 
                         // Split input composer (no background fill)
                         LandingInputComposer(model: model)
@@ -1996,10 +1989,10 @@ struct ChatNewChatLandingView: View {
                         // Task Instructions — top 2 recent + "New", all in one row
                         VStack(alignment: .leading, spacing: 9) {
                             HStack(alignment: .firstTextBaseline) {
-                                Text("TASK INSTRUCTIONS")
+                                Text("Task instructions")
                                     .font(.system(size: 10, weight: .semibold))
-                                    .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(0.7))
-                                    .tracking(0.6)
+                                    .foregroundColor(ChatTheme.secondaryText(colorScheme))
+                                    .tracking(0.1)
                                 Spacer()
                                 Button("Manage") {
                                     AppDelegate.shared?.showTaskInstructionsWindow()
@@ -2009,7 +2002,7 @@ struct ChatNewChatLandingView: View {
                                 .buttonStyle(.plain)
                             }
 
-                            HStack(spacing: 10) {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
                                 ForEach(Array(model.availableTaskTemplates.suffix(2).reversed())) { template in
                                     TaskInstructionTile(template: template, model: model)
                                         .frame(maxWidth: 200)
@@ -2021,8 +2014,6 @@ struct ChatNewChatLandingView: View {
                                 ) {
                                     AppDelegate.shared?.showTaskInstructionsWindow()
                                 }
-                                .frame(width: 72)
-                                Spacer(minLength: 0)
                             }
                         }
 
@@ -2042,12 +2033,12 @@ struct ChatNewChatLandingView: View {
                         }
                     }
                 }
-                .padding(.horizontal, 44)
-                .frame(maxWidth: 680)
+                .padding(.horizontal, 24)
+                .frame(maxWidth: ChatTheme.columnWidth)
                 // Centre vertically when content is shorter than the view;
                 // scroll naturally when tiles overflow.
-                .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .center)
                 .padding(.vertical, 36)
+                .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .center)
             }
         }
     }
@@ -2130,7 +2121,7 @@ struct AgentAccessSettingsButton: View {
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(isHovered
                                  ? NordTheme.primaryText(colorScheme)
-                                 : NordTheme.secondaryText(colorScheme))
+                                 : ChatTheme.secondaryText(colorScheme))
                 .frame(width: ComposerToolbarLayout.settingsButtonWidth,
                        height: ComposerToolbarLayout.settingsButtonWidth)
                 .contentShape(Rectangle())
@@ -2238,7 +2229,7 @@ struct ComposerSelectionToolbar<SendButton: View>: View {
             Text("newline")
                 .font(.system(size: 9, weight: .medium))
         }
-        .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(0.55))
+        .foregroundColor(ChatTheme.secondaryText(colorScheme))
         .padding(.horizontal, 6)
         .transition(.opacity)
     }
@@ -2266,7 +2257,6 @@ struct ComposerSelectionToolbar<SendButton: View>: View {
                     icon: model.canChangeSessionSetup ? "text.badge.star" : "lock.fill",
                     title: model.displayedTaskInstructionTitle,
                     isActive: model.hasDisplayedTaskInstruction,
-                    activeColor: NordTheme.accent(colorScheme),
                     colorScheme: colorScheme,
                     showsChevron: model.canChangeSessionSetup,
                     maxTitleWidth: maxTitleWidth
@@ -2287,7 +2277,6 @@ struct ComposerSelectionToolbar<SendButton: View>: View {
                     icon: "plus",
                     title: "Add instruction",
                     isActive: false,
-                    activeColor: NordTheme.accent(colorScheme),
                     colorScheme: colorScheme,
                     showsChevron: false,
                     maxTitleWidth: maxTitleWidth
@@ -2336,7 +2325,6 @@ struct ComposerSelectionToolbar<SendButton: View>: View {
                 icon: model.canChangeSessionSetup ? "folder" : "lock.fill",
                 title: model.displayedProjectName,
                 isActive: model.hasDisplayedProject,
-                activeColor: NordTheme.accentGreen(colorScheme),
                 colorScheme: colorScheme,
                 showsChevron: model.canChangeSessionSetup,
                 maxTitleWidth: maxTitleWidth
@@ -2382,14 +2370,7 @@ struct LandingInputComposer: View {
     // input visually lifts above the conversation transcript and the
     // border/shadow read as a single layered card rather than a thin
     // outline floating over the editor background.
-    private var surfaceFill: Color {
-        switch colorScheme {
-        case .dark:
-            return Color(red: 30 / 255, green: 32 / 255, blue: 38 / 255)
-        default:
-            return Color(red: 252 / 255, green: 252 / 255, blue: 254 / 255)
-        }
-    }
+    private var surfaceFill: Color { ChatTheme.elevated(colorScheme) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -2398,7 +2379,7 @@ struct LandingInputComposer: View {
                 if model.inputText.isEmpty {
                     Text(model.isRunning ? "Steer the current task…" : "Ask OmniAgent anything…")
                         .font(.system(size: ChatComposerMetrics.fontSize))
-                        .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(0.45))
+                        .foregroundColor(ChatTheme.secondaryText(colorScheme))
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
                         .allowsHitTesting(false)
@@ -2417,6 +2398,7 @@ struct LandingInputComposer: View {
                 )
                 .frame(height: inputHeight)
                 .padding(.horizontal, 4)
+                .onAppear { inputHeight = ChatComposerMetrics.height(for: model.inputText) }
                 .onChange(of: model.inputText) { _, newValue in
                     inputHeight = ChatComposerMetrics.height(for: newValue)
                 }
@@ -2485,6 +2467,7 @@ struct LandingInputComposer: View {
                 .disabled(inputIsEmpty && !model.isRunning)
                 .onHover { isSendHovered = $0 }
                 .help(sendButtonHelp)
+                .accessibilityLabel(isStopState ? "Stop current turn" : isSteeringState ? "Steer current task" : "Send message")
             }
             .padding(.horizontal, 10)
             .padding(.top, 6)
@@ -2497,12 +2480,12 @@ struct LandingInputComposer: View {
                 .onChange(of: geometry.size.width) { _, width in composerWidth = width }
         })
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: ChatTheme.composerRadius, style: .continuous)
                 .fill(surfaceFill)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: ChatTheme.composerRadius, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: ChatTheme.composerRadius, style: .continuous)
                 .strokeBorder(
                     isFocused
                         ? NordTheme.accent(colorScheme).opacity(0.55)
@@ -2513,13 +2496,11 @@ struct LandingInputComposer: View {
         )
         .shadow(
             color: .black.opacity(
-                colorScheme == .dark
-                    ? (isFocused ? 0.30 : 0.20)
-                    : (isFocused ? 0.10 : 0.06)
+                colorScheme == .dark ? 0.10 : 0.035
             ),
-            radius: isFocused ? 14 : 9,
+            radius: 8,
             x: 0,
-            y: isFocused ? 4 : 2
+            y: 2
         )
         .animation(.easeInOut(duration: 0.16), value: isFocused)
     }
@@ -2530,14 +2511,14 @@ struct LandingInputComposer: View {
         if isStopState { return Color.red }
         if isSteeringState { return NordTheme.accentGreen(colorScheme) }
         if inputIsEmpty { return NordTheme.border(colorScheme).opacity(1.8) }
-        return NordTheme.accent(colorScheme)
+        return NordTheme.primaryText(colorScheme)
     }
 
     private var sendButtonIconColor: Color {
         if inputIsEmpty, !model.isRunning {
-            return NordTheme.secondaryText(colorScheme).opacity(0.45)
+            return ChatTheme.secondaryText(colorScheme)
         }
-        return .white
+        return isStopState || isSteeringState ? .white : ChatTheme.canvas(colorScheme)
     }
 
     private var sendButtonShadowColor: Color {
@@ -2608,7 +2589,6 @@ private struct AgentModelMenu: View {
                     icon: !model.hasLoadedAgentModelOptions ? "hourglass" : "cpu",
                     title: model.activeAgentModelLabel,
                     isActive: true,
-                    activeColor: NordTheme.accentPurple(colorScheme),
                     colorScheme: colorScheme,
                     maxTitleWidth: maxTitleWidth
                 )
@@ -2631,7 +2611,7 @@ private struct AgentModelMenu: View {
 
                     Text("Use the exact model ID for \(model.activeAIProvider).")
                         .font(.system(size: 11))
-                        .foregroundColor(NordTheme.secondaryText(colorScheme))
+                        .foregroundColor(ChatTheme.secondaryText(colorScheme))
 
                     HStack {
                         Button("Cancel") {
@@ -2669,7 +2649,6 @@ private struct ComposerPillLabel: View {
     let icon: String
     let title: String
     let isActive: Bool
-    let activeColor: Color
     let colorScheme: ColorScheme
     var showsChevron: Bool = true
     /// Upper bound on the width of the title label. Very long titles
@@ -2698,30 +2677,10 @@ private struct ComposerPillLabel: View {
             }
         }
         .accessibilityLabel(title)
-        .foregroundColor(
-            isActive
-                ? activeColor
-                : NordTheme.secondaryText(colorScheme).opacity(0.65)
-        )
+        .foregroundColor(isActive ? NordTheme.primaryText(colorScheme) : ChatTheme.secondaryText(colorScheme))
         .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(
-            Capsule()
-                .fill(
-                    isActive
-                        ? activeColor.opacity(0.10)
-                        : NordTheme.badgeFill(colorScheme).opacity(0.85)
-                )
-        )
-        .overlay(
-            Capsule()
-                .strokeBorder(
-                    isActive
-                        ? activeColor.opacity(0.25)
-                        : NordTheme.border(colorScheme).opacity(0.6),
-                    lineWidth: 0.5
-                )
-        )
+        .padding(.vertical, 6)
+        .background(ChatTheme.subtle(colorScheme), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 }
 
@@ -2740,10 +2699,10 @@ private struct LandingTileSection<Content: View>: View {
         VStack(alignment: .leading, spacing: 9) {
             // Section header
             HStack(alignment: .firstTextBaseline) {
-                Text(title.uppercased())
+                Text(title)
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(0.7))
-                    .tracking(0.6)
+                    .foregroundColor(ChatTheme.secondaryText(colorScheme))
+                    .tracking(0.1)
                 Spacer()
                 if let label = actionLabel, let action = action {
                     Button(action: action) {
@@ -2783,7 +2742,7 @@ private struct TaskInstructionTile: View {
                         .foregroundColor(
                             isDefault
                                 ? NordTheme.accent(colorScheme)
-                                : NordTheme.secondaryText(colorScheme).opacity(0.35)
+                                : ChatTheme.secondaryText(colorScheme).opacity(0.35)
                         )
                     Text(template.heading)
                         .font(.system(size: 12, weight: .semibold))
@@ -2792,7 +2751,7 @@ private struct TaskInstructionTile: View {
                 }
                 Text(template.instructions)
                     .font(.system(size: 11))
-                    .foregroundColor(NordTheme.secondaryText(colorScheme))
+                    .foregroundColor(ChatTheme.secondaryText(colorScheme))
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -2805,17 +2764,17 @@ private struct TaskInstructionTile: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(
                         isDefault
-                            ? NordTheme.accent(colorScheme).opacity(colorScheme == .dark ? 0.12 : 0.08)
+                            ? ChatTheme.selection(colorScheme)
                             : hovered
                                 ? NordTheme.badgeFill(colorScheme)
-                                : NordTheme.panelBackground(colorScheme)
+                                : ChatTheme.subtle(colorScheme)
                     )
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .strokeBorder(
                         isDefault
-                            ? NordTheme.accent(colorScheme).opacity(0.38)
+                            ? NordTheme.border(colorScheme)
                             : NordTheme.border(colorScheme),
                         lineWidth: 1
                     )
@@ -2824,6 +2783,9 @@ private struct TaskInstructionTile: View {
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
         .animation(.easeInOut(duration: 0.12), value: hovered)
+        .disabled(model.isUpdatingDefaultTaskTemplate)
+        .accessibilityLabel(template.heading)
+        .accessibilityValue(isDefault ? "Selected" : "Not selected")
         .help(isDefault ? "Active — click to deselect" : "Set as default instruction")
     }
 }
@@ -2841,10 +2803,10 @@ private struct LandingAddTile: View {
             VStack(spacing: 5) {
                 Image(systemName: icon)
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(NordTheme.accent(colorScheme).opacity(0.75))
+                    .foregroundColor(ChatTheme.secondaryText(colorScheme))
                 Text(label)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(NordTheme.secondaryText(colorScheme))
+                    .foregroundColor(ChatTheme.secondaryText(colorScheme))
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
             }
@@ -2857,12 +2819,13 @@ private struct LandingAddTile: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .strokeBorder(
                         NordTheme.border(colorScheme),
-                        style: StrokeStyle(lineWidth: 1, dash: [4, 3])
+                        lineWidth: 1
                     )
             )
         }
         .buttonStyle(.plain)
         .help(help)
+        .accessibilityLabel(help)
         .onHover { hovered = $0 }
         .animation(.easeInOut(duration: 0.12), value: hovered)
     }
@@ -2881,7 +2844,7 @@ private struct FeatureTile: View {
             HStack(alignment: .top, spacing: 11) {
                 Image(systemName: icon)
                     .font(.system(size: 15))
-                    .foregroundColor(NordTheme.accent(colorScheme).opacity(0.85))
+                    .foregroundColor(ChatTheme.secondaryText(colorScheme))
                     .frame(width: 20, alignment: .top)
                     .padding(.top, 1)
                 VStack(alignment: .leading, spacing: 3) {
@@ -2890,7 +2853,7 @@ private struct FeatureTile: View {
                         .foregroundColor(NordTheme.primaryText(colorScheme))
                     Text(description)
                         .font(.system(size: 11))
-                        .foregroundColor(NordTheme.secondaryText(colorScheme))
+                        .foregroundColor(ChatTheme.secondaryText(colorScheme))
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -2901,7 +2864,7 @@ private struct FeatureTile: View {
             .frame(maxWidth: .infinity, minHeight: 66, alignment: .topLeading)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(hovered ? NordTheme.badgeFill(colorScheme) : NordTheme.panelBackground(colorScheme))
+                    .fill(hovered ? NordTheme.badgeFill(colorScheme) : ChatTheme.subtle(colorScheme))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -2991,10 +2954,11 @@ enum ChatMessageTimestamp {
     static func label(for date: Date, now: Date = Date()) -> String {
         let calendar = Calendar.current
 
-        if calendar.isDateInToday(date) {
+        if calendar.isDate(date, inSameDayAs: now) {
             return time.string(from: date)
         }
-        if calendar.isDateInYesterday(date) {
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
+           calendar.isDate(date, inSameDayAs: yesterday) {
             return "Yesterday \(time.string(from: date))"
         }
         if calendar.isDate(date, equalTo: now, toGranularity: .year) {
@@ -3016,39 +2980,58 @@ struct UserBubbleView: View {
     /// server history, where no send time is available.
     var sentAt: Date? = nil
     var steeringState: SteeringDeliveryState? = nil
+    @State private var isHovered = false
+    @State private var copyVisibility = ChatCopyVisibility()
+    @State private var copyHoldTask: Task<Void, Never>?
+    @State private var copyHeld = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var copyFocused: Bool
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        // The user message now lives inside its own rounded "paper"
-        // container, mirroring the assistant's final-answer surface.
-        // The copy icon is tucked into the bottom-right corner of the
-        // same container so the affordance is always one click away
-        // without sitting outside the bubble.
+        // A quiet trailing surface distinguishes prompts from assistant prose.
+        // Timestamp, delivery state and copy remain attached to the message.
         HStack(alignment: .top) {
             Spacer(minLength: 60)
             VStack(alignment: .trailing, spacing: 4) {
-                // Render user input as Markdown so prompts that paste in
-                // code fences, lists, or inline formatting display
-                // structurally the same as the assistant's answer.
-                // Falls back to plain `Text` when the message is short
-                // single-line prose so very simple inputs avoid the
-                // extra parse work and keep their original spacing.
-                if Self.shouldRenderAsMarkdown(text) {
-                    ChatMarkdownView(text: text, baseFontSize: 13)
-                        .equatable()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    Text(text)
-                        .font(OKFont.body)
-                        .foregroundColor(bubbleTextColor)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+                VStack(alignment: .trailing, spacing: 4) {
+                    // Render user input as Markdown so prompts that paste in
+                    // code fences, lists, or inline formatting display
+                    // structurally the same as the assistant's answer.
+                    // Falls back to plain `Text` when the message is short
+                    // single-line prose so very simple inputs avoid the
+                    // extra parse work and keep their original spacing.
+                    if Self.shouldRenderAsMarkdown(text) {
+                        ChatMarkdownView(text: text, baseFontSize: 13)
+                            .equatable()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        Text(text)
+                            .font(OKFont.body)
+                            .foregroundColor(bubbleTextColor)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
 
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 10)
+                .padding(.bottom, 16)
+                .frame(maxWidth: 560, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(bubbleFillColor)
+                )
+                // Clip first so any wide child (code blocks, tables) honours
+                // the rounded bubble corners instead of poking past them.
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(bubbleBorderColor, lineWidth: 1)
+                )
                 // Footer: send time on the left, copy action on the right.
-                // Sharing one row keeps the bubble's vertical rhythm
-                // unchanged from before the timestamp was added.
+                // Reserve the copy slot so hover never moves the transcript.
                 HStack(spacing: 8) {
                     if let steeringState {
                         HStack(spacing: 4) {
@@ -3061,35 +3044,44 @@ struct UserBubbleView: View {
                         .foregroundColor(steeringColor(for: steeringState).opacity(0.82))
                         .help(steeringHelp(for: steeringState))
                     }
-                    if let sentAt {
-                        Text(ChatMessageTimestamp.label(for: sentAt))
-                            .font(.system(size: 10))
-                            .monospacedDigit()
-                            .foregroundColor(NordTheme.secondaryText(colorScheme).opacity(0.55))
-                            .help(ChatMessageTimestamp.fullLabel(for: sentAt))
-                            .accessibilityLabel("Sent \(ChatMessageTimestamp.fullLabel(for: sentAt))")
-                    }
+                    ChatMessageTimeLabel(date: sentAt, context: "Sent")
                     Spacer(minLength: 0)
-                    ChatCopyButton(text: text, title: "Copy message")
+                    ChatCopyButton(text: text, title: "Copy message", onCopy: holdCopyButton)
+                        .focusable(interactions: .activate)
+                        .focused($copyFocused)
+                        .opacity(isHovered || copyFocused || copyHeld ? 1 : 0)
+                        .allowsHitTesting(isHovered || copyFocused || copyHeld)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: ChatCopyVisibility.fadeDuration),
+                                   value: isHovered || copyFocused || copyHeld)
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 10)
-            .padding(.bottom, 6)
-            .frame(maxWidth: 560, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(bubbleFillColor)
-            )
-            // Clip first so any wide child (code blocks, tables) honours
-            // the rounded bubble corners instead of poking past them.
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(bubbleBorderColor, lineWidth: 1)
-            )
+            .frame(maxWidth: 560, alignment: .trailing)
+            .contentShape(Rectangle())
+            .onHover { isHovered = $0 }
+            .onDisappear { copyHoldTask?.cancel(); copyHeld = false }
+            .contextMenu {
+                Button("Copy message") {
+                    NSPasteboard.general.clearContents()
+                    if NSPasteboard.general.setString(text, forType: .string) { holdCopyButton() }
+                }
+            }
+            .accessibilityAction(named: "Copy message") {
+                NSPasteboard.general.clearContents()
+                if NSPasteboard.general.setString(text, forType: .string) { holdCopyButton() }
+            }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private func holdCopyButton() {
+        copyHoldTask?.cancel()
+        copyVisibility.didCopy()
+        copyHeld = true
+        copyHoldTask = Task { @MainActor in
+            do { try await Task.sleep(for: .seconds(ChatCopyVisibility.holdDuration)) }
+            catch { return }
+            copyHeld = copyVisibility.isVisible(hovered: false, focused: false)
+        }
     }
 
     /// Heuristic that decides whether a user message benefits from the
@@ -3115,23 +3107,11 @@ struct UserBubbleView: View {
         return false
     }
 
-    // In dark mode the user-bubble uses a muted tinted surface instead of
-    // a saturated accent fill so it reads as a soft chip rather than a
-    // bright blue block. Light mode keeps the existing accent fill.
-    // The user bubble uses a tinted accent surface in both light and
-    // dark mode (Codex-style) instead of a saturated fill. This keeps
-    // the conversation visually quiet so the assistant prose — which is
-    // where the actual answer lives — remains the focal point.
     private var bubbleFillColor: Color {
         if let steeringState {
             return steeringColor(for: steeringState).opacity(colorScheme == .dark ? 0.16 : 0.09)
         }
-        switch colorScheme {
-        case .dark:
-            return NordTheme.accent(colorScheme).opacity(0.18)
-        default:
-            return NordTheme.accent(colorScheme).opacity(0.10)
-        }
+        return ChatTheme.subtle(colorScheme)
     }
 
     private var bubbleTextColor: Color {
@@ -3142,12 +3122,7 @@ struct UserBubbleView: View {
         if let steeringState {
             return steeringColor(for: steeringState).opacity(colorScheme == .dark ? 0.30 : 0.24)
         }
-        switch colorScheme {
-        case .dark:
-            return NordTheme.accent(colorScheme).opacity(0.32)
-        default:
-            return NordTheme.accent(colorScheme).opacity(0.22)
-        }
+        return .clear
     }
 
     private func steeringLabel(for state: SteeringDeliveryState) -> String {
@@ -3208,7 +3183,7 @@ struct ChatThinkingIndicator: View {
                 .background(NordTheme.accentPurple(colorScheme).opacity(0.1), in: Circle())
             Text("Thinking")
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(NordTheme.secondaryText(colorScheme))
+                .foregroundStyle(ChatTheme.secondaryText(colorScheme))
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .ignore)
@@ -3229,6 +3204,27 @@ enum ChatThinkingPresentation {
 }
 
 // MARK: - Assistant Message
+
+/// Presentation-only fallback: never persist a fabricated successful answer.
+/// Interrupted segments retain their real progress in an expandable disclosure.
+enum ChatAssistantAnswerPresentation {
+    static func answer(for message: ChatMessage, isStreaming: Bool) -> ChatBlock? {
+        if let final = message.blocks.first(where: { $0.kind == .finalAnswer }) { return final }
+        guard !isStreaming, let last = message.blocks.last else { return nil }
+        let stopped = message.blocks.contains { $0.activityPhase == .cancelled && $0.text == "Stopped by user" }
+        return ChatBlock(
+            id: "\(last.id):interrupted-answer", kind: .finalAnswer,
+            text: stopped ? "Stopped by user. Expand the progress summary to review the work completed so far."
+                : "This response ended before a final answer was available. Expand the progress summary to review the work so far.",
+            createdAt: last.createdAt
+        )
+    }
+
+    static func timestamp(for block: ChatBlock) -> Date? {
+        // Historical blocks currently carry the hydration time, not send time.
+        block.sentAt ?? (block.id.hasPrefix("server:") ? nil : block.createdAt)
+    }
+}
 
 struct AssistantMessageView: View {
     let message: ChatMessage
@@ -3251,7 +3247,7 @@ struct AssistantMessageView: View {
     }
 
     private var finalBlock: ChatBlock? {
-        message.blocks.first { $0.kind == .finalAnswer }
+        ChatAssistantAnswerPresentation.answer(for: message, isStreaming: isStreaming)
     }
 
     var body: some View {
@@ -3312,10 +3308,8 @@ struct FinalAnswerView: View {
     }
 
     var body: some View {
-        // Soft "paper" surface: a low-contrast lift on top of the
-        // editor background so the final answer reads as its own
-        // container without ever feeling bright. The copy icon stays
-        // permanently anchored bottom-right.
+        // Answers share the canvas rather than adding another nested card.
+        // The copy affordance remains permanently available below the prose.
         VStack(alignment: .trailing, spacing: 6) {
             // The final answer is rendered by Textual's
             // `StructuredText`, which builds on SwiftUI's own text
@@ -3346,6 +3340,7 @@ struct FinalAnswerView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             HStack(spacing: 10) {
+                ChatMessageTimeLabel(date: ChatAssistantAnswerPresentation.timestamp(for: block), context: "Answered")
                 if hasProgressiveContent {
                     Button(action: toggleFullContent) {
                         HStack(spacing: 5) {
@@ -3368,18 +3363,8 @@ struct FinalAnswerView: View {
                 )
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 14)
-        .padding(.bottom, 8)
+        .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(paperFill)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(NordTheme.border(colorScheme), lineWidth: 1)
-        )
     }
 
     private var fullContentButtonLabel: String {
@@ -3429,22 +3414,11 @@ struct FinalAnswerView: View {
             )
             .strong(.fontWeight(.semibold))
             .strikethrough(
-                .foregroundColor(NordTheme.secondaryText(colorScheme))
+                .foregroundColor(ChatTheme.secondaryText(colorScheme))
             )
     }
 
-    /// Subtle, never-bright paper colour:
-    /// - dark mode → a small lift above the window background
-    /// - light mode → a near-white tint, kept noticeably below pure white
-    /// Both tones sit comfortably next to the existing Nord palette.
-    private var paperFill: Color {
-        switch colorScheme {
-        case .dark:
-            return Color(red: 50 / 255, green: 50 / 255, blue: 54 / 255).opacity(0.85)
-        default:
-            return Color(red: 252 / 255, green: 252 / 255, blue: 254 / 255)
-        }
-    }
+
 }
 
 // MARK: - Copy Button
@@ -3459,6 +3433,7 @@ struct ChatCopyButton: View {
     /// "icon + Copy" pill. Code blocks use `CodeBlockCopyButton`
     /// instead, which matches their tighter header metrics.
     var iconOnly: Bool = true
+    var onCopy: (() -> Void)? = nil
     @Environment(\.colorScheme) private var colorScheme
     @State private var copied = false
     @State private var hovered = false
@@ -3485,7 +3460,7 @@ struct ChatCopyButton: View {
             .foregroundColor(
                 copied
                     ? NordTheme.accentGreen(colorScheme)
-                    : NordTheme.secondaryText(colorScheme).opacity(hovered ? 1.0 : 0.75)
+                    : ChatTheme.secondaryText(colorScheme).opacity(hovered ? 1.0 : 0.75)
             )
             .background(
                 Group {
@@ -3530,7 +3505,8 @@ struct ChatCopyButton: View {
 
     private func writeToPasteboard(_ value: String) {
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(value, forType: .string)
+        guard NSPasteboard.general.setString(value, forType: .string) else { return }
+        onCopy?()
         withAnimation { copied = true }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
             withAnimation { copied = false }
@@ -3577,7 +3553,7 @@ struct ChatMarkdownView: View, @MainActor Equatable {
                             .fill(NordTheme.accent(colorScheme).opacity(0.35))
                             .frame(width: 3)
                         ChatMarkdownView(text: content, baseFontSize: max(baseFontSize - 0.5, 10.5))
-                            .foregroundColor(NordTheme.secondaryText(colorScheme))
+                            .foregroundColor(ChatTheme.secondaryText(colorScheme))
                             .padding(.vertical, 1)
                     }
                     .padding(.vertical, 1)
@@ -3639,14 +3615,14 @@ struct ChatMarkdownView: View, @MainActor Equatable {
             Image(systemName: checked ? "checkmark.square.fill" : "square")
                 .font(.system(size: max(baseFontSize - 0.5, 10), weight: .medium))
                 .foregroundColor(
-                    checked ? NordTheme.accentGreen(colorScheme) : NordTheme.secondaryText(colorScheme)
+                    checked ? NordTheme.accentGreen(colorScheme) : ChatTheme.secondaryText(colorScheme)
                 )
                 .frame(width: 17, alignment: .trailing)
                 .padding(.top, 1)
         } else {
             Text(item.marker ?? "\(fallbackIndex + 1).")
                 .font(.system(size: baseFontSize, weight: .medium))
-                .foregroundColor(NordTheme.secondaryText(colorScheme))
+                .foregroundColor(ChatTheme.secondaryText(colorScheme))
                 .frame(width: item.markerWidth, alignment: .trailing)
         }
     }
@@ -4122,7 +4098,7 @@ private struct MarkdownTableView: View {
                     tableRow(row, isHeader: false, isLastRow: offset == rows.count - 1)
                 }
             }
-            .background(NordTheme.panelBackground(colorScheme))
+            .background(ChatTheme.sidebar(colorScheme))
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -4138,7 +4114,7 @@ private struct MarkdownTableView: View {
             ForEach(0..<layout.columnCount, id: \.self) { index in
                 tableCellText(index < cells.count ? cells[index] : "", isHeader: isHeader)
                     .foregroundColor(
-                        isHeader ? NordTheme.primaryText(colorScheme) : NordTheme.secondaryText(colorScheme)
+                        isHeader ? NordTheme.primaryText(colorScheme) : ChatTheme.secondaryText(colorScheme)
                     )
                     .frame(width: layout.widths[index], alignment: .leading)
                     .padding(.horizontal, 10)
@@ -4285,7 +4261,7 @@ private struct ChatErrorBanner: View {
             Button(action: onDismiss) {
                 Image(systemName: "xmark")
                     .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(NordTheme.secondaryText(colorScheme))
+                    .foregroundColor(ChatTheme.secondaryText(colorScheme))
             }
             .buttonStyle(.plain)
         }
