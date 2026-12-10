@@ -144,6 +144,7 @@ def build():
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script src="/theme.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>OmniKey AI Changelog - Releases, Fixes &amp; New Features</title>
     <meta
@@ -174,6 +175,7 @@ def build():
     />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/shell.css" />
+    <link rel="stylesheet" href="/theme.css" />
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
   </head>
   <body>

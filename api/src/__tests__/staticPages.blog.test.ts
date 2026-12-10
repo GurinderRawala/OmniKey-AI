@@ -156,4 +156,21 @@ describe('static blog pages', () => {
       );
     }
   });
+
+  it('loads the shared theme resolver before styles on every public page', () => {
+    for (const file of [
+      'index.html',
+      'agent.html',
+      'docs.html',
+      'blog.html',
+      'changelog.html',
+      '404.html',
+      'blog/a-desktop-agent-built-around-your-work.html',
+    ]) {
+      const page = fs.readFileSync(path.join(publicDir, file), 'utf8');
+      expect(page).toContain('src="/theme.js"');
+      expect(page).toContain('href="/theme.css"');
+      expect(page.indexOf('src="/theme.js"')).toBeLessThan(page.indexOf('rel="stylesheet"'));
+    }
+  });
 });
