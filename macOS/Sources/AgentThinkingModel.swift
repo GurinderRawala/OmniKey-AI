@@ -19,21 +19,31 @@ struct TimelineEntry: Identifiable {
 
 // MARK: - Compact history entry returned by GET /api/agent/sessions/:id/messages
 
+/// Optional ISO-8601 metadata; absent or malformed dates never break history.
+private func historyDate(_ value: String?) -> Date? {
+    guard let value else { return nil }
+    let formatter = ISO8601DateFormatter()
+    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    return formatter.date(from: value) ?? ISO8601DateFormatter().date(from: value)
+}
+
 struct SessionHistoryEntry: Decodable, Identifiable {
     let id: String
     let role: String   // "user" or "assistant"
     let text: String
     let blocks: [SessionHistoryBlock]?
+    let sentAt: Date?
     /// Snapshot saved for this assistant final (legacy, block-less history).
     let sessionDiff: SavedSessionDiff?
 
-    enum CodingKeys: String, CodingKey { case id, role, text, blocks, sessionDiff }
+    enum CodingKeys: String, CodingKey { case id, role, text, blocks, sessionDiff, sentAt, createdAt }
 
-    init(id: String, role: String, text: String, blocks: [SessionHistoryBlock]? = nil, sessionDiff: SavedSessionDiff? = nil) {
+    init(id: String, role: String, text: String, blocks: [SessionHistoryBlock]? = nil, sessionDiff: SavedSessionDiff? = nil, sentAt: Date? = nil) {
         self.id = id
         self.role = role
         self.text = text
         self.blocks = blocks
+        self.sentAt = sentAt
         self.sessionDiff = sessionDiff
     }
 
@@ -43,6 +53,8 @@ struct SessionHistoryEntry: Decodable, Identifiable {
         role = try c.decode(String.self, forKey: .role)
         text = try c.decode(String.self, forKey: .text)
         blocks = try c.decodeIfPresent([SessionHistoryBlock].self, forKey: .blocks)
+        sentAt = historyDate((try? c.decode(String.self, forKey: .sentAt))
+            ?? (try? c.decode(String.self, forKey: .createdAt)))
         // A malformed optional snapshot never breaks history loading.
         sessionDiff = try? c.decodeIfPresent(SavedSessionDiff.self, forKey: .sessionDiff)
     }
@@ -52,6 +64,7 @@ struct SessionHistoryBlock: Decodable, Identifiable {
     let id: String
     let kind: String
     let text: String
+    let sentAt: Date?
     let workingDirectory: String?
     let activityId: String?
     let activityPhase: ChatActivityPhase?
@@ -62,7 +75,7 @@ struct SessionHistoryBlock: Decodable, Identifiable {
     let sessionDiff: SavedSessionDiff?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, text, workingDirectory, activityId, activityPhase, contentLength, isContentTruncated, contentId, sessionDiff
+        case sentAt, createdAt, id, kind, text, workingDirectory, activityId, activityPhase, contentLength, isContentTruncated, contentId, sessionDiff
     }
 
     init(from decoder: Decoder) throws {
@@ -70,6 +83,8 @@ struct SessionHistoryBlock: Decodable, Identifiable {
         id = try c.decode(String.self, forKey: .id)
         kind = try c.decode(String.self, forKey: .kind)
         text = try c.decode(String.self, forKey: .text)
+        sentAt = historyDate((try? c.decode(String.self, forKey: .sentAt))
+            ?? (try? c.decode(String.self, forKey: .createdAt)))
         workingDirectory = try c.decodeIfPresent(String.self, forKey: .workingDirectory)
         activityId = try c.decodeIfPresent(String.self, forKey: .activityId)
         activityPhase = try c.decodeIfPresent(ChatActivityPhase.self, forKey: .activityPhase)
