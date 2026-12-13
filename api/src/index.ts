@@ -1,5 +1,6 @@
 import express from 'express';
 import { canonicalDomainRedirect } from './canonicalDomain';
+import { countCompletedDownload } from './downloadCounting';
 import cors from 'cors';
 import compression from 'compression';
 import path from 'path';
@@ -130,7 +131,7 @@ app.use('/api/usage', createUsageRouter());
 
 app.use('/api/agent', createAgentRouter());
 
-app.get('/macos/download', (_req, res) => {
+app.get('/macos/download', (req, res) => {
   const dmgPath = path.join(process.cwd(), 'macOS', 'OmniKeyAI.dmg');
 
   if (!fs.existsSync(dmgPath)) {
@@ -149,11 +150,12 @@ app.get('/macos/download', (_req, res) => {
     ...(fileSize ? { 'Content-Length': String(fileSize) } : {}),
   });
 
-  incrementDownloadCount('macos').catch(() => {});
+  const cancelCount = countCompletedDownload(req, res, () => incrementDownloadCount('macos'));
 
   const fileStream = fs.createReadStream(dmgPath);
 
   fileStream.on('error', (err) => {
+    cancelCount();
     logger.error('Failed to send OmniKeyAI.dmg for download.', { error: err });
     if (!res.headersSent) {
       res.status(500).send('Unable to download file.');
@@ -222,7 +224,7 @@ const WIN_ZIP_PATH = path.join(process.cwd(), 'windows', WIN_ZIP_FILENAME);
 
 // Serves the pre-built ZIP produced by windows/build_release_zip.ps1.
 // Streams through gzip to reduce response size on Cloud Run.
-app.get('/windows/download', (_req, res) => {
+app.get('/windows/download', (req, res) => {
   if (!fs.existsSync(WIN_ZIP_PATH)) {
     res.status(404).send('File not found.');
     return;
@@ -234,18 +236,23 @@ app.get('/windows/download', (_req, res) => {
     'Content-Encoding': 'gzip',
   });
 
-  incrementDownloadCount('windows').catch(() => {});
+  const cancelCount = countCompletedDownload(req, res, () => incrementDownloadCount('windows'));
 
   const fileStream = fs.createReadStream(WIN_ZIP_PATH);
   const gzip = zlib.createGzip();
 
   fileStream.on('error', (err) => {
+    cancelCount();
     logger.error('Failed to send Windows ZIP for download.', { error: err });
     if (!res.headersSent) {
       res.status(500).send('Unable to download file.');
     }
   });
 
+  gzip.on('error', (err) => {
+    res.destroy(err);
+    logger.error('Failed to compress Windows ZIP for download.', { error: err });
+  });
   fileStream.pipe(gzip).pipe(res);
 });
 
