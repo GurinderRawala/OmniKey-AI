@@ -102,6 +102,32 @@ jobs:
       - name: Run tests
         run: pnpm test
 
+  installers:
+    name: One-command installer (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check macOS installer syntax and behavior
+        if: runner.os == 'macOS'
+        run: |
+          /bin/bash -n scripts/install.sh
+          node --test scripts/tests/install-macos.test.mjs
+      - name: Check Windows installer mocked end-to-end behavior
+        if: runner.os == 'macOS'
+        shell: pwsh
+        run: ./scripts/tests/install-windows.Tests.ps1
+      - name: Check Windows installer contracts (PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./scripts/tests/install-windows-native.Tests.ps1
+
   macos:
     name: Build and test (macOS app)
     # macos-14 ships Swift 5.10, which cannot even parse swift-tools-version:6.0.

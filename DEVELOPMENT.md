@@ -102,6 +102,39 @@ Telegram needs `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `.env` — see [`t
 | `pnpm test:tooling`                  | Run the workspace/tooling contract tests (`node --test scripts/tests/workspace.test.mjs`).                                                                                                              |
 | `pnpm test:cache`                    | Check Turbo cache behaviour (`node scripts/test-turbo-cache.mjs`).                                                                                                                                      |
 
+### One-command installer regression tests
+
+The scripts served at `/install.sh` and `/install.ps1` install and update the CLI,
+persistent backend service, and desktop app. Do not test them against your own
+installation: the regression harnesses isolate HOME, downloads, processes, and
+package-manager commands.
+
+```sh
+/bin/bash -n scripts/install.sh
+shellcheck scripts/install.sh
+node --test scripts/tests/install-macos.test.mjs  # macOS system Bash 3.2
+pwsh -NoProfile -File scripts/tests/install-windows.Tests.ps1  # macOS/Linux mocks
+pwsh -NoProfile -File scripts/tests/install-windows-native.Tests.ps1
+```
+
+CI runs the full mocked installers on macOS and the native contract suite under
+Windows PowerShell 5.1 (including actual `.cmd` execution). These tests do not
+replace a release smoke test with real package managers, launchd/NSSM, UAC, and
+signed desktop downloads.
+
+Re-running the public commands preserves `~/.omnikey/config.json`, provider
+settings, databases, and desktop preferences. Invalid configuration or legacy
+state without a `config.json` requires manual recovery rather than silent
+onboarding. Existing Homebrew installations remain Homebrew-managed; if the
+formula trails npm, the installer reports that limitation rather than installs a
+conflicting CLI. Native service changes on Windows require administrator approval.
+
+Desktop version comparisons use the downloaded payload, not potentially stale
+update-feed metadata. Windows portable installs can be selected explicitly with
+`OMNIKEY_WINDOWS_INSTALL_DIR`; macOS supports `OMNIKEY_APP_INSTALL_DIR`. The existing
+`OMNIKEY_WINDOWS_URL` and `OMNIKEY_MACOS_URL` download overrides remain supported.
+Close the Windows app from its tray icon when prompted before replacement.
+
 ### Filtering and the Turbo cache
 
 - `pnpm --filter <name> <script>` runs one workspace's script directly, where `<name>` is `omnikey-ai-api`, `omnikey-cli`, or `telegram` (list them with `pnpm -r ls --depth -1`). It **bypasses the Turbo task graph**: `pnpm --filter omnikey-cli build` does not rebuild the API or Telegram first, so it can copy stale or missing outputs. Use `pnpm build:cli` (or `pnpm build`) when you need complete CLI artifacts.
