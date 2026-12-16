@@ -58,3 +58,7 @@ try {
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force
 }
+
+# GitHub Actions propagates LASTEXITCODE from the intentional native failure probe.
+# Reaching here means every assertion and cleanup succeeded; do not leak that probe.
+exit 0
