@@ -28,6 +28,16 @@ try {
         Assert-Throws { Get-ConfiguredPort }
         Assert ([IO.File]::ReadAllText($ConfigPath) -eq $invalid) 'Invalid config was modified.'
     }
+    foreach ($bytes in @(
+        [byte[]](0xEF,0xBB,0xBF,0x7B,0x7D),
+        [byte[]](0xFF,0xFE,0x7B,0,0x7D,0),
+        [byte[]](0xFE,0xFF,0,0x7B,0,0x7D),
+        [byte[]](0x7B,0x22,0x78,0x22,0x3A,0x22,0xFF,0x22,0x7D)
+    )) {
+        [IO.File]::WriteAllBytes($ConfigPath, $bytes)
+        Assert-Throws { Get-ConfiguredPort }
+        Assert ([Convert]::ToBase64String($bytes) -eq [Convert]::ToBase64String([IO.File]::ReadAllBytes($ConfigPath))) 'Invalid encoding was modified.'
+    }
     Assert ((ConvertTo-PsLiteral "C:\user's folder\omnikey.cmd") -eq "'C:\user''s folder\omnikey.cmd'") 'PowerShell quoting failed.'
     foreach ($pair in @(@('1.2.3-beta.2', '1.2.3-beta.10'), @('1.2.3-rc.1', '1.2.3'), @('1.2.3', '1.3.0'))) {
         Assert ((Compare-SemVer (ConvertTo-SemVer $pair[0]) (ConvertTo-SemVer $pair[1])) -lt 0) 'Version ordering failed.'

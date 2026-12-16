@@ -647,6 +647,18 @@ $Cases['invalid config.json fails before any change'] = {
     }
 }
 
+$Cases['BOM configuration is rejected before updating and preserved byte-for-byte'] = {
+    $s = New-CurrentInstall 'bom-config'
+    Set-State $s 'cli_version' '1.8.20'
+    $config = Join-Path $s 'home/.omnikey/config.json'
+    $bytes = [byte[]](0xEF,0xBB,0xBF) + [Text.Encoding]::UTF8.GetBytes('{"OMNIKEY_PORT":7172,"CUSTOM":"keep"}')
+    [IO.File]::WriteAllBytes($config, $bytes)
+    $r = Invoke-Installer $s
+    Assert-Fail $r 'not a valid JSON object'
+    Assert-NotCalled $r '^(winget|npm install|omnikey|elevated|download)'
+    Assert ([Convert]::ToBase64String([IO.File]::ReadAllBytes($config)) -eq [Convert]::ToBase64String($bytes)) 'BOM config changed'
+}
+
 $Cases['download is retried then succeeds'] = {
     $s = New-CurrentInstall 'download-retry'
     Set-InstalledApp (Get-AppDir $s) '1.22.5'

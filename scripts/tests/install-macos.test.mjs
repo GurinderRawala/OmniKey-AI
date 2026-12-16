@@ -670,3 +670,17 @@ test('installer keeps canonical URLs, adds no telemetry endpoints, never uses th
   assert.deepEqual([...hosts].sort(), ['127.0.0.1:', 'getomnikey.com', 'nodejs.org'].sort());
   assert.doesNotMatch(src, /omnikey restart-daemon|"restart-daemon"|action=restart/);
 });
+
+
+test('BOM configuration fails before CLI update and preserves every byte', opts, () => {
+  for (const bytes of [Buffer.from('\ufeff{"OMNIKEY_PORT":8123,"CUSTOM":"keep"}'), Buffer.from([0xff, 0xfe, 0x7b, 0, 0x7d, 0])]) {
+    const s = configured().state('cli_version', '1.0.0');
+    const config = s.p('home/.omnikey/config.json');
+    fs.writeFileSync(config, bytes);
+    const r = s.run();
+    assert.notEqual(r.code, 0, r.out);
+    assert.match(r.out, /byte-order mark/);
+    assert.deepEqual(fs.readFileSync(config), bytes);
+    assert.doesNotMatch(s.calls(), /npm install|omnikey.*daemon|onboard|curl/);
+  }
+});

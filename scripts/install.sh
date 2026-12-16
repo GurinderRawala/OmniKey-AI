@@ -365,6 +365,13 @@ preflight_config() {
     FRESH=1
     return 0
   fi
+  # Foundation can remove a BOM that the CLI's JSON.parse rejects. Refuse it
+  # before any package/service change rather than risk resetting settings.
+  local signature
+  signature="$(od -An -tx1 -N3 "$CONFIG_PATH" | tr -d '[:space:]')" || fail "Cannot read ${CONFIG_PATH}."
+  case "$signature" in
+    efbbbf*|fffe*|feff*) fail "${CONFIG_PATH} has a byte-order mark. Save it as UTF-8 without BOM, then re-run; nothing was changed." ;;
+  esac
   out="$(read_config_port 2>/dev/null || echo 'ERR it cannot be read')"
   case "$out" in
     "PORT "*) PORT="${out#PORT }" ;;

@@ -208,7 +208,12 @@ function Get-DaemonState([int]$Port) {
 function Get-ConfiguredPort {
     if (-not (Test-Path -LiteralPath $ConfigPath)) { return $DefaultPort }
     try {
-        $raw = Get-Content -LiteralPath $ConfigPath -Raw
+        # Match the CLI's UTF-8 JSON reader; Get-Content silently strips BOMs,
+        # but the CLI would treat those files as empty and overwrite settings.
+        $bytes = [IO.File]::ReadAllBytes($ConfigPath)
+        $utf8 = New-Object System.Text.UTF8Encoding($false, $true)
+        $raw = $utf8.GetString($bytes)
+        if ($raw.Length -gt 0 -and [int]$raw[0] -eq 0xFEFF) { throw 'UTF-8 BOM is not supported by the CLI.' }
         # Checked textually too: PowerShell 7 unwraps a one-element JSON array into an object.
         if ($raw -and $raw.TrimStart().StartsWith('{')) { $config = $raw | ConvertFrom-Json } else { $config = $null }
     } catch { $config = $null }
