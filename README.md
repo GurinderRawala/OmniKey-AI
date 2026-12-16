@@ -32,6 +32,31 @@
 
 ## Getting Started
 
+### One-command install or update
+
+Run the same command for a first installation or an update:
+
+**macOS** (Terminal):
+
+```sh
+curl -fsSL https://getomnikey.com/install.sh | bash
+```
+
+**Windows** (PowerShell):
+
+```powershell
+iwr -useb https://getomnikey.com/install.ps1 | iex
+```
+
+The installers ensure Node.js 22+ is available, install or update `omnikey-cli`,
+and install or update the desktop app. Existing settings and provider credentials
+are retained; only a fresh configuration runs interactive onboarding. A backend
+update restarts the daemon using its configured port. Otherwise a healthy daemon
+is left running, or a stopped daemon is started. Current or newer versions are
+not downgraded. Close/save any active desktop work before updating.
+
+### Manual setup
+
 1. **Install the CLI:**
 
    ```sh
