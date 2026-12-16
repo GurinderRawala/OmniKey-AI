@@ -23,23 +23,34 @@ st() { [ -e "$STATE/$1" ]; }
 val() { cat "$STATE/$1" 2>/dev/null; }
 case "$(basename "$0")" in
   uname) [ "$1" = -m ] && echo arm64 || echo Darwin ;;
-  sleep) : ;;
+  sleep) echo $(( $(val clock) + \${1%.*} )) >"$STATE/clock" ;; # fake clock
+  date) [ "$1" = +%s ] && { val clock; exit 0; }; exec /bin/date "$@" ;;
+  lsof)
+    port=""; for a in "$@"; do case "$a" in -iTCP:*) port="\${a#-iTCP:}" ;; esac; done
+    st loaded && [ "$(val job_port || val healthy_port)" = "$port" ] && echo 4343
+    exit 0 ;;
   open) log "$@" ;;
   sudo) log "$@"; exec "$@" ;;
   mv)
     case "$1" in */.OmniKeyAI.install.*/OmniKeyAI.app) st mv_fail && exit 1 ;; esac
     exec /bin/mv "$@" ;;
-  launchctl) log "$@"; [ "$1" = list ] && st loaded ;;
+  launchctl)
+    log "$@"
+    [ "$1" = list ] && st loaded && printf '{\n\t"Label" = "%s";\n\t"PID" = 4343;\n};\n' "$2" ;;
   curl)
-    out=""; url=""; prev=""
+    out=""; url=""; prev=""; max=""
     for a in "$@"; do
       [ "$prev" = -o ] && out="$a"
+      [ "$prev" = --max-time ] && max="$a"
       case "$a" in http://*|https://*) url="$a" ;; esac
       prev="$a"
     done
     case "$url" in
       */health)
         port="\${url#http://127.0.0.1:}"; port="\${port%/health}"
+        if st loaded && st health_hang; then # accepts, never answers
+          echo "health $max" >>"$CALLS"; echo $(( $(val clock) + max )) >"$STATE/clock"; exit 28
+        fi
         [ "$(val port_other)" = "$port" ] && { echo '<html>nope</html>'; exit 0; }
         [ "$(val healthy_port)" = "$port" ] && { echo '{"status":"ok"}'; exit 0; }
         exit 7 ;;
@@ -59,11 +70,21 @@ case "$(basename "$0")" in
     elif [ "$1" = detach ]; then
       st detach_fail && exit 1
       rm -rf "\${!#}"
+      if st work_stuck; then # leave an undeletable file in the work dir
+        stuck="$(dirname "\${!#}")/stuck"; mkdir -p "$stuck" && touch "$stuck/f" && chmod 500 "$stuck"
+        echo "$stuck" >"$STATE/stuck_dir"
+      fi
     fi ;;
   codesign)
     if [ "$1" = --verify ]; then
       st codesign_fail && exit 1
-      case "\${!#}" in */.OmniKeyAI.install.*) st codesign_fail_stage && exit 1 ;; esac
+      case "\${!#}" in */.OmniKeyAI.install.*)
+        st codesign_fail_stage && exit 1
+        if st swap_race; then # user installs another version mid-run
+          target="$(dirname "$(dirname "\${!#}")")/OmniKeyAI.app"
+          rm -rf "$target" && cp -R "$FIXTURES/dmg/$(val swap_race)/OmniKeyAI.app" "$target"
+        fi ;;
+      esac
       exit 0
     else echo "TeamIdentifier=$(val team || echo VVJ24MPJZ6)" >&2; fi ;;
   osascript)
@@ -107,8 +128,15 @@ case "$(basename "$0")" in
       onboard) log onboard; mkdir -p "$HOME/.omnikey"; echo '{"AI_PROVIDER":"openai"}' >"$HOME/.omnikey/config.json" ;;
       daemon|restart-daemon)
         log "$@"
+        # Like the published CLI: re-serialize config.json, then load the job.
+        "$REAL_NODE" -e 'const fs = require("fs"), f = process.argv[1]; let c = {};
+          try { c = JSON.parse(fs.readFileSync(f, "utf8")); } catch {}
+          c.OMNIKEY_PORT = Number(process.argv[2]); c.TERMINAL_PLATFORM = "macos";
+          fs.writeFileSync(f + ".tmp", JSON.stringify(c, null, 2), { mode: 0o600 }); fs.renameSync(f + ".tmp", f); fs.chmodSync(f, 0o600);' \
+          "$HOME/.omnikey/config.json" "$3"
+        st concurrent_edit && echo '{"EDITED":true}' >"$HOME/.omnikey/config.json"
         st daemon_fail && { echo "Failed to create or load launch agent"; exit 0; }
-        touch "$STATE/loaded"; echo "$3" >"$STATE/healthy_port" ;;
+        touch "$STATE/loaded"; echo "$3" >"$STATE/healthy_port"; rm -f "$STATE/job_port" ;;
     esac ;;
   node)
     [ "$1" = -v ] && { echo "v$(val node_version)"; exit 0; }
@@ -144,7 +172,8 @@ after(() => {
 });
 
 function sandbox() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'omnikey-install-test-'));
+  // macOS /var is a symlink to /private/var; the installer resolves npm ownership.
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'omnikey-install-test-')));
   sandboxes.push(dir);
   const p = (...s) => path.join(dir, ...s);
   for (const d of ['home', 'mock', 'nodebin', 'state', 'apps', 'npm/bin', 'fix/http', 'fix/dmg', 'tmp', 'brew'])
@@ -152,7 +181,7 @@ function sandbox() {
 
   // String.raw keeps the \ that stops JS interpolating bash's ${...}.
   fs.writeFileSync(p('mock/mock'), MOCK.replaceAll('\\${', '${'), { mode: 0o755 });
-  const mocks = ['uname', 'sleep', 'open', 'sudo', 'mv', 'launchctl', 'curl', 'hdiutil', 'codesign', 'osascript', 'ps', 'sw_vers'];
+  const mocks = ['uname', 'sleep', 'date', 'lsof', 'open', 'sudo', 'mv', 'launchctl', 'curl', 'hdiutil', 'codesign', 'osascript', 'ps', 'sw_vers'];
   for (const m of mocks) fs.symlinkSync(p('mock/mock'), p('mock', m));
   // node/npm live in their own dir so tests can make Node absent; omnikey
   // exists only once a test (or the npm/brew mock) installs it.
@@ -172,6 +201,7 @@ function sandbox() {
   // Disk images: the downloaded "dmg" file holds the fixture name to mount.
   const dmg = (name, short, build, id) => writeApp(p('fix/dmg', name, 'OmniKeyAI.app'), short, build, id);
   dmg('v2', '2.0.0', '200');
+  dmg('v3', '3.0.0', '300');
   dmg('wrongid', '9.0.0', '900', 'com.example.other');
   dmg('badver', '2.x', '200');
   fs.writeFileSync(p('fix/http/download'), 'v2');
@@ -192,7 +222,7 @@ function sandbox() {
     read: (name) => (fs.existsSync(p('state', name)) ? fs.readFileSync(p('state', name), 'utf8').trim() : ''),
     calls: () => (fs.existsSync(p('calls.log')) ? fs.readFileSync(p('calls.log'), 'utf8') : ''),
     resetCalls: () => fs.rmSync(p('calls.log'), { force: true }),
-    paths: { node: true, brew: false, extra: [] },
+    paths: { node: true, brew: false, extra: [], late: [] },
     payload(name) {
       fs.writeFileSync(p('fix/http/download'), name);
       return s;
@@ -210,6 +240,8 @@ function sandbox() {
       if (!fs.existsSync(f)) return null;
       return fs.readFileSync(f, 'utf8').match(/ShortVersionString<\/key><string>([^<]+)/)[1];
     },
+    appBuild: (at = s.appPath) =>
+      fs.readFileSync(path.join(at, 'Contents/Info.plist'), 'utf8').match(/CFBundleVersion<\/key><string>([^<]+)/)[1],
     // Existing npm-owned CLI at version v.
     npmCli(v) {
       const pkg = p('npm/lib/node_modules/omnikey-cli/dist');
@@ -230,6 +262,7 @@ function sandbox() {
         p('npm/bin'),
         ...(s.paths.brew ? [p('brew/bin')] : []),
         ...(s.paths.node ? [p('nodebin')] : []),
+        ...s.paths.late,
         p('mock'),
         '/usr/bin',
         '/bin',
@@ -254,7 +287,7 @@ function sandbox() {
       return { code: r.status, out: `${r.stdout}${r.stderr}` };
     },
   };
-  s.state('npm_latest', '1.9.0').state('npm_prefix', p('npm')).state('node_version', '22.12.0');
+  s.state('clock', '1000000').state('npm_latest', '1.9.0').state('npm_prefix', p('npm')).state('node_version', '22.12.0');
   return s;
 }
 
@@ -336,6 +369,9 @@ test('invalid config is rejected before any install or daemon change, and left b
     ['"text"', /not a JSON object/],
     ['{"OMNIKEY_PORT": "80a"}', /Invalid OMNIKEY_PORT '80a'/],
     ['{"OMNIKEY_PORT": 70000}', /Invalid OMNIKEY_PORT '70000'/],
+    ['{"OMNIKEY_PORT": "18446744073709551617"}', /Invalid OMNIKEY_PORT '18446744073709551617'/],
+    ['{"OMNIKEY_PORT": 18446744073709551617}', /Invalid OMNIKEY_PORT '18446744073709552000'/],
+    ['{"OMNIKEY_PORT": "0"}', /Invalid OMNIKEY_PORT '0'/],
   ]) {
     const s = sandbox().config(config).npmCli('1.0.0').state('node_version', '20.0.0');
     const r = s.run();
@@ -547,6 +583,7 @@ test('app: newer or equal installed version is never replaced; installed prerele
     const r = s.run();
     assert.equal(r.code, 0, r.out);
     assert.equal(s.appVersion(), short);
+    assert.equal(s.appBuild(), build);
     assert.doesNotMatch(s.calls(), /^open /m);
   }
   const s = configured().installApp('2.0.0-beta.1', '200');
@@ -683,4 +720,108 @@ test('BOM configuration fails before CLI update and preserves every byte', opts,
     assert.deepEqual(fs.readFileSync(config), bytes);
     assert.doesNotMatch(s.calls(), /npm install|omnikey.*daemon|onboard|curl/);
   }
+});
+
+test('an older Node.js earlier on PATH does not hide the bootstrapped runtime', opts, () => {
+  const s = configured().state('node_version', '20.0.0'); // nodebin node is old
+  const bin = s.p('home/.omnikey/node/current/bin');
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, 'node'), '#!/bin/bash\n[ "$1" = -v ] && { echo v24.99.0; exit 0; }\nexec "$REAL_NODE" "$@"\n', { mode: 0o755 });
+  fs.symlinkSync(s.p('mock/mock'), path.join(bin, 'npm'));
+  s.paths.late = [bin];
+  const r = s.run();
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /Node\.js v24\.99\.0 and npm/);
+  assert.doesNotMatch(s.calls(), /SHASUMS|brew/);
+  assert.deepEqual(daemonCalls(s.calls()), []);
+});
+
+test('cleanup still rolls back the app and releases the lock when the work folder cannot be removed', opts, () => {
+  const s = configured().installApp('1.0.0', '10').state('mv_fail').state('work_stuck');
+  try {
+    const r = s.run();
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /previous version was kept/);
+    assert.match(r.out, /Could not remove .*omnikey-install/);
+    assert.equal(s.appVersion(), '1.0.0');
+    assert.deepEqual(apps(s), ['OmniKeyAI.app']);
+    assert.ok(!fs.existsSync(s.p('home/.omnikey/install.lock')), 'lock released');
+  } finally {
+    if (s.read('stuck_dir')) fs.chmodSync(s.read('stuck_dir'), 0o755);
+  }
+});
+
+test('health wait is bounded by elapsed time even when each probe hangs', opts, () => {
+  const s = configured().clear('loaded').clear('healthy_port').state('health_hang');
+  const r = s.run();
+  assert.notEqual(r.code, 0);
+  assert.match(r.out, /did not become healthy on port 8123 within 45s/);
+  const probes = s.calls().split('\n').filter((l) => l.startsWith('health ')).map((l) => Number(l.split(' ')[1]));
+  assert.ok(probes.length > 0 && probes.length <= 12, `probes: ${probes}`);
+  assert.ok(probes.every((t) => t >= 1 && t <= 3), `probe caps: ${probes}`);
+  assert.ok(Number(s.read('clock')) - 1000000 <= 45, `elapsed ${Number(s.read('clock')) - 1000000}s`);
+});
+
+test('a healthy answer from a listener the launchd job does not own is not accepted', opts, () => {
+  for (const cli of ['1.9.0', '1.0.0']) {
+    const s = configured().state('job_port', '7071').state('cli_version', cli); // job still on its old port
+    const r = s.run();
+    assert.notEqual(r.code, 0, r.out);
+    assert.match(r.out, /not managed by launchd .* port 8123/);
+    assert.deepEqual(daemonCalls(s.calls()), []);
+  }
+});
+
+test('an interrupted CLI update re-registers the daemon on the next run, then stops doing so', opts, () => {
+  const s = configured().state('cli_version', '1.0.0').state('npm_install_fail');
+  const pending = s.p('home/.omnikey/install-daemon-pending');
+  let r = s.run();
+  assert.notEqual(r.code, 0);
+  assert.ok(fs.existsSync(pending), 'pending marker kept');
+
+  // npm had already replaced the CLI; the old process still answers /health.
+  s.clear('npm_install_fail').state('cli_version', '1.9.0').resetCalls();
+  r = s.run();
+  assert.equal(r.code, 0, r.out);
+  assert.doesNotMatch(s.calls(), /npm install/);
+  assert.deepEqual(daemonCalls(s.calls()), ['omnikey daemon --port 8123']);
+  assert.ok(!fs.existsSync(pending), 'pending marker cleared once healthy');
+
+  s.resetCalls();
+  r = s.run();
+  assert.equal(r.code, 0, r.out);
+  assert.deepEqual(daemonCalls(s.calls()), []);
+});
+
+test("re-registering the daemon restores config.json's exact bytes and mode", opts, () => {
+  const original = '{"OMNIKEY_PORT":"8123","CUSTOM":"keep"}\n';
+  const s = configured().config(original).clear('loaded').clear('healthy_port');
+  const cfg = s.p('home/.omnikey/config.json');
+  fs.chmodSync(cfg, 0o640);
+  const r = s.run();
+  assert.equal(r.code, 0, r.out);
+  assert.deepEqual(daemonCalls(s.calls()), ['omnikey daemon --port 8123']);
+  assert.equal(fs.readFileSync(cfg, 'utf8'), original);
+  assert.equal(fs.statSync(cfg).mode & 0o777, 0o640);
+  assert.deepEqual(fs.readdirSync(s.p('home/.omnikey')).filter((f) => f.startsWith('.config-backup')), []);
+});
+
+test('a concurrent config edit during daemon registration is kept, with the original saved', opts, () => {
+  const original = '{"OMNIKEY_PORT":8123}';
+  const s = configured().config(original).clear('loaded').clear('healthy_port').state('concurrent_edit');
+  const r = s.run();
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /changed by something else during setup; kept it/);
+  assert.equal(fs.readFileSync(s.p('home/.omnikey/config.json'), 'utf8'), '{"EDITED":true}\n');
+  const [backup] = fs.readdirSync(s.p('home/.omnikey')).filter((f) => f.startsWith('.config-backup'));
+  assert.equal(fs.readFileSync(s.p('home/.omnikey', backup, 'config.json'), 'utf8'), original);
+});
+
+test('an app that changes during the run is never retired by the swap', opts, () => {
+  const s = configured().installApp('1.0.0', '10').state('swap_race', 'v3');
+  const r = s.run();
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /changed while the installer ran; it was left in place/);
+  assert.equal(s.appVersion(), '3.0.0');
+  assert.deepEqual(apps(s), ['OmniKeyAI.app']);
 });

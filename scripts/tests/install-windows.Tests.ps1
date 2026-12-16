@@ -71,8 +71,16 @@ case "$1" in
     mkdir -p "$S/home/.omnikey"; printf '{"AI_PROVIDER":"openai"}' > "$S/home/.omnikey/config.json" ;;
   daemon)
     echo "$HOME|$USERPROFILE" > "$S/state/daemon_env"
-    if [ -f "$S/state/daemon_silent_fail" ]; then echo "Failed to install NSSM service"; exit 0; fi
     port="$3"
+    # Like the published CLI: rewrite config.json through a temp file and rename (new inode and mode).
+    c="$HOME/.omnikey/config.json"
+    if [ -f "$c" ]; then
+      cp "$c" "$S/state/daemon_saw_config"
+      sed 's/}[[:space:]]*$/,"TERMINAL_PLATFORM":"windows"}/' "$c" > "$c.tmp"; chmod 644 "$c.tmp"; mv "$c.tmp" "$c"
+      if [ -f "$S/state/daemon_user_edit" ]; then sed 's/"keep"/"edited"/' "$c" > "$c.tmp"; mv "$c.tmp" "$c"; fi
+    fi
+    if [ -f "$S/state/daemon_removes_service" ]; then rm -f "$S/state/service.json"; echo "Failed to install NSSM service"; exit 0; fi
+    if [ -f "$S/state/daemon_silent_fail" ]; then echo "Failed to install NSSM service"; exit 0; fi
     printf '{"State":"Running","ProcessId":5000}' > "$S/state/service.json"
     printf '[{"LocalPort":%s,"OwningProcess":5001}]' "$port" > "$S/state/listeners.json"
     printf '[{"ProcessId":5001,"ParentProcessId":5000,"Name":"node.exe","CommandLine":"node index.js"}]' > "$S/state/processes.json"
@@ -126,6 +134,21 @@ function global:Invoke-WebRequest { param($Uri, $OutFile, [switch]$UseBasicParsi
         throw 'simulated network error'
     }
     Copy-Item -LiteralPath (Join-Path $S 'payload.bin') -Destination $OutFile
+    $swap = Read-State 'download_swaps_app' ''   # "<source exe>|<installed exe>": updated during the download
+    if ($swap) { $src, $dst = $swap -split '\|'; Microsoft.PowerShell.Management\Copy-Item -LiteralPath $src -Destination $dst -Force }
+}
+function global:Copy-Item { param([string]$LiteralPath, [string]$Destination)
+    if ((Split-Path -Leaf $Destination) -eq (Read-State 'copy_fail_name' '')) { Write-CallLog "copy denied $Destination"; throw "Access to the path '$Destination' is denied." }
+    Microsoft.PowerShell.Management\Copy-Item -LiteralPath $LiteralPath -Destination $Destination
+}
+function global:Remove-Item { param([string[]]$LiteralPath, [switch]$Recurse, [switch]$Force, $ErrorAction = 'Stop')
+    $deny = Read-State 'remove_fail_name' ''
+    if ($deny -and @($LiteralPath | Where-Object { (Split-Path -Leaf $_) -eq $deny }).Count) {
+        Write-CallLog "remove denied $deny"
+        if ("$ErrorAction" -eq 'SilentlyContinue') { return }
+        throw "Access to the path is denied."
+    }
+    Microsoft.PowerShell.Management\Remove-Item -LiteralPath $LiteralPath -Recurse:$Recurse -Force:$Force -ErrorAction $ErrorAction
 }
 function global:Start-Process { param($FilePath, $ArgumentList, $Verb, [switch]$Wait, [switch]$PassThru, $WindowStyle)
     if ($Verb -ne 'RunAs') { Write-CallLog "start $FilePath"; return }
@@ -327,7 +350,8 @@ function Invoke-Installer([string]$S, [hashtable]$Env = @{}) {
 
 # ---------- Assertions ----------
 $script:CaseErrors = @()
-function Assert([bool]$Condition, [string]$Message) { if (-not $Condition) { $script:CaseErrors += $Message } }
+$script:AssertCount = 0
+function Assert([bool]$Condition, [string]$Message) { $script:AssertCount++; if (-not $Condition) { $script:CaseErrors += $Message } }
 function Assert-Called($R, [string]$Pattern) { Assert ([bool]($R.calls -match $Pattern)) "expected a call matching '$Pattern'; calls: $($R.calls -join ' | ')" }
 function Assert-NotCalled($R, [string]$Pattern) { Assert (-not ($R.calls -match $Pattern)) "unexpected call matching '$Pattern'; calls: $($R.calls -join ' | ')" }
 function Assert-Ok($R) { Assert ($R.outcome -eq 'ok') "expected success, got: $($R.message)`n$($R.output)" }
@@ -414,6 +438,7 @@ $Cases['update: old node and CLI, running daemon and app, custom port and prefs 
     Set-State $s 'winget_node_version' 'v24.11.1'
     Set-State $s 'cli_version' '1.8.20'
     $configPath = Join-Path $s 'home/.omnikey/config.json'
+    [IO.File]::SetUnixFileMode($configPath, [IO.UnixFileMode]'UserRead, UserWrite, GroupRead')
     $configBefore = Get-FileHash $configPath
     $appDir = Get-AppDir $s
     Set-InstalledApp $appDir '1.22.5'
@@ -433,7 +458,10 @@ $Cases['update: old node and CLI, running daemon and app, custom port and prefs 
     Assert ($stop -ge 0 -and $stop -lt $winget -and $winget -lt $install) "daemon was not stopped before updating: $($r.calls -join ' | ')"
     Assert-NotCalled $r '^omnikey onboard'
     Assert-Called $r '^omnikey daemon --port 7172 --non-interactive$'
+    Assert (Test-Path (Join-Path $s 'state/daemon_saw_config')) 'the CLI did not see config.json'
     Assert ((Get-FileHash $configPath).Hash -eq $configBefore.Hash) 'config.json changed'
+    Assert ([IO.File]::GetUnixFileMode($configPath) -eq [IO.UnixFileMode]'UserRead, UserWrite, GroupRead') "config.json mode changed: $([IO.File]::GetUnixFileMode($configPath))"
+    Assert (-not (Get-ChildItem -LiteralPath (Join-Path $s 'home/.omnikey') -Filter 'config.json.omnikey-installer-*' -Force)) 'config backup left behind'
     Assert ((Get-AppVersionText $exe) -eq '1.22.7.0') 'app not updated'
     Assert ((Get-Content -Raw (Join-Path $appDir 'README.txt')).Trim() -eq 'new 1.22.7') 'payload files not copied'
     Assert ((Get-Content -Raw (Join-Path $appDir 'OmniKeyAI.exe.WebView2/prefs')).Trim() -eq 'keep') 'app data folder lost'
@@ -444,15 +472,66 @@ $Cases['update: old node and CLI, running daemon and app, custom port and prefs 
     Assert-TempClean $s
 }
 
-$Cases['stopped daemon is started on the configured port without updating'] = {
+$Cases['stopped daemon service is started natively without rewriting config'] = {
     $s = New-CurrentInstall 'stopped'
     Set-State $s 'service.json' '{"State":"Stopped","ProcessId":0}'
-    Remove-Item (Join-Path $s 'state/health.json'), (Join-Path $s 'state/listeners.json')
+    foreach ($f in 'health.json', 'listeners.json') { Move-Item (Join-Path $s "state/$f") (Join-Path $s "state/$f.stopped") }
+    $configPath = Join-Path $s 'home/.omnikey/config.json'
+    $configBefore = Get-FileHash $configPath
     $r = Invoke-Installer $s
     Assert-Ok $r
     Assert-NotCalled $r '^npm install'
     Assert-NotCalled $r '^elevated stop-service'
-    Assert-Called $r '^omnikey daemon --port 7172 --non-interactive$'
+    Assert-Called $r '^elevated start-service'
+    Assert-NotCalled $r '^omnikey daemon'
+    Assert ((Get-FileHash $configPath).Hash -eq $configBefore.Hash) 'config.json changed'
+}
+
+$Cases['stopped service that does not become healthy is re-registered, config bytes and mode kept'] = {
+    $s = New-CurrentInstall 'stopped-reregister'
+    Set-State $s 'service.json' '{"State":"Stopped","ProcessId":0}'
+    Remove-Item (Join-Path $s 'state/health.json'), (Join-Path $s 'state/listeners.json')
+    $original = "{`n  `"OMNIKEY_PORT`": `"7172`",`n  `"CUSTOM`": `"keep`"`n}`n"
+    Set-Config $s $original
+    $configPath = Join-Path $s 'home/.omnikey/config.json'
+    [IO.File]::SetUnixFileMode($configPath, [IO.UnixFileMode]'UserRead, UserWrite')
+    $r = Invoke-Installer $s
+    Assert-Ok $r
+    $start = Get-CallIndex $r '^elevated start-service'
+    $daemon = Get-CallIndex $r '^omnikey daemon --port 7172 --non-interactive$'
+    Assert ($start -ge 0 -and $daemon -gt $start) "expected a native start, then re-registration: $($r.calls -join ' | ')"
+    Assert (Test-Path (Join-Path $s 'state/daemon_saw_config')) 'the CLI did not see config.json'
+    Assert ([IO.File]::ReadAllText($configPath) -ceq $original) "config.json changed: $([IO.File]::ReadAllText($configPath))"
+    Assert ([IO.File]::GetUnixFileMode($configPath) -eq [IO.UnixFileMode]'UserRead, UserWrite') "config.json mode changed: $([IO.File]::GetUnixFileMode($configPath))"
+    Assert (-not (Get-ChildItem -LiteralPath (Join-Path $s 'home/.omnikey') -Filter 'config.json.omnikey-installer-*' -Force)) 'config backup left behind'
+}
+
+$Cases['config edited by someone else during re-registration is kept, original backed up'] = {
+    $s = New-CurrentInstall 'config-concurrent-edit'
+    Set-State $s 'cli_version' '1.8.20'
+    Set-State $s 'daemon_user_edit' '1'
+    $configPath = Join-Path $s 'home/.omnikey/config.json'
+    $original = [IO.File]::ReadAllText($configPath)
+    $r = Invoke-Installer $s
+    Assert-Ok $r
+    Assert ($r.output -match 'changed by something else') 'concurrent change not reported'
+    Assert ([IO.File]::ReadAllText($configPath) -match '"CUSTOM":"edited"') 'concurrent change was overwritten'
+    $backup = @(Get-ChildItem -LiteralPath (Join-Path $s 'home/.omnikey') -Filter 'config.json.omnikey-installer-*' -Force)
+    Assert ($backup.Count -eq 1 -and [IO.File]::ReadAllText($backup[0].FullName) -ceq $original) 'original config not kept as a backup'
+}
+
+$Cases['service removed by a failed re-registration is not started by name'] = {
+    $s = New-CurrentInstall 'recover-missing-service'
+    Set-State $s 'cli_version' '1.8.20'
+    Set-State $s 'daemon_removes_service' '1'
+    $configPath = Join-Path $s 'home/.omnikey/config.json'
+    $configBefore = Get-FileHash $configPath
+    $r = Invoke-Installer $s
+    Assert-Fail $r 'did not become healthy on port 7172'
+    Assert-NotCalled $r '^elevated start-service'
+    Assert ($r.output -match 'no longer registered\. Re-run the installer') 're-registration guidance missing'
+    Assert ($r.output -notmatch 'run: Start-Service') 'recommended Start-Service for a missing service'
+    Assert ((Get-FileHash $configPath).Hash -eq $configBefore.Hash) 'config.json changed'
 }
 
 $Cases['daemon that reports success but never becomes healthy fails'] = {
@@ -634,7 +713,11 @@ $Cases['onboarding failure stops the install'] = {
 }
 
 $Cases['invalid config.json fails before any change'] = {
-    $variants = [ordered]@{ syntax = '{ not json'; array = '[{"OMNIKEY_PORT":7172}]'; scalar = '7172'; empty = ''; port = '{"OMNIKEY_PORT":"abc"}'; range = '{"OMNIKEY_PORT":70000}' }
+    $variants = [ordered]@{ syntax = '{ not json'; array = '[{"OMNIKEY_PORT":7172}]'; scalar = '7172'; empty = ''; port = '{"OMNIKEY_PORT":"abc"}'; range = '{"OMNIKEY_PORT":70000}'
+        # Accepted by PowerShell 7's ConvertFrom-Json, rejected by Node's JSON.parse (the CLI would overwrite them).
+        blockComment = '{ /* note */ "OMNIKEY_PORT":7172,"CUSTOM":"keep" }'; lineComment = "{`"OMNIKEY_PORT`":7172 // note`n}"
+        trailingComma = '{"OMNIKEY_PORT":7172,"CUSTOM":["keep",],}'; singleQuote = "{'OMNIKEY_PORT':7172}"; bareKey = '{OMNIKEY_PORT:7172}'
+        nan = '{"OMNIKEY_PORT":7172,"X":NaN}'; leadingZero = '{"OMNIKEY_PORT":07172}'; twoValues = '{"OMNIKEY_PORT":7172}{}' }
     foreach ($kind in $variants.Keys) {
         $s = New-CurrentInstall "bad-config-$kind"
         Set-State $s 'cli_version' '1.8.20'   # an update (and service stop) would be due
@@ -644,6 +727,22 @@ $Cases['invalid config.json fails before any change'] = {
         Assert ($r.output -match 'not a valid JSON object|not a valid port') "$kind config: unexpected message`n$($r.output)"
         Assert-NotCalled $r '^(winget|npm install|omnikey|elevated|download)'
         Assert ([IO.File]::ReadAllText((Join-Path $s 'home/.omnikey/config.json')) -eq $variants[$kind]) "$kind config.json changed"
+    }
+}
+
+$Cases['strict JSON check accepts valid configs'] = {
+    $variants = [ordered]@{
+        nested = "{ `"OMNIKEY_PORT`" : 7172 ,`r`n`t`"a`": [1, -2.5e+3, 0.5E-1, {`"b`": null, `"e`": {}, `"l`": []}], `"s`": `"x\`"é\\\/\n`", `"t`": true, `"f`": false }"
+        noPort = '{}'
+    }
+    foreach ($kind in $variants.Keys) {
+        $s = New-CurrentInstall "good-config-$kind"
+        if ($kind -eq 'noPort') { Set-HealthyService $s 7071 }
+        Set-Config $s $variants[$kind]
+        $r = Invoke-Installer $s
+        Assert-Ok $r
+        Assert-NotCalled $r '^(npm install|omnikey (onboard|daemon)|elevated)'
+        Assert ([IO.File]::ReadAllText((Join-Path $s 'home/.omnikey/config.json')) -ceq $variants[$kind]) "$kind config.json changed"
     }
 }
 
@@ -700,25 +799,69 @@ $Cases['invalid payloads are rejected before touching the install'] = {
 }
 
 $Cases['failed replacement is rolled back'] = {
-    if (-not (Get-Command chflags -ErrorAction SilentlyContinue)) { Write-Host '    (skipped: needs chflags)'; return }
     $s = New-CurrentInstall 'rollback'
     $appDir = Get-AppDir $s
     Set-InstalledApp $appDir '1.22.5'
     $readme = Join-Path $s 'payload-readme.txt'
     Set-Content -LiteralPath $readme -Value 'new 1.22.7'
     Set-Payload $s @{ 'OmniKeyAI.exe' = (Get-FakeExe '1.22.7'); 'README.txt' = $readme; 'zz.dat' = $readme }
-    # zz.dat sorts last and is an immutable folder in the install, so it cannot be moved
-    # aside after OmniKeyAI.exe and README.txt were already replaced.
-    $blocker = Join-Path $appDir 'zz.dat'
-    New-Item -ItemType Directory -Path $blocker | Out-Null
-    chflags uchg $blocker
-    try { $r = Invoke-Installer $s } finally { chflags nouchg $blocker }
+    # zz.dat sorts last, so copying it fails after OmniKeyAI.exe and README.txt were replaced.
+    Set-State $s 'copy_fail_name' 'zz.dat'
+    $r = Invoke-Installer $s
+    Assert-Called $r '^copy denied .*zz\.dat$'
     Assert-Fail $r 'previous files were restored'
     Assert ((Get-AppVersionText (Join-Path $appDir 'OmniKeyAI.exe')) -eq '1.22.5.0') 'old executable not restored'
     Assert ((Get-Content -Raw (Join-Path $appDir 'README.txt')).Trim() -eq 'old 1.22.5') 'old README not restored'
-    Assert (Test-Path -LiteralPath $blocker -PathType Container) 'blocking folder changed'
+    Assert (-not (Test-Path -LiteralPath (Join-Path $appDir 'zz.dat'))) 'partial new file left behind'
     Assert (-not (Get-ChildItem -LiteralPath $appDir -Filter '.omnikey-*' -Force)) 'backup folder left behind'
     Assert-TempClean $s
+}
+
+$Cases['new file that cannot be removed during rollback is reported, backup kept'] = {
+    $s = New-CurrentInstall 'rollback-leftover'
+    $appDir = Get-AppDir $s
+    Set-InstalledApp $appDir '1.22.5'
+    $readme = Join-Path $s 'payload-readme.txt'
+    Set-Content -LiteralPath $readme -Value 'new 1.22.7'
+    Set-Payload $s @{ 'OmniKeyAI.exe' = (Get-FakeExe '1.22.7'); 'README.txt' = $readme; 'extra.dat' = $readme; 'zz.dat' = $readme }
+    Set-State $s 'copy_fail_name' 'zz.dat'
+    Set-State $s 'remove_fail_name' 'extra.dat'   # payload-only file, copied before the failure
+    $r = Invoke-Installer $s
+    Assert-Called $r '^remove denied extra\.dat$'
+    Assert-Fail $r 'could not be fully rolled back.*Remove these files left from the new version: extra\.dat\.'
+    Assert ($r.output -notmatch 'previous files were restored') 'claimed a complete rollback'
+    Assert ((Get-AppVersionText (Join-Path $appDir 'OmniKeyAI.exe')) -eq '1.22.5.0') 'old executable not restored'
+    Assert (@(Get-ChildItem -LiteralPath $appDir -Filter '.omnikey-update-*' -Directory -Force).Count -eq 1) 'backup folder not kept'
+}
+
+$Cases['folder named like a payload file is never replaced'] = {
+    $s = New-CurrentInstall 'payload-folder-collision'
+    $appDir = Get-AppDir $s
+    Set-InstalledApp $appDir '1.22.5'
+    Remove-Item -LiteralPath (Join-Path $appDir 'README.txt')
+    New-Item -ItemType Directory -Path (Join-Path $appDir 'README.txt') | Out-Null
+    Set-Content -LiteralPath (Join-Path $appDir 'README.txt/mine.txt') -Value 'keep'
+    $r = Invoke-Installer $s
+    Assert-Fail $r 'README\.txt is a folder'
+    Assert ((Get-Content -Raw (Join-Path $appDir 'README.txt/mine.txt')).Trim() -eq 'keep') 'folder contents lost'
+    Assert ((Get-AppVersionText (Join-Path $appDir 'OmniKeyAI.exe')) -eq '1.22.5.0') 'app changed'
+    Assert (-not (Get-ChildItem -LiteralPath $appDir -Filter '.omnikey-*' -Force)) 'backup folder left behind'
+}
+
+$Cases['app updated during the download is revalidated before replacing it'] = {
+    foreach ($kind in 'newer', 'older') {
+        $s = New-CurrentInstall "app-changed-$kind"
+        $appDir = Get-AppDir $s
+        Set-InstalledApp $appDir '1.22.5'
+        $exe = Join-Path $appDir 'OmniKeyAI.exe'
+        $swapVersion = if ($kind -eq 'newer') { '1.23.0' } else { '1.22.6' }
+        Set-State $s 'download_swaps_app' "$(Get-FakeExe $swapVersion)|$exe"
+        $r = Invoke-Installer $s
+        if ($kind -eq 'newer') { Assert-Ok $r } else { Assert-Fail $r 'changed while the installer was running \(was v1\.22\.5, now v1\.22\.6\)' }
+        Assert ((Get-AppVersionText $exe) -eq "$swapVersion.0") "$kind app was replaced"
+        Assert ((Get-Content -Raw (Join-Path $appDir 'README.txt')).Trim() -eq 'old 1.22.5') "$kind app files were replaced"
+        Assert-NotCalled $r '^start '
+    }
 }
 
 $Cases['app that is not quit in time is left untouched'] = {
@@ -778,7 +921,10 @@ try {
         if ($name -notlike $Filter) { continue }
         $ran++
         $script:CaseErrors = @()
+        $script:AssertCount = 0
         try { & $Cases[$name] } catch { $script:CaseErrors += "threw: $($_.Exception.Message) $($_.ScriptStackTrace)" }
+        # A case that checked nothing (for example one that returned early) is not a pass.
+        if ($script:AssertCount -eq 0 -and -not $script:CaseErrors.Count) { $script:CaseErrors += 'ran no assertions' }
         if ($script:CaseErrors.Count) {
             $failedCases++
             Write-Host "FAIL $name" -ForegroundColor Red
@@ -788,7 +934,6 @@ try {
         }
     }
 } finally {
-    if (Get-Command chflags -ErrorAction SilentlyContinue) { chflags -R nouchg $Suite 2>$null }
     Remove-Item -LiteralPath $Suite -Recurse -Force -ErrorAction SilentlyContinue
 }
 Write-Host "$($ran - $failedCases)/$ran cases passed."

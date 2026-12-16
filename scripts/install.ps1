@@ -155,6 +155,10 @@ function Stop-DaemonService {
 # Best effort after a failed update: start the service that was running before, then report
 # exactly what state it ended up in.
 function Restore-DaemonService([int]$Port) {
+    # 'omnikey daemon' removes the service before registering it again; a failed registration
+    # leaves nothing for Start-Service to start.
+    $reRegister = "The $ServiceName service is no longer registered. Re-run the installer to register it again (or run 'omnikey daemon --port $Port' from PowerShell opened with 'Run as administrator')."
+    if (-not (Get-DaemonService)) { Write-Err $reRegister; return }
     Write-Info "Starting the $ServiceName service again, as it was running before the failed update..."
     try { [void](Invoke-Elevated "Start-Service -Name '$ServiceName' -ErrorAction Stop" 'start the OmniKey daemon service again') }
     catch { Write-Err $_.Exception.Message }
@@ -166,8 +170,8 @@ function Restore-DaemonService([int]$Port) {
         }
         Start-Sleep -Seconds 1
     }
-    $svcState = if ($svc) { $svc.State } else { 'missing' }
-    Write-Err "The $ServiceName service is not healthy (state: $svcState). From PowerShell opened with 'Run as administrator' run: Start-Service $ServiceName"
+    if (-not $svc) { Write-Err $reRegister; return }
+    Write-Err "The $ServiceName service is not healthy (state: $($svc.State)). From PowerShell opened with 'Run as administrator' run: Start-Service $ServiceName"
 }
 
 function Test-DaemonHealth([int]$Port) {
@@ -205,6 +209,43 @@ function Get-DaemonState([int]$Port) {
     [pscustomobject]@{ Owned = $owned; Healthy = (Test-DaemonHealth $Port); Foreign = $foreign }
 }
 
+# Strict RFC 8259 syntax check, matching Node's JSON.parse. ConvertFrom-Json also accepts
+# comments, trailing commas, single quotes, NaN and more, which the CLI reads as an empty
+# config and then overwrites. Iterative, so deep nesting cannot overflow the call stack.
+function Test-StrictJson([string]$Text) {
+    $pattern = '\G(?:[ \t\n\r]+|("(?:[^"\\\x00-\x1F]|\\(?:["\\/bfnrt]|u[0-9A-Fa-f]{4}))*"|-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|true|false|null|[{}\[\]:,]))'
+    $matched = [regex]::Matches($Text, $pattern)
+    $length = 0
+    foreach ($m in $matched) { $length += $m.Length }
+    if ($length -ne $Text.Length) { return $false }
+    $closers = New-Object System.Collections.Generic.Stack[string]
+    $expect = 'value'   # value | key | colon | next (after a complete value)
+    $opened = $false    # the previous token opened a container, which may close immediately
+    foreach ($m in $matched) {
+        if (-not $m.Groups[1].Success) { continue }
+        $t = $m.Value
+        if ($opened -and $t -eq $closers.Peek()) { [void]$closers.Pop(); $opened = $false; $expect = 'next'; continue }
+        $opened = $false
+        if ($expect -eq 'colon') {
+            if ($t -ne ':') { return $false }
+            $expect = 'value'
+        } elseif ($expect -eq 'key') {
+            if (-not $t.StartsWith('"')) { return $false }
+            $expect = 'colon'
+        } elseif ($expect -eq 'value') {
+            if ($t -eq '{') { $closers.Push('}'); $expect = 'key'; $opened = $true }
+            elseif ($t -eq '[') { $closers.Push(']'); $opened = $true }
+            elseif ($t -match '^[}\]:,]$') { return $false }
+            else { $expect = 'next' }
+        } else {
+            if ($closers.Count -eq 0) { return $false }
+            if ($t -eq ',') { $expect = if ($closers.Peek() -eq '}') { 'key' } else { 'value' } }
+            elseif ($t -ne $closers.Pop()) { return $false }
+        }
+    }
+    return ($expect -eq 'next' -and $closers.Count -eq 0)
+}
+
 function Get-ConfiguredPort {
     if (-not (Test-Path -LiteralPath $ConfigPath)) { return $DefaultPort }
     try {
@@ -215,7 +256,7 @@ function Get-ConfiguredPort {
         $raw = $utf8.GetString($bytes)
         if ($raw.Length -gt 0 -and [int]$raw[0] -eq 0xFEFF) { throw 'UTF-8 BOM is not supported by the CLI.' }
         # Checked textually too: PowerShell 7 unwraps a one-element JSON array into an object.
-        if ($raw -and $raw.TrimStart().StartsWith('{')) { $config = $raw | ConvertFrom-Json } else { $config = $null }
+        if ($raw -and $raw.TrimStart().StartsWith('{') -and (Test-StrictJson $raw)) { $config = $raw | ConvertFrom-Json } else { $config = $null }
     } catch { $config = $null }
     if ($null -eq $config -or $config -isnot [System.Management.Automation.PSCustomObject]) {
         # The CLI replaces an unreadable config.json when it starts the daemon; stop before that.
@@ -242,6 +283,54 @@ function Assert-ConfigState {
     return $DefaultPort
 }
 
+function Wait-DaemonHealthy([int]$Port, [int]$Seconds) {
+    for ($i = 0; $i -lt $Seconds; $i++) {
+        $state = Get-DaemonState $Port
+        if ($state.Owned -and $state.Healthy) { return $true }
+        Start-Sleep -Seconds 1
+    }
+    return $false
+}
+
+# Compares two configs, ignoring the keys 'omnikey daemon' sets; $false when either is unreadable.
+function Test-SameUserConfig([string]$A, [string]$B) {
+    $texts = @()
+    foreach ($raw in $A, $B) {
+        if (-not $raw -or -not (Test-StrictJson $raw)) { return $false }
+        try { $obj = $raw | ConvertFrom-Json } catch { return $false }
+        if ($obj -isnot [System.Management.Automation.PSCustomObject]) { return $false }
+        foreach ($key in 'OMNIKEY_PORT', 'TERMINAL_PLATFORM') { $obj.PSObject.Properties.Remove($key) }
+        $texts += ConvertTo-Json -InputObject $obj -Compress -Depth 100
+    }
+    return ($texts[0] -ceq $texts[1])
+}
+
+# The published 'omnikey daemon' rewrites config.json (normalizing OMNIKEY_PORT, adding
+# TERMINAL_PLATFORM) via a temp file and rename, which also replaces the file's ACL. The
+# original file is renamed aside (keeping its bytes, ACL, attributes and timestamps), the CLI
+# works on a copy, and the original is renamed back afterwards, also when the CLI fails. If
+# the file changed beyond those two keys meanwhile (someone else edited it), it is kept and
+# the original stays next to it as a backup.
+function Invoke-PreservingConfig([scriptblock]$Action) {
+    if (-not (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) { & $Action; return }
+    $saved = "$ConfigPath.omnikey-installer-" + [guid]::NewGuid().ToString('N')
+    $utf8 = New-Object System.Text.UTF8Encoding($false, $true)
+    $original = $utf8.GetString([IO.File]::ReadAllBytes($ConfigPath))
+    Move-Item -LiteralPath $ConfigPath -Destination $saved
+    try {
+        Copy-Item -LiteralPath $saved -Destination $ConfigPath
+        & $Action
+    } finally {
+        $current = $null
+        try { if (Test-Path -LiteralPath $ConfigPath) { $current = $utf8.GetString([IO.File]::ReadAllBytes($ConfigPath)) } } catch { $current = '' }
+        if ($null -eq $current -or (Test-SameUserConfig $original $current)) {
+            Move-Item -LiteralPath $saved -Destination $ConfigPath -Force
+        } else {
+            Write-Warn2 "$ConfigPath was changed by something else while the daemon was being registered; keeping it. The previous version is in $saved."
+        }
+    }
+}
+
 function Start-DaemonIfNeeded([string]$Cli, [bool]$Restart) {
     $port = Get-ConfiguredPort
     Write-Info "Checking the OmniKey daemon on port $port..."
@@ -262,7 +351,21 @@ function Start-DaemonIfNeeded([string]$Cli, [bool]$Restart) {
         Stop-Process -Id $p.Id -Force
     }
 
-    if ($Restart -and (Get-DaemonService)) { Write-Info "Restarting the OmniKey daemon service on port $port..." }
+    # A stopped registration from the current CLI and runtime only needs starting; the CLI
+    # would rewrite config.json. A registration for another port never becomes healthy here
+    # and falls through to registering it again.
+    $svc = Get-DaemonService
+    if (-not $Restart -and $svc -and $svc.State -eq 'Stopped') {
+        Write-Info "Starting the $ServiceName service on port $port..."
+        [void](Invoke-Elevated "Start-Service -Name '$ServiceName' -ErrorAction Stop" 'start the OmniKey daemon service')
+        if (Wait-DaemonHealthy $port 15) {
+            Write-Ok "Daemon is running on port $port (service $ServiceName)."
+            return
+        }
+        Write-Warn2 "The $ServiceName service did not become healthy on port $port; registering it again..."
+    }
+
+    if ($Restart -and $svc) { Write-Info "Restarting the OmniKey daemon service on port $port..." }
     else { Write-Info "Starting the OmniKey daemon service on port $port..." }
     # Always pass the configured port: `omnikey daemon` otherwise resets it to 7071.
     $command = @(
@@ -273,16 +376,14 @@ function Start-DaemonIfNeeded([string]$Cli, [bool]$Restart) {
         '& ' + (ConvertTo-PsLiteral $Cli) + " daemon --port $port --non-interactive"
         'exit $LASTEXITCODE'
     ) -join "`n"
-    $code = Invoke-Elevated $command 'register and start the OmniKey daemon service'
+    $cliRun = @{ Code = $null }
+    Invoke-PreservingConfig { $cliRun.Code = Invoke-Elevated $command 'register and start the OmniKey daemon service' }
+    $code = $cliRun.Code
 
     # The CLI can report service failures without a non-zero exit code, so verify the result.
-    for ($i = 0; $i -lt 30; $i++) {
-        $state = Get-DaemonState $port
-        if ($state.Owned -and $state.Healthy) {
-            Write-Ok "Daemon is running on port $port (service $ServiceName)."
-            return
-        }
-        Start-Sleep -Seconds 1
+    if (Wait-DaemonHealthy $port 30) {
+        Write-Ok "Daemon is running on port $port (service $ServiceName)."
+        return
     }
     throw "The OmniKey daemon did not become healthy on port $port ('omnikey daemon' exit $code). Check $(Join-Path $OmniKeyDir 'daemon-error.log') and re-run the installer."
 }
@@ -547,12 +648,21 @@ function Wait-AppClosed([string]$Exe) {
 
 # Replaces only the files shipped in the payload, keeping backups until the new version is verified.
 function Copy-AppPayload([string]$Source, [string]$Dir, [version]$Version) {
+    # Only regular files are replaced; a folder (or folder link) with a payload file's name
+    # would be moved into the backup and deleted with it.
+    $files = @(Get-ChildItem -LiteralPath $Source -File | Sort-Object Name)
+    foreach ($file in $files) {
+        $dest = Join-Path $Dir $file.Name
+        if (Test-Path -LiteralPath $dest -PathType Container) {
+            throw "$dest is a folder, but the desktop app update needs to replace it with a file. Nothing was changed; move that folder elsewhere and re-run the installer."
+        }
+    }
     $backup = Join-Path $Dir ('.omnikey-update-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $backup | Out-Null
     $moved = New-Object System.Collections.Generic.List[string]
     $copied = New-Object System.Collections.Generic.List[string]
     try {
-        foreach ($file in (Get-ChildItem -LiteralPath $Source -File | Sort-Object Name)) {
+        foreach ($file in $files) {
             $dest = Join-Path $Dir $file.Name
             if (Test-Path -LiteralPath $dest) {
                 Move-Item -LiteralPath $dest -Destination (Join-Path $backup $file.Name)
@@ -567,12 +677,18 @@ function Copy-AppPayload([string]$Source, [string]$Dir, [version]$Version) {
         $reason = $_.Exception.Message
         $restored = $true
         foreach ($name in $copied) {
-            try { Remove-Item -LiteralPath (Join-Path $Dir $name) -Force -ErrorAction SilentlyContinue } catch { }
+            Remove-Item -LiteralPath (Join-Path $Dir $name) -Force -ErrorAction SilentlyContinue
         }
         foreach ($name in $moved) {
             try { Move-Item -LiteralPath (Join-Path $backup $name) -Destination (Join-Path $Dir $name) -Force } catch { $restored = $false }
         }
-        if (-not $restored) { throw "Desktop app update failed ($reason) and could not be fully rolled back; the previous files are in $backup." }
+        # New files that could not be removed are left from the failed update.
+        $leftover = @($copied | Where-Object { -not $moved.Contains($_) -and (Test-Path -LiteralPath (Join-Path $Dir $_)) })
+        if ($leftover.Count) { $restored = $false }
+        if (-not $restored) {
+            $extra = if ($leftover.Count) { " Remove these files left from the new version: $($leftover -join ', ')." } else { '' }
+            throw "Desktop app update failed ($reason) and could not be fully rolled back; the previous files are in $backup.$extra"
+        }
         Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue
         throw "Desktop app update failed and the previous files were restored: $reason"
     }
@@ -622,6 +738,17 @@ function Install-DesktopApp([string]$WorkDir) {
 
     $exe = [IO.Path]::GetFullPath($exe)
     $wasRunning = Wait-AppClosed $exe
+    # The app may have been updated or replaced during the download or the wait.
+    $current = Get-AppVersion $exe
+    if ("$current" -ne "$installed" -or (-not $current -and (Test-Path -LiteralPath $exe))) {
+        if ($current -and $current -ge $payload.Version) {
+            Write-Ok "Desktop app in $dir is now v$current (download is v$($payload.Version)); leaving it as is."
+            return
+        }
+        $was = if ($installed) { "v$installed" } else { 'not installed' }
+        $now = if ($current) { "v$current" } elseif (Test-Path -LiteralPath $exe) { 'not an OmniKey AI executable' } else { 'missing' }
+        throw "$exe changed while the installer was running (was $was, now $now), so it was not replaced. Re-run the installer."
+    }
     if ($installed) { Write-Info "Updating the desktop app v$installed -> v$($payload.Version) in $dir..." }
     else { Write-Info "Installing the desktop app v$($payload.Version) to $dir..." }
     try {

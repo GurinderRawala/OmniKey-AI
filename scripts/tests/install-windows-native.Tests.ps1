@@ -23,11 +23,14 @@ try {
     $before = [IO.File]::ReadAllBytes($ConfigPath)
     Assert ((Get-ConfiguredPort) -eq 8123) 'Configured port was not retained.'
     Assert ([Convert]::ToBase64String($before) -eq [Convert]::ToBase64String([IO.File]::ReadAllBytes($ConfigPath))) 'Config changed.'
-    foreach ($invalid in @('{broken', '[]', '[{}]', '"scalar"', 'null', '{"OMNIKEY_PORT":0}', '{"OMNIKEY_PORT":65536}', '{"OMNIKEY_PORT":"bad"}')) {
+    foreach ($invalid in @('{/*comment*/"OMNIKEY_PORT":8123}', '{"OMNIKEY_PORT":8123,}', "{`n// comment`n`"OMNIKEY_PORT`":8123}", '{broken', '[]', '[{}]', '"scalar"', 'null', '{"OMNIKEY_PORT":0}', '{"OMNIKEY_PORT":65536}', '{"OMNIKEY_PORT":"bad"}')) {
         [IO.File]::WriteAllText($ConfigPath, $invalid)
         Assert-Throws { Get-ConfiguredPort }
         Assert ([IO.File]::ReadAllText($ConfigPath) -eq $invalid) 'Invalid config was modified.'
     }
+    # Valid strings may contain comment-looking text; strict parsing must not strip it.
+    [IO.File]::WriteAllText($ConfigPath, '{"OMNIKEY_PORT":8123,"URL":"https://example.com//path","TEXT":"/* literal */","NESTED":[{},[true,null,1.2e3]]}')
+    Assert ((Get-ConfiguredPort) -eq 8123) 'Valid JSON with comment-like strings was rejected.'
     foreach ($bytes in @(
         [byte[]](0xEF,0xBB,0xBF,0x7B,0x7D),
         [byte[]](0xFF,0xFE,0x7B,0,0x7D,0),
@@ -44,6 +47,9 @@ try {
     }
     Assert ($null -eq (ConvertTo-SemVer 'version 1.2.3')) 'Malformed version accepted.'
     Assert ((Compare-SemVer (ConvertTo-SemVer '1.2.3+build') (ConvertTo-SemVer '1.2.3')) -eq 0) 'Build metadata changed precedence.'
+    # Registration may normalize the port/platform only; unrelated edits must survive.
+    Assert (Test-SameUserConfig '{"OMNIKEY_PORT":"8123","KEEP":"yes"}' '{"OMNIKEY_PORT":8123,"KEEP":"yes","TERMINAL_PLATFORM":"windows"}') 'Expected CLI rewrite was not recognized.'
+    Assert (-not (Test-SameUserConfig '{"KEEP":"yes"}' '{"KEEP":"edited"}')) 'Concurrent user edit was not detected.'
     # Exercise actual native .cmd invocation on Windows, including spaces and exit status.
     if ($env:OS -eq 'Windows_NT') {
         $cmd = Join-Path $root 'native probe.cmd'

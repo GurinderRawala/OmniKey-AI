@@ -49,6 +49,9 @@ NODE_HOME="${CONFIG_DIR}/node"
 LOG_DIR="${CONFIG_DIR}/logs"
 INSTALL_LOG="${LOG_DIR}/installer.log"
 LOCK_DIR="${CONFIG_DIR}/install.lock"
+# Present from just before a CLI/runtime change until the daemon is healthy
+# again, so an interrupted run re-registers the service on the next run.
+DAEMON_PENDING="${CONFIG_DIR}/install-daemon-pending"
 
 HEALTH_TIMEOUT_SECONDS=45
 APP_QUIT_TIMEOUT_SECONDS=20
@@ -64,6 +67,7 @@ LOCK_HELD=0
 WORK_DIR=""
 DMG_MOUNT=""
 STAGE_DIR=""
+CONFIG_BACKUP=""
 
 # ---------- Pretty output ----------
 if [[ -t 1 ]] && tput sgr0 >/dev/null 2>&1; then
@@ -141,8 +145,12 @@ writable() {
 
 realpath_of() { node -e 'process.stdout.write(require("fs").realpathSync(process.argv[1]))' "$1"; }
 
+# Put a directory first on PATH (exactly once) so the runtime it holds wins.
 prepend_path() {
-  case ":${PATH}:" in *":$1:"*) ;; *) PATH="$1:${PATH}"; export PATH ;; esac
+  local p=":${PATH}:"
+  while [[ "$p" == *":$1:"* ]]; do p="${p/":$1:"/:}"; done
+  p="${p#:}"; p="${p%:}"
+  PATH="$1${p:+:$p}"; export PATH
 }
 
 # Detach the disk image; DMG_MOUNT stays set unless detaching succeeded.
@@ -153,10 +161,13 @@ detach_dmg() {
   DMG_MOUNT=""
 }
 
+# Every step is attempted even if an earlier one fails (no errexit exit), so
+# config restore, app rollback and lock release always run.
 cleanup() {
+  restore_config
   if [[ -n "$WORK_DIR" ]]; then
     if detach_dmg; then
-      rm -rf "$WORK_DIR"
+      rm -rf "$WORK_DIR" || warn "Could not remove ${WORK_DIR}; delete it manually."
     else
       warn "Could not detach ${DMG_MOUNT}; left ${WORK_DIR} in place (eject it, then delete the folder)."
     fi
@@ -169,10 +180,12 @@ cleanup() {
     if [[ -e "$STAGE_DIR/previous.app" ]]; then
       warn "Kept the previous app at ${STAGE_DIR}/previous.app."
     else
-      rm -rf "$STAGE_DIR"
+      rm -rf "$STAGE_DIR" || warn "Could not remove ${STAGE_DIR}; delete it manually."
     fi
   fi
-  [[ $LOCK_HELD -eq 1 ]] && rm -rf "$LOCK_DIR"
+  if [[ $LOCK_HELD -eq 1 ]]; then
+    rm -rf "$LOCK_DIR" || warn "Could not remove ${LOCK_DIR}; delete it before the next run."
+  fi
   return 0
 }
 
@@ -182,6 +195,8 @@ acquire_lock() {
     || fail "Another OmniKey installer is running (${LOCK_DIR} exists). If none is, remove that folder and re-run."
   LOCK_HELD=1
 }
+
+mark_daemon_pending() { : >"$DAEMON_PENDING" || fail "Cannot write ${DAEMON_PENDING}."; }
 
 # ---------- 1. Node.js >= 22 and npm ----------
 node_ok() {
@@ -232,8 +247,11 @@ bootstrap_node() {
 }
 
 ensure_node() {
-  # A previous user-scope bootstrap may not be on this shell's PATH yet.
-  [[ -x "${NODE_HOME}/current/bin/node" ]] && prepend_path "${NODE_HOME}/current/bin"
+  # A previous user-scope bootstrap may not be on this shell's PATH yet, or
+  # may come after an older Node.js; use it unless a suitable one is first.
+  if [[ -x "${NODE_HOME}/current/bin/node" ]] && ! node_ok; then
+    prepend_path "${NODE_HOME}/current/bin"
+  fi
 
   if node_ok; then
     ok "Node.js $(node -v) and npm $(npm -v 2>/dev/null) found."
@@ -248,6 +266,7 @@ ensure_node() {
     info "Node.js not found — installing."
   fi
 
+  mark_daemon_pending
   if have brew; then
     if brew list --versions node >/dev/null 2>&1; then
       brew upgrade node || fail "brew upgrade node failed."
@@ -277,7 +296,9 @@ npm_install_cli() {
     warn "npm global prefix ${prefix} is not writable by $(id -un) — using sudo."
     sudo env "PATH=${PATH}" "${cmd[@]}" || fail "sudo npm install of ${NPM_PACKAGE}@${version} failed (permission denied?)."
   fi
-  prepend_path "$prefix/bin"
+  # Only add the prefix when missing: moving it first could shadow the
+  # selected Node.js with an older one in the same folder.
+  case ":${PATH}:" in *":$prefix/bin:"*) ;; *) PATH="$prefix/bin:${PATH}"; export PATH ;; esac
   hash -r
 }
 
@@ -305,6 +326,7 @@ install_cli() {
     return 0
   fi
 
+  [[ "$owner" == unknown ]] || mark_daemon_pending
   case "$owner" in
     none)
       info "Installing ${NPM_PACKAGE}@${latest} via npm..."
@@ -378,10 +400,11 @@ preflight_config() {
     *) fail "${CONFIG_PATH} is invalid: ${out#ERR }. Fix or restore it, then re-run; nothing was changed." ;;
   esac
   PORT="${PORT:-7071}"
-  if ! [[ "$PORT" =~ ^[0-9]+$ ]] || ((10#$PORT < 1 || 10#$PORT > 65535)); then
+  # Check the digit count before arithmetic so huge values cannot wrap around.
+  if ! [[ "$PORT" =~ ^0*([1-9][0-9]{0,4})$ ]] || ((BASH_REMATCH[1] > 65535)); then
     fail "Invalid OMNIKEY_PORT '${PORT}' in ${CONFIG_PATH}. Fix it, then re-run; nothing was changed."
   fi
-  PORT=$((10#$PORT))
+  PORT="${BASH_REMATCH[1]}"
 }
 
 run_onboard() {
@@ -400,12 +423,21 @@ run_onboard() {
 
 # ---------- 4. Daemon ----------
 
-service_loaded() { launchctl list "$DAEMON_LABEL" >/dev/null 2>&1; }
+# The launchd job's process is the one listening on the port, so a /health
+# answer there comes from OmniKey's service and not another program.
+job_owns_port() {
+  local pid
+  pid="$(launchctl list "$DAEMON_LABEL" 2>/dev/null | sed -n 's/^[[:space:]]*"PID" = \([0-9][0-9]*\);$/\1/p')"
+  [[ -n "$pid" && -n "$(lsof -nP -a -p "$pid" -iTCP:"$1" -sTCP:LISTEN -t 2>/dev/null)" ]]
+}
 
-# Prints ok (OmniKey /health answered), free (nothing listening) or other.
+# health_state PORT [MAX_SECONDS] prints ok (OmniKey /health answered), free
+# (nothing listening) or other.
 health_state() {
-  local body rc=0
-  body="$(curl -sS --connect-timeout 2 --max-time 3 "http://127.0.0.1:$1/health" 2>/dev/null)" || rc=$?
+  local body rc=0 max=3 connect=2
+  [[ -n "${2:-}" ]] && ((max > $2)) && max="$2"
+  ((connect > max)) && connect="$max"
+  body="$(curl -sS --connect-timeout "$connect" --max-time "$max" "http://127.0.0.1:$1/health" 2>/dev/null)" || rc=$?
   if [[ $rc -eq 0 ]] && printf '%s' "$body" | grep -q '"status"[[:space:]]*:[[:space:]]*"ok"'; then
     echo ok
   elif [[ $rc -eq 7 ]]; then
@@ -415,13 +447,54 @@ health_state() {
   fi
 }
 
+# Elapsed-time deadline; each probe is capped to the time that is left.
 wait_healthy() {
-  local port="$1" i
-  for ((i = 0; i < HEALTH_TIMEOUT_SECONDS; i++)); do
-    if service_loaded && [[ "$(health_state "$port")" == ok ]]; then return 0; fi
+  local port="$1" deadline left
+  deadline=$(($(date +%s) + HEALTH_TIMEOUT_SECONDS))
+  while left=$((deadline - $(date +%s))); ((left > 0)); do
+    if job_owns_port "$port" && [[ "$(health_state "$port" "$left")" == ok ]]; then return 0; fi
+    (($(date +%s) < deadline)) || break
     sleep 1
   done
   return 1
+}
+
+# 'omnikey daemon' rewrites config.json (port as a number, TERMINAL_PLATFORM).
+# Keep a byte-exact copy (mode included) so restore_config can undo that.
+backup_config() {
+  CONFIG_BACKUP="$(mktemp -d "${CONFIG_DIR}/.config-backup.XXXXXX")" || fail "Cannot back up ${CONFIG_PATH}."
+  if ! cp -Pp "$CONFIG_PATH" "$CONFIG_BACKUP/config.json"; then
+    rmdir "$CONFIG_BACKUP" 2>/dev/null || true
+    CONFIG_BACKUP=""
+    fail "Cannot back up ${CONFIG_PATH}; nothing was changed."
+  fi
+}
+
+# Puts the original config.json back when it is unchanged or holds exactly
+# the CLI's rewrite of it. Any other content is a concurrent edit: it is kept
+# and the original is left in the backup folder. Never fails.
+restore_config() {
+  [[ -n "$CONFIG_BACKUP" ]] || return 0
+  local backup="$CONFIG_BACKUP/config.json" verdict
+  CONFIG_BACKUP=""
+  verdict="$(node -e '
+const fs = require("fs");
+const [orig, cur, port] = process.argv.slice(1);
+const o = fs.readFileSync(orig, "utf8");
+let c;
+try { c = fs.readFileSync(cur, "utf8"); } catch (e) { if (e.code !== "ENOENT") throw e; c = o; }
+const cfg = JSON.parse(o);
+cfg.OMNIKEY_PORT = Number(port);
+cfg.TERMINAL_PLATFORM = "macos";
+process.stdout.write(c === o || c === JSON.stringify(cfg, null, 2) ? "restore" : "keep");
+' "$backup" "$CONFIG_PATH" "$PORT" 2>/dev/null)" || verdict=keep
+  if [[ "$verdict" == restore ]] && mv -f "$backup" "$CONFIG_PATH"; then
+    rmdir "${backup%/*}" 2>/dev/null || true
+  elif [[ "$verdict" == restore ]]; then
+    warn "Could not restore ${CONFIG_PATH}; your original copy is ${backup}."
+  else
+    warn "${CONFIG_PATH} was changed by something else during setup; kept it. Your previous copy is ${backup}."
+  fi
 }
 
 manage_daemon() {
@@ -432,11 +505,11 @@ manage_daemon() {
   if [[ "$state" == other ]]; then
     fail "Port ${port} is in use by another program. Free it or change the port (omnikey set OMNIKEY_PORT <port>), then re-run."
   fi
-  if [[ "$state" == ok ]] && ! service_loaded; then
+  if [[ "$state" == ok ]] && ! job_owns_port "$port"; then
     fail "An OmniKey backend not managed by launchd (${DAEMON_LABEL}) is answering on port ${port}. Stop it, then re-run."
   fi
 
-  if [[ $CLI_UPDATED -eq 0 && $RUNTIME_UPDATED -eq 0 && "$state" == ok ]]; then
+  if [[ $CLI_UPDATED -eq 0 && $RUNTIME_UPDATED -eq 0 && ! -e "$DAEMON_PENDING" && "$state" == ok ]]; then
     ok "Daemon already running on port ${port}."
     return 0
   fi
@@ -445,10 +518,15 @@ manage_daemon() {
   # restarts the service without the port-wide kill done by restart-daemon.
   info "Running 'omnikey daemon --port ${port}'..."
   echo "--- $(date) omnikey daemon --port ${port}" >>"$INSTALL_LOG"
-  omnikey daemon --port "$port" >>"$INSTALL_LOG" 2>&1 \
-    || fail "'omnikey daemon' failed. See ${INSTALL_LOG}"
+  backup_config
+  if ! omnikey daemon --port "$port" >>"$INSTALL_LOG" 2>&1; then
+    restore_config
+    fail "'omnikey daemon' failed. See ${INSTALL_LOG}"
+  fi
+  restore_config
   wait_healthy "$port" \
     || fail "Daemon did not become healthy on port ${port} within ${HEALTH_TIMEOUT_SECONDS}s. See ${INSTALL_LOG} and ${CONFIG_DIR}/daemon-error.log"
+  rm -f "$DAEMON_PENDING" || warn "Could not remove ${DAEMON_PENDING}; the next run will re-register the daemon."
   ok "Daemon running on port ${port} (launchd: ${DAEMON_LABEL})."
 }
 
@@ -570,6 +648,14 @@ install_app() {
     quit_app || fail "OmniKey did not quit within ${APP_QUIT_TIMEOUT_SECONDS}s. Quit it and re-run; the installed app was not changed."
   fi
 
+  # Re-check at the swap: never retire an app that changed during this run.
+  if [[ -e "$APP_PATH" ]] && { [[ -z "$installed" ]] \
+    || [[ "$(plist_value "$APP_PATH" CFBundleIdentifier)" != "$APP_BUNDLE_ID" ]] \
+    || [[ "$(app_version "$APP_PATH")" != "$installed" ]]; }; then
+    warn "${APP_PATH} changed while the installer ran; it was left in place."
+    if [[ $was_running -eq 1 ]]; then open "$APP_PATH" || true; fi
+    return 0
+  fi
   if [[ -e "$APP_PATH" ]]; then
     mv "$APP_PATH" "$STAGE_DIR/previous.app" || fail "Could not move the existing app aside."
   fi

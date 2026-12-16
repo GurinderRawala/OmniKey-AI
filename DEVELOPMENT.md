@@ -135,6 +135,15 @@ update-feed metadata. Windows portable installs can be selected explicitly with
 `OMNIKEY_WINDOWS_URL` and `OMNIKEY_MACOS_URL` download overrides remain supported.
 Close the Windows app from its tray icon when prompted before replacement.
 
+The published CLI rewrites configuration while registering a service. The
+installers retain and restore the original configuration bytes around that call;
+if another edit is detected, they preserve it and report the original backup
+location instead. Windows starts an existing stopped service directly when it
+becomes healthy on the configured port. macOS retains a pending-reconciliation
+marker across interrupted package updates, clearing it only after its launchd
+process owns the healthy listener. Do not remove reported recovery files until
+you have checked the configuration/app state.
+
 ### Filtering and the Turbo cache
 
 - `pnpm --filter <name> <script>` runs one workspace's script directly, where `<name>` is `omnikey-ai-api`, `omnikey-cli`, or `telegram` (list them with `pnpm -r ls --depth -1`). It **bypasses the Turbo task graph**: `pnpm --filter omnikey-cli build` does not rebuild the API or Telegram first, so it can copy stale or missing outputs. Use `pnpm build:cli` (or `pnpm build`) when you need complete CLI artifacts.
