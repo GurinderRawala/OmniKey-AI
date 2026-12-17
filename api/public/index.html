@@ -54,7 +54,7 @@
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#141416" />
+    <meta name="theme-color" content="#101114" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -65,7 +65,7 @@
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <link rel="stylesheet" href="/shell.css" />
     <link rel="stylesheet" href="/theme.css" />
-  <link rel="stylesheet" href="/code-copy.css?v=2" />
+    <link rel="stylesheet" href="/code-copy.css?v=2" />
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -148,110 +148,84 @@
         <div class="hero-signal hero-signal-b"></div>
       </div>
       <div class="hero-content">
-        <div class="hero-logo-lockup">
-          <img src="/icon-96.png" alt="" class="hero-brand-icon" width="48" height="48" />
-          <div>
-            <span class="hero-brand-name">OmniKey</span>
-            <span class="hero-brand-meta">AI text enhancement anywhere</span>
+        <div class="hero-copy">
+          <div class="hero-logo-lockup">
+            <img src="/icon-96.png" alt="" class="hero-brand-icon" width="48" height="48" />
+            <div>
+              <span class="hero-brand-name">OmniKey</span>
+              <span class="hero-brand-meta">AI text enhancement anywhere</span>
+            </div>
           </div>
+
+          <div class="hero-badge">
+            <span class="hero-badge-dot"></span>
+            Free &amp; Open Source &nbsp;·&nbsp; macOS + Windows
+          </div>
+
+          <h1 class="hero-title">
+            <span class="gradient-text">AI-powered</span> text enhancement, anywhere.
+          </h1>
+          <p class="hero-desc">
+            Select any text, press a shortcut — OmniKey enhances prompts, fixes grammar, and runs
+            custom AI tasks in any app, on any screen.
+          </p>
+
+          <div class="hero-actions">
+            <a href="/macos/download" class="btn btn-primary" data-platform-download
+              >Download OmniKey</a
+            >
+            <a href="/agent" class="btn btn-secondary">See it in action</a>
+          </div>
+
+          <ul class="hero-platforms" role="list" aria-label="Availability and pricing">
+            <li>macOS 13+</li>
+            <li>Windows 10/11 x64</li>
+            <li>Free to use</li>
+          </ul>
         </div>
-
-        <div class="hero-badge">
-          <span class="hero-badge-dot"></span>
-          Free &amp; Open Source &nbsp;·&nbsp; macOS + Windows
-        </div>
-
-        <h1 class="hero-title">
-          <span class="gradient-text">AI-powered</span> text <br />enhancement, anywhere.
-        </h1>
-        <p class="hero-desc">
-          Select any text, press a shortcut — OmniKey enhances prompts, fixes grammar, and runs
-          custom AI tasks in any app, on any screen.
-        </p>
-
-        <div class="hero-actions">
-          <a href="/macos/download" class="btn btn-primary" data-platform-download
-            >Download OmniKey</a
-          >
-          <a href="/agent" class="btn btn-secondary">See it in action</a>
-        </div>
-
-        <div class="hero-aside">
-          <div class="hero-install">
-            <div class="code-block hero-install-block">
-              <div class="code-block-header">
-                <button class="code-tab active" data-code-tab="install-mac" type="button">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                    width="13"
-                    height="13"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"
-                    />
-                  </svg>
-                  macOS
-                </button>
-                <button class="code-tab" data-code-tab="install-win" type="button">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                    width="13"
-                    height="13"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"
-                    />
-                  </svg>
-                  Windows
-                </button>
-                <span class="hero-install-tag">One-line install</span>
+        <!-- ── Demo showcase ── -->
+        <div class="demo-showcase" id="demo">
+          <p class="demo-showcase-eyebrow">See it in action</p>
+          <div class="demo-card">
+            <div class="demo-header">
+              <div class="demo-dots">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-yellow"></span>
+                <span class="dot dot-green"></span>
               </div>
-              <pre
-                data-code-content="install-mac"
-              ><code>curl -fsSL https://getomnikey.com/install.sh | bash</code></pre>
-              <pre
-                data-code-content="install-win"
-                hidden
-              ><code>iwr -useb https://getomnikey.com/install.ps1 | iex</code></pre>
+              <span class="demo-window-title">Any application on your computer</span>
             </div>
-          </div>
-
-          <div class="hero-proof-grid" aria-label="Product highlights">
-            <div>
-              <span>Any app</span>
-              <strong>Works where you type</strong>
-            </div>
-            <div>
-              <span>Shortcut</span>
-              <strong>Keyboard-first flow</strong>
-            </div>
-            <div>
-              <span>BYO model</span>
-              <strong>OpenAI, Anthropic, Gemini</strong>
-            </div>
-          </div>
-
-          <div class="hero-console" aria-hidden="true">
-            <div class="hero-console-top">
-              <span></span>
-              <span></span>
-              <span></span>
-              <strong>omnikey.workflow</strong>
-            </div>
-            <div class="hero-console-body">
-              <p><span>1</span> Select rough text in any app</p>
-              <p><span>2</span> Press your OmniKey shortcut</p>
-              <p><span>3</span> Let your chosen model clean it up</p>
-              <p><span>4</span> Paste the improved version back</p>
+            <div class="demo-body">
+              <div class="demo-before">
+                <div class="demo-label">Selected text</div>
+                <div class="demo-text demo-selected">fix my code it's not working</div>
+              </div>
+              <div class="demo-transform">
+                <span class="key demo-key">⌘E</span>
+                <svg
+                  class="demo-arrow-icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  width="16"
+                  height="16"
+                >
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+                <span class="demo-transform-label">Enhance Prompt</span>
+              </div>
+              <div class="demo-after">
+                <div class="demo-label demo-label-result">AI Enhanced &amp; pasted back</div>
+                <div class="demo-text demo-result">
+                  Please review the provided code and identify the issue causing it to malfunction.
+                  Explain what's going wrong, then provide a corrected version with brief comments
+                  explaining the key fix.
+                </div>
+              </div>
             </div>
           </div>
         </div>
-
-        <p class="hero-note">macOS 13+ &nbsp;·&nbsp; Windows 10/11 x64 &nbsp;·&nbsp; Free to use</p>
       </div>
     </section>
 
@@ -266,46 +240,77 @@
       </div>
     </section>
 
-    <!-- ── Demo showcase ── -->
-    <div class="demo-showcase" id="demo">
-      <p class="demo-showcase-eyebrow">See it in action</p>
-      <div class="demo-card">
-        <div class="demo-header">
-          <div class="demo-dots">
-            <span class="dot dot-red"></span>
-            <span class="dot dot-yellow"></span>
-            <span class="dot dot-green"></span>
+    <div class="hero-aside">
+      <div class="hero-install">
+        <div class="code-block hero-install-block">
+          <div class="code-block-header">
+            <button class="code-tab active" data-code-tab="install-mac" type="button">
+              <svg
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                width="13"
+                height="13"
+                aria-hidden="true"
+              >
+                <path
+                  d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"
+                />
+              </svg>
+              macOS
+            </button>
+            <button class="code-tab" data-code-tab="install-win" type="button">
+              <svg
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                width="13"
+                height="13"
+                aria-hidden="true"
+              >
+                <path
+                  d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"
+                />
+              </svg>
+              Windows
+            </button>
+            <span class="hero-install-tag">One-line install</span>
           </div>
-          <span class="demo-window-title">Any application on your computer</span>
+          <pre
+            data-code-content="install-mac"
+          ><code>curl -fsSL https://getomnikey.com/install.sh | bash</code></pre>
+          <pre
+            data-code-content="install-win"
+            hidden
+          ><code>iwr -useb https://getomnikey.com/install.ps1 | iex</code></pre>
         </div>
-        <div class="demo-body">
-          <div class="demo-before">
-            <div class="demo-label">Selected text</div>
-            <div class="demo-text demo-selected">fix my code it's not working</div>
-          </div>
-          <div class="demo-transform">
-            <span class="key demo-key">⌘E</span>
-            <svg
-              class="demo-arrow-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              width="16"
-              height="16"
-            >
-              <path d="M5 12h14M13 6l6 6-6 6" />
-            </svg>
-            <span class="demo-transform-label">Enhance Prompt</span>
-          </div>
-          <div class="demo-after">
-            <div class="demo-label demo-label-result">AI Enhanced &amp; pasted back</div>
-            <div class="demo-text demo-result">
-              Please review the provided code and identify the issue causing it to malfunction.
-              Explain what's going wrong, then provide a corrected version with brief comments
-              explaining the key fix.
-            </div>
-          </div>
+      </div>
+
+      <div class="hero-proof-grid" aria-label="Product highlights">
+        <div>
+          <span>Any app</span>
+          <strong>Works where you type</strong>
+        </div>
+        <div>
+          <span>Shortcut</span>
+          <strong>Keyboard-first flow</strong>
+        </div>
+        <div>
+          <span>BYO model</span>
+          <strong>OpenAI, Anthropic, Gemini</strong>
+        </div>
+      </div>
+
+      <div class="hero-console" aria-hidden="true">
+        <div class="hero-console-top">
+          <span></span>
+          <span></span>
+          <span></span>
+          <strong>omnikey.workflow</strong>
+        </div>
+        <div class="hero-console-body">
+          <p><span>1</span> Select rough text in any app</p>
+          <p><span>2</span> Press your OmniKey shortcut</p>
+          <p><span>3</span> Let your chosen model clean it up</p>
+          <p><span>4</span> Paste the improved version back</p>
         </div>
       </div>
     </div>
@@ -1064,7 +1069,7 @@
     </div>
 
     <script src="/app.js" defer></script>
-  <script src="/vendor/clipboard/clipboard-copy.js" defer></script>
+    <script src="/vendor/clipboard/clipboard-copy.js" defer></script>
     <script src="/code-copy.js" defer></script>
   </body>
 </html>

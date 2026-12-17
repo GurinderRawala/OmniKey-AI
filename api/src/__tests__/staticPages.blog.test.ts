@@ -146,7 +146,7 @@ describe('static blog pages', () => {
     expect(css).not.toContain('scroll-behavior: smooth');
   });
 
-  it('scopes the paper reading theme to documentation', () => {
+  it('scopes the dark editorial reading layout to documentation', () => {
     const docs = fs.readFileSync(path.join(publicDir, 'docs.html'), 'utf8');
     expect(docs).toContain('class="docs-paper"');
     expect(docs).toContain('href="/docs-paper.css?v=code-copy-2"');
@@ -157,7 +157,7 @@ describe('static blog pages', () => {
     }
   });
 
-  it('loads the shared theme resolver before styles on every public page', () => {
+  it('loads the dark-only initializer before styles on every public page', () => {
     for (const file of [
       'index.html',
       'agent.html',
@@ -170,7 +170,27 @@ describe('static blog pages', () => {
       const page = fs.readFileSync(path.join(publicDir, file), 'utf8');
       expect(page).toContain('src="/theme.js"');
       expect(page).toContain('href="/theme.css"');
+      expect(page).toContain('<meta name="theme-color" content="#101114" />');
       expect(page.indexOf('src="/theme.js"')).toBeLessThan(page.indexOf('rel="stylesheet"'));
     }
+  });
+
+  it('removes theme selection and light-only styles', () => {
+    const script = fs.readFileSync(path.join(publicDir, 'theme.js'), 'utf8');
+    expect(script).toContain("dataset.theme = 'dark'");
+    expect(script).not.toMatch(/localStorage|matchMedia|createElement|addEventListener/);
+    for (const file of ['theme.css', 'docs-paper.css']) {
+      const css = fs.readFileSync(path.join(publicDir, file), 'utf8');
+      expect(css).not.toMatch(/data-theme=['"]light|theme-switch|theme-control/);
+    }
+  });
+
+  it('keeps homepage platform metadata separate from the Agent result-card styling', () => {
+    const home = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
+    expect(home).toContain('class="hero-platforms" role="list"');
+    expect(home).toContain('<li>macOS 13+</li>');
+    expect(home).toContain('<li>Windows 10/11 x64</li>');
+    expect(home).toContain('<li>Free to use</li>');
+    expect(home).not.toContain('class="hero-note"');
   });
 });

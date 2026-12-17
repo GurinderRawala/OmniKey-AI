@@ -3888,8 +3888,12 @@ h3,
 .blog-article {
   max-width: 900px;
 }
+.blog-article-header,
 .blog-prose {
-  max-width: 760px;
+  width: min(100%, 720px);
+  margin-inline: auto;
+}
+.blog-prose {
   margin-inline: auto;
   font-size: 18px;
 }
@@ -4068,51 +4072,74 @@ main.docs-main,
   margin-inline: auto;
 }
 
-/* Home hero: copy on the left, install + workflow on the right. */
-.hero-content > * {
-  margin-left: 0;
+/* The product example sits beside the download, with installation below. */
+.hero-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(32px, 5vw, 80px);
 }
-.hero-logo-lockup,
-.hero-badge {
-  justify-self: start;
+.hero-copy {
+  min-width: 0;
+}
+.hero-copy .hero-title {
+  font-size: clamp(2.25rem, 4.65vw, 4.5rem);
+  font-weight: 600;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  margin-block: 24px;
+}
+.hero-copy .gradient-text {
+  color: var(--site-accent);
+}
+.hero-copy .hero-desc {
+  font-size: clamp(1.05rem, 1.5vw, 1.25rem);
+  line-height: 1.55;
+  color: var(--text-2);
+}
+.hero-copy .hero-actions {
+  margin-block: 28px 16px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.hero-copy .hero-logo-lockup {
+  margin-bottom: 16px;
+}
+.hero-copy .hero-badge {
+  margin: 0;
+  font-size: 0.875rem;
+  display: block;
 }
 .hero-aside {
   display: grid;
-  gap: 16px;
-  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  width: var(--wrap);
+  margin: clamp(40px, 6vw, 88px) auto;
+  gap: 24px;
+  align-items: center;
 }
 .hero-aside > * {
   margin: 0;
-  max-width: none;
   min-width: 0;
+  max-width: none;
 }
-@media (min-width: 1024px) {
+.hero-aside .hero-proof-grid {
+  grid-column: 1/-1;
+}
+.hero-aside .hero-console {
+  grid-row: 2;
+}
+@media (min-width: 1000px) {
   .hero-content {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
-    column-gap: 64px;
-    align-content: start;
-  }
-  .hero-content > :not(.hero-aside) {
-    grid-column: 1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .hero-aside {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hero-aside .hero-console {
     grid-column: 2;
-    grid-row: 1 / span 6;
-    align-self: center;
+    grid-row: 1;
   }
-  .hero-title {
-    font-size: clamp(44px, 4.6vw, 68px);
-  }
-}
-@media (max-width: 1023px) {
-  .hero-aside {
-    margin-top: 32px;
-  }
-}
-
-.demo-showcase {
-  background: none;
 }
 .project-strip {
   background: var(--surface);
@@ -4140,4 +4167,31 @@ main li a:not([class]) {
 .hero-badge {
   display: flex;
   width: fit-content;
+}
+
+/* Homepage availability is inline metadata, not the Agent hero's result card. */
+.hero-platforms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.hero-platforms li {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.hero-platforms li::before {
+  content: '';
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.7;
 }
