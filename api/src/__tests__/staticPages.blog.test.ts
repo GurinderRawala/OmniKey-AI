@@ -173,4 +173,13 @@ describe('static blog pages', () => {
       expect(page.indexOf('src="/theme.js"')).toBeLessThan(page.indexOf('rel="stylesheet"'));
     }
   });
+
+  it('keeps homepage platform metadata separate from the Agent result-card styling', () => {
+    const home = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
+    expect(home).toContain('class="hero-platforms"');
+    expect(home).toContain('<li>macOS 13+</li>');
+    expect(home).toContain('<li>Windows 10/11 x64</li>');
+    expect(home).toContain('<li>Free to use</li>');
+    expect(home).not.toContain('class="hero-note"');
+  });
 });
