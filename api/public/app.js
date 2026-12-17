@@ -2,28 +2,35 @@ document.querySelectorAll('#year').forEach((node) => {
   node.textContent = new Date().getFullYear();
 });
 
-// Fetch total download count and display above download buttons
-(function () {
-  fetch('https://getomnikey.com/downloads/stats')
-    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-    .then((data) => {
-      const total = (data.macos || 0) + (data.windows || 0);
-      if (total <= 0) return;
-      const formatted = total.toLocaleString();
-      const label = `${formatted} total downloads`;
-      ['hero', 'cta'].forEach((id) => {
-        const badge = document.getElementById(`download-count-${id}`);
-        const text = document.getElementById(`download-count-${id}-text`);
-        if (badge && text) {
-          text.textContent = label;
-          badge.hidden = false;
-        }
-      });
-    })
-    .catch(() => {
-      /* silently skip if unavailable */
-    });
-})();
+// Share one aggregate request between the page badges and the download chooser.
+const totalDownloads = fetch('https://getomnikey.com/downloads/stats')
+  .then((response) => (response.ok ? response.json() : null))
+  .then((counts) => {
+    if (
+      !counts ||
+      !Number.isSafeInteger(counts.macos) ||
+      !Number.isSafeInteger(counts.windows) ||
+      counts.macos < 0 ||
+      counts.windows < 0
+    )
+      return null;
+    const total = counts.macos + counts.windows;
+    return Number.isSafeInteger(total) ? total : null;
+  })
+  .catch(() => null);
+
+totalDownloads.then((total) => {
+  if (total === null || total === 0) return;
+  const label = `${total.toLocaleString()} total downloads`;
+  ['hero', 'cta'].forEach((id) => {
+    const badge = document.getElementById(`download-count-${id}`);
+    const text = document.getElementById(`download-count-${id}-text`);
+    if (badge && text) {
+      text.textContent = label;
+      badge.hidden = false;
+    }
+  });
+});
 
 // Detect platform and highlight the matching download button
 (function () {
@@ -377,11 +384,18 @@ document.querySelectorAll('#year').forEach((node) => {
     <button type="button" class="download-dialog-close" aria-label="Close download options" autofocus>×</button>
     <h2 id="download-dialog-title">Download OmniKey</h2>
     <p id="download-dialog-description">Choose the desktop app for your computer.</p>
+    <p class="download-dialog-count" role="status" aria-live="polite" aria-atomic="true" hidden></p>
     <div class="download-dialog-options">
       <a href="/macos/download"><strong>Download for macOS</strong><span>DMG installer</span></a>
       <a href="/windows/download"><strong>Download for Windows</strong><span>Windows x64 ZIP</span></a>
     </div>`;
   document.body.append(dialog);
+  totalDownloads.then((total) => {
+    if (total === null) return;
+    const count = dialog.querySelector('.download-dialog-count');
+    count.textContent = `${total.toLocaleString()} total downloads`;
+    count.hidden = false;
+  });
   let opener = null;
   triggers.forEach((link) => {
     link.setAttribute('aria-haspopup', 'dialog');

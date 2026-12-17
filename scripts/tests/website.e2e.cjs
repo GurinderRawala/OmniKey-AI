@@ -55,7 +55,7 @@ async function goto(p, route) {
   await p.evaluate(() => document.fonts.ready);
 }
 
-test('all pages: both themes, five widths, images, metadata, anchors and internal URLs', async () => {
+test('all pages: dark-only despite saved preferences, five widths, images, metadata, anchors and internal URLs', async () => {
   const c = await context();
   const p = await c.newPage();
   const checked = new Set();
@@ -77,7 +77,8 @@ test('all pages: both themes, five widths, images, metadata, anchors and interna
             }),
           );
         });
-        assert.equal(await p.locator('html').getAttribute('data-theme'), theme);
+        assert.equal(await p.locator('html').getAttribute('data-theme'), 'dark');
+        assert.equal(await p.locator('.theme-control, [data-theme-switch]').count(), 0);
         assert.equal(
           await p.evaluate(() => document.documentElement.scrollWidth > innerWidth),
           false,
@@ -136,27 +137,37 @@ test('all pages: both themes, five widths, images, metadata, anchors and interna
   await c.close();
 });
 
-test('theme: OS, remembered choice, keyboard, cross-tab and unavailable settings', async () => {
+test('dark-only: ignores OS, saved light preference, reloads and cross-tab changes', async () => {
   const c = await context({ colorScheme: 'light' });
+  await c.addInitScript(() => localStorage.setItem('omnikey-theme', 'light'));
   const p = await c.newPage();
   await goto(p, '/');
-  assert.equal(await p.locator('html').getAttribute('data-theme'), 'light');
-  const sw = p.getByRole('switch', { name: 'Dark mode' });
-  await sw.focus();
-  await p.keyboard.press('Space');
+  const assertDark = async (page) => {
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+    assert.equal(
+      await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme),
+      'dark',
+    );
+    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'), '#101114');
+    assert.equal(
+      await page.locator('.theme-control, [data-theme-switch], [data-theme-system]').count(),
+      0,
+    );
+  };
+  await assertDark(p);
   await p.reload();
-  assert.equal(await sw.getAttribute('aria-checked'), 'true');
+  await assertDark(p);
   const other = await c.newPage();
   await goto(other, '/docs');
-  assert.equal(await other.locator('html').getAttribute('data-theme'), 'dark');
-  await sw.click();
-  await other.waitForFunction(() => document.documentElement.dataset.theme === 'light');
-  assert.equal(await p.locator('[data-theme-system]').count(), 0);
-  // With no saved choice, OS changes still apply automatically.
-  await p.evaluate(() => localStorage.removeItem('omnikey-theme'));
-  await p.reload();
+  await p.evaluate(() => {
+    localStorage.setItem('omnikey-theme', 'dark');
+    localStorage.setItem('omnikey-theme', 'light');
+  });
+  await assertDark(other);
   await p.emulateMedia({ colorScheme: 'dark' });
-  await p.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+  await assertDark(p);
+  await p.emulateMedia({ colorScheme: 'light' });
+  await assertDark(p);
   await c.close();
   for (const type of ['unknown', 'blocked']) {
     const fallback = await context();
@@ -330,6 +341,73 @@ test('download chooser: no automatic request, both bundles, Escape/backdrop and 
   await c.close();
 });
 
+test('download totals: shared request, formatted aggregate, zero and unavailable stats', async () => {
+  for (const route of ['/', '/agent']) {
+    for (const fixture of [
+      { json: { macos: 1234, windows: 5678 }, expected: 6912 },
+      { json: { macos: 0, windows: 0 }, expected: 0 },
+      { json: { macos: '1234', windows: 1 }, expected: null },
+      { json: { macos: -1, windows: 2 }, expected: null },
+      { json: { macos: 1.5, windows: 2 }, expected: null },
+      { json: {}, expected: null },
+      { status: 503, body: 'Unavailable', expected: null },
+      { status: 200, body: 'not json', expected: null },
+    ]) {
+      const c = await context();
+      let requests = 0;
+      await c.route('https://getomnikey.com/downloads/stats', (r) => {
+        requests++;
+        const { expected, ...response } = fixture;
+        return r.fulfill(response);
+      });
+      const p = await c.newPage();
+      await goto(p, route);
+      const trigger = p
+        .locator(
+          '.hero-actions [data-platform-download], .hero .btn[data-platform-download], [data-platform-download]',
+        )
+        .first();
+      await trigger.click();
+      const count = p.locator('.download-dialog-count');
+      if (fixture.expected === null) assert(await count.isHidden());
+      else {
+        assert(await count.isVisible());
+        const expected = await p.evaluate(
+          (n) => `${n.toLocaleString()} total downloads`,
+          fixture.expected,
+        );
+        assert.equal(await count.textContent(), expected);
+      }
+      assert.equal(await p.locator('dialog a').count(), 2);
+      await p.keyboard.press('Escape');
+      await trigger.click();
+      assert.equal(requests, 1, 'Reopening must reuse the page request');
+      await c.close();
+    }
+  }
+});
+
+test('download totals can arrive after the dialog opens', async () => {
+  const c = await context();
+  let release;
+  const responseReady = new Promise((resolve) => {
+    release = resolve;
+  });
+  await c.route('https://getomnikey.com/downloads/stats', async (r) => {
+    await responseReady;
+    await r.fulfill({ json: { macos: 2, windows: 3 } });
+  });
+  const p = await c.newPage();
+  await p.goto(base + '/agent', { waitUntil: 'domcontentloaded' });
+  await p.locator('[data-platform-download]').first().click();
+  assert(await p.locator('.download-dialog-count').isHidden());
+  release();
+  await p.locator('.download-dialog-count').waitFor({ state: 'visible' });
+  assert.equal(await p.locator('.download-dialog-count').textContent(), '5 total downloads');
+  assert(await p.locator('dialog').isVisible());
+  await c.close();
+});
+
 test('actual Express redirects and 404 status/robots', async () => {
   const c = await context();
   for (const [alias, target] of [
@@ -355,7 +433,7 @@ test('actual Express redirects and 404 status/robots', async () => {
   await c.close();
 });
 
-test('shared code blocks: no header row, fixed copy rail, horizontal scroll, both themes', async () => {
+test('shared code blocks: no header row, fixed copy rail, horizontal scroll, saved preferences ignored', async () => {
   const c = await context();
   const p = await c.newPage();
   for (const theme of ['light', 'dark']) {
