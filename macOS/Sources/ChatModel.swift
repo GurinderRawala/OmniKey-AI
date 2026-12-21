@@ -2209,14 +2209,16 @@ final class ChatModel: ObservableObject {
                     id: tpl.id,
                     heading: tpl.heading,
                     instructions: tpl.instructions,
-                    isDefault: tpl.id == id
+                    isDefault: tpl.id == id,
+                    isBuiltIn: tpl.isBuiltIn
                 )
             }
             defaultTaskTemplate = APIClient.TaskTemplateDTO(
                 id: target.id,
                 heading: target.heading,
                 instructions: target.instructions,
-                isDefault: true
+                isDefault: true,
+                isBuiltIn: target.isBuiltIn
             )
         } else {
             availableTaskTemplates = availableTaskTemplates.map { tpl in
@@ -2224,7 +2226,8 @@ final class ChatModel: ObservableObject {
                     id: tpl.id,
                     heading: tpl.heading,
                     instructions: tpl.instructions,
-                    isDefault: false
+                    isDefault: false,
+                    isBuiltIn: tpl.isBuiltIn
                 )
             }
             defaultTaskTemplate = nil
@@ -2253,7 +2256,8 @@ final class ChatModel: ObservableObject {
                                 id: tpl.id,
                                 heading: tpl.heading,
                                 instructions: tpl.instructions,
-                                isDefault: false
+                                isDefault: false,
+                                isBuiltIn: tpl.isBuiltIn
                             )
                         }
                         self.defaultTaskTemplate = updated
@@ -2276,7 +2280,8 @@ final class ChatModel: ObservableObject {
                                 id: tpl.id,
                                 heading: tpl.heading,
                                 instructions: tpl.instructions,
-                                isDefault: false
+                                isDefault: false,
+                                isBuiltIn: tpl.isBuiltIn
                             )
                         }
                         self.defaultTaskTemplate = nil

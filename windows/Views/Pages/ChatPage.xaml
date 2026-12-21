@@ -20,6 +20,11 @@
     mc:Ignorable="d">
 
     <Page.Resources>
+        <CollectionViewSource x:Key="GroupedInstructions" Source="{Binding AvailableTaskTemplates}">
+            <CollectionViewSource.GroupDescriptions>
+                <PropertyGroupDescription PropertyName="SectionName" />
+            </CollectionViewSource.GroupDescriptions>
+        </CollectionViewSource>
         <conv:ChatLabelConverter x:Key="ChatLabel" />
         <Style x:Key="Chat.GitHubButtonStyle" TargetType="ToggleButton">
             <Setter Property="Foreground" Value="{DynamicResource Nord.PrimaryTextBrush}"/>
@@ -1376,10 +1381,14 @@
                                         BorderThickness="0"
                                         FontFamily="{StaticResource OK.FontFamily}"
                                         FontSize="12"
-                                        ItemsSource="{Binding AvailableTaskTemplates}"
+                                        ItemsSource="{Binding Source={StaticResource GroupedInstructions}}"
+                                        IsSynchronizedWithCurrentItem="False"
                                         SelectedIndex="0"
                                         SelectedValue="{Binding SelectedDefaultTemplateId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                         SelectedValuePath="Id">
+                                        <ComboBox.GroupStyle>
+                                            <StaticResource ResourceKey="TaskInstructionSections" />
+                                        </ComboBox.GroupStyle>
                                         <ComboBox.Resources>
                                             <!-- Drop the Wpf.Ui filled-chip chrome so the
                                                  task-instruction selector blends into the

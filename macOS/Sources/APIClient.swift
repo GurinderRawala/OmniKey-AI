@@ -273,6 +273,8 @@ final class APIClient: @unchecked Sendable {
         let heading: String
         let instructions: String
         let isDefault: Bool
+        // Older daemons omit this flag.
+        var isBuiltIn: Bool? = nil
     }
 
     func fetchTaskTemplates(completion: @escaping @Sendable (Result<[TaskTemplateDTO], Error>) -> Void) {

@@ -72,11 +72,28 @@ describe('seedDefaultSelfHostedAgentAssets', () => {
       heading: DEFAULT_CODING_AGENT_HEADING,
       instructions: expect.stringMatching(/^gz1:/),
       isDefault: false,
+      isBuiltIn: true,
+    });
+    expect(mocks.taskTemplateCreate).toHaveBeenCalledWith({
+      id: 'default-multi-agent-sub-1',
+      subscriptionId: 'sub-1',
+      heading: 'Multi-Agent',
+      instructions: expect.stringMatching(/^gz1:/),
+      isDefault: false,
+      isBuiltIn: true,
     });
 
     const createdInstructions = decompressString(
       mocks.taskTemplateCreate.mock.calls[0][0].instructions,
     );
+    const multi = decompressString(mocks.taskTemplateCreate.mock.calls[1][0].instructions);
+    expect(multi).toContain('Claude Code');
+    expect(multi).toContain('work sequentially');
+    expect(multi).toContain('separate clean Git worktree');
+    for (const prompt of [multi, createdInstructions]) {
+      expect(prompt).toContain('shell_script');
+      expect(prompt).toContain('@notify');
+    }
     expect(createdInstructions).toContain('You are a senior coding agent.');
     expect(createdInstructions).toContain('Stop when the task is done.');
     expect(createdInstructions).toContain('AGENTS.override.md');
@@ -146,7 +163,8 @@ describe('seedDefaultSelfHostedAgentAssetsForSubscription', () => {
     const logger = makeLogger();
     mocks.taskTemplateFindAll.mockResolvedValue([
       {
-        id: 'current-template',
+        id: 'default-coding-agent-sub-2',
+        instructions: 'custom text',
         heading: ' coding agent ',
         updatedAt: new Date(DEFAULT_CODING_AGENT_INSTRUCTIONS_UPDATED_AT.getTime() + 1_000),
       },
@@ -155,7 +173,13 @@ describe('seedDefaultSelfHostedAgentAssetsForSubscription', () => {
 
     await seedDefaultSelfHostedAgentAssetsForSubscription('sub-2', logger);
 
-    expect(mocks.taskTemplateCreate).not.toHaveBeenCalled();
+    expect(mocks.taskTemplateCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'builtin-coding-agent-sub-2',
+        isBuiltIn: true,
+        isDefault: false,
+      }),
+    );
     expect(mocks.taskTemplateUpdate).not.toHaveBeenCalled();
     expect(mocks.mcpServerCreate).toHaveBeenCalledTimes(1);
     expect(mocks.mcpServerCreate).toHaveBeenCalledWith(
@@ -170,7 +194,7 @@ describe('seedDefaultSelfHostedAgentAssetsForSubscription', () => {
     const logger = makeLogger();
     const oldUpdatedAt = new Date(DEFAULT_CODING_AGENT_INSTRUCTIONS_UPDATED_AT.getTime() - 1_000);
     mocks.taskTemplateFindAll.mockResolvedValue([
-      { id: 'old-template', heading: 'Coding Agent', updatedAt: oldUpdatedAt },
+      { id: 'default-coding-agent-sub-old', heading: 'Coding Agent', updatedAt: oldUpdatedAt },
     ]);
     mocks.taskTemplateUpdate.mockResolvedValue([1]);
     mocks.mcpServerFindAll.mockResolvedValue([
@@ -181,12 +205,12 @@ describe('seedDefaultSelfHostedAgentAssetsForSubscription', () => {
 
     await seedDefaultSelfHostedAgentAssetsForSubscription('sub-old', logger);
 
-    expect(mocks.taskTemplateCreate).not.toHaveBeenCalled();
+    expect(mocks.taskTemplateCreate).toHaveBeenCalledTimes(1);
     expect(mocks.taskTemplateUpdate).toHaveBeenCalledWith(
-      { instructions: expect.stringMatching(/^gz1:/) },
+      { isBuiltIn: true, instructions: expect.stringMatching(/^gz1:/) },
       {
         where: {
-          id: 'old-template',
+          id: 'default-coding-agent-sub-old',
           subscriptionId: 'sub-old',
           updatedAt: oldUpdatedAt,
         },
@@ -198,8 +222,20 @@ describe('seedDefaultSelfHostedAgentAssetsForSubscription', () => {
     expect(updatedInstructions).toContain('Repository instructions and skills');
     expect(logger.info).toHaveBeenCalledWith(
       'Seeded default self-hosted agent assets.',
-      expect.objectContaining({ taskTemplateCreated: false, taskTemplateUpdated: true }),
+      expect.objectContaining({ taskTemplateCreated: true, taskTemplateUpdated: true }),
     );
+  });
+
+  it('leaves both built-ins and same-name personal templates alone on restart', async () => {
+    mocks.taskTemplateFindAll.mockResolvedValue([
+      { id: 'personal', heading: 'Coding Agent', updatedAt: new Date(0) },
+      { id: 'default-coding-agent-sub', heading: 'Coding Agent', isBuiltIn: true },
+      { id: 'default-multi-agent-sub', heading: 'Multi-Agent', isBuiltIn: true },
+    ]);
+    mocks.mcpServerFindAll.mockResolvedValue([]);
+    await seedDefaultSelfHostedAgentAssetsForSubscription('sub', makeLogger());
+    expect(mocks.taskTemplateCreate).not.toHaveBeenCalled();
+    expect(mocks.taskTemplateUpdate).not.toHaveBeenCalled();
   });
 
   it('coalesces concurrent seed attempts for the same subscription', async () => {
@@ -212,7 +248,7 @@ describe('seedDefaultSelfHostedAgentAssetsForSubscription', () => {
       seedDefaultSelfHostedAgentAssetsForSubscription('sub-3', logger),
     ]);
 
-    expect(mocks.taskTemplateCreate).toHaveBeenCalledTimes(1);
+    expect(mocks.taskTemplateCreate).toHaveBeenCalledTimes(2);
     expect(mocks.mcpServerCreate).toHaveBeenCalledTimes(3);
   });
 
@@ -222,7 +258,7 @@ describe('seedDefaultSelfHostedAgentAssetsForSubscription', () => {
       name: 'SequelizeUniqueConstraintError',
     });
     mocks.taskTemplateFindAll.mockResolvedValue([]);
-    mocks.taskTemplateCreate.mockRejectedValueOnce(duplicate);
+    mocks.taskTemplateCreate.mockRejectedValueOnce(duplicate).mockRejectedValueOnce(duplicate);
     mocks.mcpServerFindAll.mockResolvedValue([]);
     mocks.mcpServerCreate
       .mockResolvedValueOnce({})
@@ -231,7 +267,7 @@ describe('seedDefaultSelfHostedAgentAssetsForSubscription', () => {
 
     await seedDefaultSelfHostedAgentAssetsForSubscription('sub-4', logger);
 
-    expect(mocks.taskTemplateCreate).toHaveBeenCalledTimes(1);
+    expect(mocks.taskTemplateCreate).toHaveBeenCalledTimes(2);
     expect(mocks.mcpServerCreate).toHaveBeenCalledTimes(3);
     expect(logger.info).toHaveBeenCalledWith(
       'Seeded default self-hosted agent assets.',

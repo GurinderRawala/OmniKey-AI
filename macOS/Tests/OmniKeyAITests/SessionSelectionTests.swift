@@ -66,6 +66,22 @@ final class SessionSelectionTests: XCTestCase {
 
     // MARK: Task instructions
 
+    func testBuiltInFlagSurvivesDefaultChangesAndLegacyResponses() async throws {
+        let legacy = Data(#"{"id":"x","heading":"Old","instructions":"Text","isDefault":false}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(APIClient.TaskTemplateDTO.self, from: legacy).isBuiltIn)
+        let chat = makeChat()
+        var builtIn = beta
+        builtIn.isBuiltIn = true
+        await loadTemplates(chat, [alpha, builtIn])
+        chat.setDefaultTaskTemplate(id: builtIn.id)
+        XCTAssertEqual(chat.defaultTaskTemplate?.isBuiltIn, true)
+        service.completeSetDefault(.success(builtIn.asDefault))
+        await settle()
+        chat.setDefaultTaskTemplate(id: nil)
+        XCTAssertEqual(chat.availableTaskTemplates.last?.isBuiltIn, true)
+    }
+
+
     func testNewChatKeepsCachedTaskDefaultAndStaleFetchCannotClobberUserChoice() async {
         let chat = makeChat()
         await loadTemplates(chat, [alpha, beta])
@@ -318,7 +334,7 @@ private struct ProbeView: NSViewRepresentable {
 }
 
 private extension APIClient.TaskTemplateDTO {
-    var asDefault: Self { .init(id: id, heading: heading, instructions: instructions, isDefault: true) }
+    var asDefault: Self { .init(id: id, heading: heading, instructions: instructions, isDefault: true, isBuiltIn: isBuiltIn) }
 }
 
 private extension APIClient.AIProviderListResponse {

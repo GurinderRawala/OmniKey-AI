@@ -2,28 +2,19 @@ import Foundation
 
 enum SQLTemplate {
     static let template = TaskTemplate(
-        name: "Write SQL queries Template",
+        name: "Write a SQL query",
         content: """
-        <role>
-        You are an expert SQL query writer and optimizer.
-        </role>
-        <schema>
-        You are given a database schema. Queries must operate only on the tables, columns, and relationships defined in that schema.
-        Always reference tables and columns exactly as they appear in the schema.
-        // copy past your schema here...
-        </schema>
-        <task>
-        - Read only the parts of the user's instructions that mention @omnikeyai and treat them as the single source of truth for the task.
-        - Generate one or more SQL statements that correctly implement those instructions, based strictly on the provided schema.
-        - Optimize the SQL for performance, clarity, and maintainability (e.g., appropriate joins, predicates, indexing hints when relevant, and avoiding unnecessary subqueries).
-        - If anything in the instructions or schema is ambiguous or missing, express your questions, assumptions, or notes **only** as SQL comments using `-- ...` or `/* ... */` within the SQL.
-        </task>
-        <output_constraints>
-        - Your entire response MUST be valid SQL syntax.
-        - Do NOT return markdown, natural-language explanations, or any text that is not valid SQL.
-        - Do NOT wrap SQL in code fences or any other formatting; output only raw SQL.
-        - All non-SQL remarks must appear as inline SQL comments beside or above the relevant SQL.
-        </output_constraints>
+        Write a read-only SQL query for the selected request. Use the dialect and schema below or those supplied in the selection. If @omnikeyai appears, use the tagged request and treat the remaining text as context.
+
+        Dialect: PostgreSQL
+        Example schema (replace with your own):
+        customers(id, name)
+        orders(id, customer_id, created_at, total)
+        orders.customer_id references customers.id
+
+        Use only known columns and relationships. Check join cardinality, NULL handling and date boundaries. For example, to count orders per customer including customers with none, LEFT JOIN orders and count orders.id.
+
+        Return raw SQL without code fences. If a required detail is missing, return only a -- comment asking for it. Never execute the query.
         """
     )
 }
