@@ -126,7 +126,7 @@
           <a href="/changelog.xml">Subscribe via RSS</a> or
           <a href="https://github.com/GurinderRawala/OmniKey-AI/releases" target="_blank" rel="noopener noreferrer">watch releases on GitHub</a>.
         </p>
-        <p class="chg-latest">Latest release <strong>v1.8.32</strong> &nbsp;&middot;&nbsp; December 7, 2026</p>
+        <p class="chg-latest">Latest release <strong>v1.8.33</strong> &nbsp;&middot;&nbsp; December 21, 2026</p>
       </section>
 
       <section class="docs-section" id="website-updates"><h2>Product and website updates</h2>        <article class="chg-release" id="macos-1-9-33">
@@ -179,6 +179,53 @@
         </article></section>
 
       <section class="docs-section" id="releases">
+        <article class="chg-release" id="v1.8.33">
+          <div class="chg-meta">
+            <a class="chg-version" href="#v1.8.33">v1.8.33</a>
+            <time datetime="2026-12-21">December 21, 2026</time>
+            <a class="chg-compare" href="https://github.com/GurinderRawala/OmniKey-AI/compare/v1.8.32...v1.8.33" target="_blank" rel="noopener noreferrer">Compare on GitHub</a>
+          </div>
+          <div class="chg-body">
+          <ul class="chg-list">
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text">Address CodeRabbit feedback on concurrent upgrades, worker permissions and Windows grouping</span></li>
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text">Package CLI and API 1.8.33, macOS 1.9.34 and Windows 1.22.8</span></li>
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text">Teach Multi-Agent to launch, isolate, resume and verify Claude CLI workers</span></li>
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text">Group built-in Coding Agent and Multi-Agent instructions on macOS and Windows</span></li>
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text">Polish dark website and show aggregate downloads in platform chooser</span></li>
+            <li><span class="chg-tag chg-fix">Fixed</span><span class="chg-text"><strong>site</strong> Present homepage availability as unboxed platform metadata</span></li>
+            <li><span class="chg-tag chg-fix">Fixed</span><span class="chg-text">Address installer review recovery and data preservation gaps</span></li>
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text">Return success after intentional native failure probe</span></li>
+            <li><span class="chg-tag chg-fix">Fixed</span><span class="chg-text">Reject config encodings that the CLI cannot preserve</span></li>
+            <li><span class="chg-tag chg-fix">Fixed</span><span class="chg-text">Make one-command installers safe to rerun and update</span></li>
+            <li><span class="chg-tag chg-fix">Fixed</span><span class="chg-text"><strong>site</strong> Exclude crawlers and incomplete transfers from download counts</span></li>
+            <li><span class="chg-tag chg-fix">Fixed</span><span class="chg-text"><strong>site</strong> Unify polished code copy blocks and document macOS 1.9.33</span></li>
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text"><strong>macos</strong> Ship polished chat workspace in 1.9.33</span></li>
+            <li><span class="chg-tag chg-fix">Fixed</span><span class="chg-text"><strong>site</strong> Remove Auto button from theme switch</span></li>
+            <li><span class="chg-tag chg-fix">Fixed</span><span class="chg-text"><strong>site</strong> Complete light theme and harden accessible flows with browser regression tests</span></li>
+            <li><span class="chg-tag chg-add">Added</span><span class="chg-text"><strong>site</strong> Replace theme dropdown with accessible sun moon switch</span></li>
+            <li><span class="chg-tag chg-add">Added</span><span class="chg-text"><strong>site</strong> Persist light dark and system theme preferences</span></li>
+            <li><span class="chg-tag chg-add">Added</span><span class="chg-text"><strong>docs</strong> Add scoped paper reading theme and responsive reference layout</span></li>
+            <li><span class="chg-tag chg-fix">Fixed</span><span class="chg-text"><strong>blog</strong> Remove repeated subtitle and soften image corners</span></li>
+            <li><span class="chg-tag chg-fix">Fixed</span><span class="chg-text"><strong>site</strong> Let stacked Agent hero grow on landscape tablets</span></li>
+            <li><span class="chg-tag chg-fix">Fixed</span><span class="chg-text"><strong>site</strong> Let visitors choose macOS or Windows before downloading</span></li>
+            <li><span class="chg-tag chg-fix">Fixed</span><span class="chg-text"><strong>site</strong> Align docs section tracking and space desktop links</span></li>
+            <li><span class="chg-tag chg-fix">Fixed</span><span class="chg-text"><strong>site</strong> Remove redundant Get started navigation</span></li>
+            <li><span class="chg-tag chg-fix">Fixed</span><span class="chg-text"><strong>site</strong> Unify dark theme and repair responsive layouts with Claude</span></li>
+            <li><span class="chg-tag chg-add">Added</span><span class="chg-text"><strong>site</strong> Redesign public pages and add dedicated Agent experience</span></li>
+            <li><span class="chg-tag chg-doc">Docs</span><span class="chg-text"><strong>blog</strong> Render MCP and skill commands in copyable code blocks</span></li>
+            <li><span class="chg-tag chg-doc">Docs</span><span class="chg-text"><strong>blog</strong> Use exact reviewed Google Doc text and screenshots</span></li>
+            <li><span class="chg-tag chg-doc">Docs</span><span class="chg-text"><strong>blog</strong> Lead with configurable prompts and provider choice</span></li>
+            <li><span class="chg-tag chg-doc">Docs</span><span class="chg-text"><strong>site</strong> Make desktop chat the primary agent workflow</span></li>
+            <li><span class="chg-tag chg-add">Added</span><span class="chg-text"><strong>site</strong> Showcase desktop chat agent with real screenshots and illustrated blog</span></li>
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text"><strong>macos</strong> Ship 1.9.32 progress pagination</span></li>
+            <li><span class="chg-tag chg-fix">Fixed</span><span class="chg-text"><strong>macos</strong> Collapse interrupted details and paginate progress</span></li>
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text"><strong>windows</strong> Align updater release notes with 1.22.7 bundle</span></li>
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text"><strong>windows</strong> Ship 1.22.7 diff viewer fixes and reviewed lifecycle handling</span></li>
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text">Scope diff viewer PR to Windows; move macOS backfill separately</span></li>
+            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text">Fix native diff viewer refresh, history compatibility and count backfill</span></li>
+          </ul>
+          </div>
+        </article>
         <article class="chg-release" id="v1.8.32">
           <div class="chg-meta">
             <a class="chg-version" href="#v1.8.32">v1.8.32</a>
@@ -682,19 +729,6 @@
           <div class="chg-body">
           <ul class="chg-list">
             <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text">Mcp server fix</span></li>
-          </ul>
-          </div>
-        </article>
-        <article class="chg-release" id="v1.8.7">
-          <div class="chg-meta">
-            <a class="chg-version" href="#v1.8.7">v1.8.7</a>
-            <time datetime="2026-09-26">September 26, 2026</time>
-            <a class="chg-compare" href="https://github.com/GurinderRawala/OmniKey-AI/compare/v1.8.6...v1.8.7" target="_blank" rel="noopener noreferrer">Compare on GitHub</a>
-          </div>
-          <div class="chg-body">
-          <ul class="chg-list">
-            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text">Publish macOS 1.9.6 and Windows 1.21.1 bundles</span></li>
-            <li><span class="chg-tag chg-imp">Changed</span><span class="chg-text">Prepare CLI 1.8.7 and desktop patch updates</span></li>
           </ul>
           </div>
         </article>

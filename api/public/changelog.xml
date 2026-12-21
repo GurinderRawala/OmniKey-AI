@@ -90,6 +90,13 @@
       <description>Five example workflows using OmniAgent with terminal access, authenticated browser sessions, and MCP integrations, plus permission and safety guidance.</description>
     </item>
     <item>
+      <title>OmniKey v1.8.33</title>
+      <link>https://getomnikey.com/changelog#v1.8.33</link>
+      <guid isPermaLink="false">omnikey-v1.8.33</guid>
+      <pubDate>Mon, 21 Dec 2026 00:00:00 +0000</pubDate>
+      <description><![CDATA[<ul><li>Address CodeRabbit feedback on concurrent upgrades, worker permissions and Windows grouping</li><li>Package CLI and API 1.8.33, macOS 1.9.34 and Windows 1.22.8</li><li>Teach Multi-Agent to launch, isolate, resume and verify Claude CLI workers</li><li>Group built-in Coding Agent and Multi-Agent instructions on macOS and Windows</li><li>Polish dark website and show aggregate downloads in platform chooser</li><li>Present homepage availability as unboxed platform metadata</li><li>Address installer review recovery and data preservation gaps</li><li>Return success after intentional native failure probe</li><li>Reject config encodings that the CLI cannot preserve</li><li>Make one-command installers safe to rerun and update</li><li>Exclude crawlers and incomplete transfers from download counts</li><li>Unify polished code copy blocks and document macOS 1.9.33</li><li>Ship polished chat workspace in 1.9.33</li><li>Remove Auto button from theme switch</li><li>Complete light theme and harden accessible flows with browser regression tests</li><li>Replace theme dropdown with accessible sun moon switch</li><li>Persist light dark and system theme preferences</li><li>Add scoped paper reading theme and responsive reference layout</li><li>Remove repeated subtitle and soften image corners</li><li>Let stacked Agent hero grow on landscape tablets</li><li>Let visitors choose macOS or Windows before downloading</li><li>Align docs section tracking and space desktop links</li><li>Remove redundant Get started navigation</li><li>Unify dark theme and repair responsive layouts with Claude</li><li>Redesign public pages and add dedicated Agent experience</li><li>Render MCP and skill commands in copyable code blocks</li><li>Use exact reviewed Google Doc text and screenshots</li><li>Lead with configurable prompts and provider choice</li><li>Make desktop chat the primary agent workflow</li><li>Showcase desktop chat agent with real screenshots and illustrated blog</li><li>Ship 1.9.32 progress pagination</li><li>Collapse interrupted details and paginate progress</li><li>Align updater release notes with 1.22.7 bundle</li><li>Ship 1.22.7 diff viewer fixes and reviewed lifecycle handling</li><li>Scope diff viewer PR to Windows; move macOS backfill separately</li><li>Fix native diff viewer refresh, history compatibility and count backfill</li></ul>]]></description>
+    </item>
+    <item>
       <title>OmniKey v1.8.32</title>
       <link>https://getomnikey.com/changelog#v1.8.32</link>
       <guid isPermaLink="false">omnikey-v1.8.32</guid>
@@ -221,13 +228,6 @@
       <guid isPermaLink="false">omnikey-v1.8.14</guid>
       <pubDate>Thu, 29 Oct 2026 00:00:00 +0000</pubDate>
       <description><![CDATA[<ul><li>Bump API and CLI to 1.8.14</li><li>Ground fallback progress in execution status</li><li>Validate auth budgets and constrain fallback progress claims</li><li>Restore chat progress and address review feedback</li><li>Preserve working context and recover stalled inspections</li></ul>]]></description>
-    </item>
-    <item>
-      <title>OmniKey v1.8.13</title>
-      <link>https://getomnikey.com/changelog#v1.8.13</link>
-      <guid isPermaLink="false">omnikey-v1.8.13</guid>
-      <pubDate>Wed, 28 Oct 2026 00:00:00 +0000</pubDate>
-      <description><![CDATA[<ul><li>Prevent reinspection loops and release v1.8.13 (#47)</li></ul>]]></description>
     </item>
   </channel>
 </rss>
