@@ -20,6 +20,8 @@ namespace OmniKey.Windows
         public string Heading { get; set; } = "";
         public string Instructions { get; set; } = "";
         public bool IsDefault { get; set; }
+        public bool IsBuiltIn { get; set; }
+        public string SectionName => Id == "" ? "" : IsBuiltIn ? "Built-in Instructions" : "My Instructions";
     }
 
     /// <summary>One selectable agent model for the active provider. Mirrors
@@ -738,6 +740,7 @@ namespace OmniKey.Windows
             Id           = el.TryGetProperty("id", out var id)           ? id.GetString()  ?? "" : "",
             Heading      = el.TryGetProperty("heading", out var h)        ? h.GetString()   ?? "" : "",
             Instructions = el.TryGetProperty("instructions", out var ins) ? ins.GetString() ?? "" : "",
+            IsBuiltIn    = el.TryGetProperty("isBuiltIn", out var builtIn) && builtIn.ValueKind == JsonValueKind.True,
             IsDefault    = el.TryGetProperty("isDefault", out var def) && def.GetBoolean()
         };
 

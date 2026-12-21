@@ -8,15 +8,16 @@ interface SubscriptionTaskTemplateAttributes {
   subscriptionId: string;
   heading: string;
   instructions: string;
+  isBuiltIn: boolean;
   isDefault: boolean;
   createdAt?: Date;
   updatedAt?: Date;
 }
 
-interface SubscriptionTaskTemplateCreationAttributes extends Optional<
+type SubscriptionTaskTemplateCreationAttributes = Optional<
   SubscriptionTaskTemplateAttributes,
-  'id' | 'isDefault' | 'createdAt' | 'updatedAt'
-> {}
+  'id' | 'isBuiltIn' | 'isDefault' | 'createdAt' | 'updatedAt'
+>;
 
 export class SubscriptionTaskTemplate
   extends Model<SubscriptionTaskTemplateAttributes, SubscriptionTaskTemplateCreationAttributes>
@@ -26,6 +27,7 @@ export class SubscriptionTaskTemplate
   public subscriptionId!: string;
   public heading!: string;
   public instructions!: string;
+  public isBuiltIn!: boolean;
   public isDefault!: boolean;
   public readonly createdAt!: Date;
   public readonly updatedAt!: Date;
@@ -57,6 +59,12 @@ SubscriptionTaskTemplate.init(
     instructions: {
       type: DataTypes.TEXT,
       allowNull: false,
+    },
+    isBuiltIn: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+      field: 'is_built_in',
     },
     isDefault: {
       type: DataTypes.BOOLEAN,

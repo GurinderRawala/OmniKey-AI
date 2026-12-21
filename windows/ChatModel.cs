@@ -1256,6 +1256,7 @@ namespace OmniKey.Windows
                             Id = t.Id,
                             Heading = t.Heading,
                             Instructions = t.Instructions,
+                            IsBuiltIn = t.IsBuiltIn,
                             IsDefault = t.Id == id
                         })
                         .ToList();
@@ -1264,6 +1265,7 @@ namespace OmniKey.Windows
                         Id = target.Id,
                         Heading = target.Heading,
                         Instructions = target.Instructions,
+                        IsBuiltIn = target.IsBuiltIn,
                         IsDefault = true
                     };
                 }
@@ -1275,6 +1277,7 @@ namespace OmniKey.Windows
                             Id = t.Id,
                             Heading = t.Heading,
                             Instructions = t.Instructions,
+                            IsBuiltIn = t.IsBuiltIn,
                             IsDefault = false
                         })
                         .ToList();
@@ -1298,6 +1301,7 @@ namespace OmniKey.Windows
                                 Id = t.Id,
                                 Heading = t.Heading,
                                 Instructions = t.Instructions,
+                                IsBuiltIn = t.IsBuiltIn,
                                 IsDefault = t.Id == updated.Id
                             })
                             .ToList();
@@ -1317,6 +1321,7 @@ namespace OmniKey.Windows
                                 Id = t.Id,
                                 Heading = t.Heading,
                                 Instructions = t.Instructions,
+                                IsBuiltIn = t.IsBuiltIn,
                                 IsDefault = false
                             })
                             .ToList();

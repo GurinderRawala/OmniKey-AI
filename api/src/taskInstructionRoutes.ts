@@ -9,6 +9,16 @@ const taskTemplateSchema = zod.object({
   instructions: zod.string(),
 });
 
+function templateResponse(template: SubscriptionTaskTemplate) {
+  return {
+    id: template.id,
+    heading: template.heading,
+    instructions: decompressString(template.instructions) ?? '',
+    isDefault: template.isDefault,
+    isBuiltIn: template.isBuiltIn,
+  };
+}
+
 export function taskInstructionRouter(): express.Router {
   const router = express.Router();
 
@@ -22,12 +32,7 @@ export function taskInstructionRouter(): express.Router {
         order: [['createdAt', 'ASC']],
       });
 
-      const result = templates.map((tpl) => ({
-        id: tpl.id,
-        heading: tpl.heading,
-        instructions: decompressString(tpl.instructions) ?? '',
-        isDefault: tpl.isDefault,
-      }));
+      const result = templates.map(templateResponse);
 
       res.json({ templates: result });
     } catch (err) {
@@ -49,12 +54,7 @@ export function taskInstructionRouter(): express.Router {
         isDefault: false,
       });
 
-      res.status(201).json({
-        id: template.id,
-        heading: template.heading,
-        instructions: decompressString(template.instructions) ?? '',
-        isDefault: template.isDefault,
-      });
+      res.status(201).json(templateResponse(template));
     } catch (err) {
       logger.error('Error creating task template.', { error: err });
       if (err instanceof zod.ZodError) {
@@ -83,12 +83,7 @@ export function taskInstructionRouter(): express.Router {
       template.instructions = compressString(parseResult.instructions);
       await template.save();
 
-      res.json({
-        id: template.id,
-        heading: template.heading,
-        instructions: decompressString(template.instructions) ?? '',
-        isDefault: template.isDefault,
-      });
+      res.json(templateResponse(template));
     } catch (err) {
       logger.error('Error updating task template.', { error: err });
       if (err instanceof zod.ZodError) {
@@ -137,12 +132,7 @@ export function taskInstructionRouter(): express.Router {
         // If the template is already the default, just return it in the
         // same shape as other successful responses so clients can
         // consistently decode a template DTO.
-        return res.json({
-          id: template.id,
-          heading: template.heading,
-          instructions: decompressString(template.instructions) ?? '',
-          isDefault: template.isDefault,
-        });
+        return res.json(templateResponse(template));
       }
 
       // Clear previous default(s)
@@ -154,12 +144,7 @@ export function taskInstructionRouter(): express.Router {
       template.isDefault = true;
       await template.save();
 
-      res.json({
-        id: template.id,
-        heading: template.heading,
-        instructions: decompressString(template.instructions) ?? '',
-        isDefault: template.isDefault,
-      });
+      res.json(templateResponse(template));
     } catch (err) {
       logger.error('Error setting default task template.', { error: err });
       res.status(500).json({ error: 'Failed to set default task template.' });

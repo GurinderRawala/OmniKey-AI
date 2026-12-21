@@ -106,6 +106,7 @@ describe('agent settings diffViewEnabled persistence', () => {
       import('../models/agentSettings'),
       import('../models/subscription'),
       import('../models/subscriptionUsage'),
+      import('../models/subscriptionTaskTemplate'),
       import('../models/agentSession'),
       import('../models/agentTranscriptMessage'),
       import('../models/agentSessionDiff'),

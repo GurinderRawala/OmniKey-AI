@@ -2237,14 +2237,21 @@ struct ComposerSelectionToolbar<SendButton: View>: View {
     @ViewBuilder private func taskPill(maxTitleWidth: CGFloat) -> some View {
         if !model.availableTaskTemplates.isEmpty || !model.canChangeSessionSetup {
             Menu {
-                ForEach(model.availableTaskTemplates) { tpl in
-                    Button {
-                        model.setDefaultTaskTemplate(id: tpl.id)
-                    } label: {
-                        if tpl.id == model.defaultTaskTemplate?.id {
-                            Label(tpl.heading, systemImage: "checkmark")
-                        } else {
-                            Text(tpl.heading)
+                ForEach([false, true], id: \.self) { builtIn in
+                    let templates = model.availableTaskTemplates.filter { ($0.isBuiltIn ?? false) == builtIn }
+                    if !templates.isEmpty {
+                        Section(builtIn ? "Built-in Instructions" : "My Instructions") {
+                            ForEach(templates) { tpl in
+                                Button {
+                                    model.setDefaultTaskTemplate(id: tpl.id)
+                                } label: {
+                                    if tpl.id == model.defaultTaskTemplate?.id {
+                                        Label(tpl.heading, systemImage: "checkmark")
+                                    } else {
+                                        Text(tpl.heading)
+                                    }
+                                }
+                            }
                         }
                     }
                 }

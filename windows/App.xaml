@@ -13,6 +13,25 @@
                 <ResourceDictionary Source="pack://application:,,,/Themes/NordTheme.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
+            <GroupStyle x:Key="TaskInstructionSections">
+                <GroupStyle.HeaderTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="10,6,10,2"
+                                   Foreground="{StaticResource Nord.SecondaryTextBrush}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Name}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </DataTemplate>
+                </GroupStyle.HeaderTemplate>
+            </GroupStyle>
+
             <Style x:Key="OK.TaskInstructionsEditorStyle" TargetType="{x:Type controls:MarkdownInput}">
                 <Setter Property="AcceptsTab" Value="True" />
                 <Setter Property="Background" Value="Transparent" />
