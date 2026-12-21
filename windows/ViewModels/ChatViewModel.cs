@@ -1026,7 +1026,7 @@ namespace OmniKey.Windows.ViewModels
 
         /// <summary>
         /// Diff <see cref="AvailableTaskTemplates"/> against the model's list
-        /// by Id, so a "set default" round-trip — which only flips IsDefault
+        /// by ID, heading and section, so a "set default" round-trip — which only flips IsDefault
         /// on every item — doesn't tear down the ComboBox's ItemsSource. The
         /// ComboBox keeps its SelectedItem reference and the user's choice
         /// renders on the first click.
@@ -1042,7 +1042,14 @@ namespace OmniKey.Windows.ViewModels
                 bool sameOrder = true;
                 for (int i = 0; i < source.Count; i++)
                 {
-                    if (AvailableTaskTemplates[i + 1].Id != source[i].Id) { sameOrder = false; break; }
+                    var current = AvailableTaskTemplates[i + 1];
+                    var incoming = source[i];
+                    if (current.Id != incoming.Id || current.Heading != incoming.Heading ||
+                        current.IsBuiltIn != incoming.IsBuiltIn)
+                    {
+                        sameOrder = false;
+                        break;
+                    }
                 }
                 if (sameOrder) return;
             }

@@ -41,6 +41,7 @@ internal static partial class Program
             window.Show();
             Pump();
             Console.WriteLine("Initial page rendered.");
+            ExerciseTaskTemplateRefresh(page);
             ExerciseTheme(app, themePath);
             ExerciseSend(page, window);
             ExerciseProjection(page, window);
@@ -60,6 +61,22 @@ internal static partial class Program
             return 1;
         }
         finally { window?.Close(); app.Shutdown(); File.Delete(themePath); }
+    }
+
+    private static void ExerciseTaskTemplateRefresh(ChatPage page)
+    {
+        var vm = (OmniKey.Windows.ViewModels.ChatViewModel)page.DataContext;
+        var sync = vm.GetType().GetMethod("SyncTaskTemplates", All)!;
+        void Refresh(params TaskTemplateDto[] rows) => sync.Invoke(vm, new object[] { rows });
+        var personal = new TaskTemplateDto { Id = "same", Heading = "Coding Agent" };
+        Refresh(personal);
+        Refresh(new TaskTemplateDto { Id = personal.Id, Heading = personal.Heading, IsDefault = true });
+        if (!ReferenceEquals(vm.AvailableTaskTemplates[1], personal))
+            throw new Exception("A default-only change rebuilt the task picker.");
+        Refresh(new TaskTemplateDto { Id = personal.Id, Heading = personal.Heading, IsBuiltIn = true });
+        if (vm.AvailableTaskTemplates[1].SectionName != "Built-in Instructions")
+            throw new Exception("The task picker ignored a same-ID classification change.");
+        Refresh();
     }
 
     private static void ExerciseTheme(App app, string path)

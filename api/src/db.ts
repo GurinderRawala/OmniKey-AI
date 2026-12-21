@@ -51,6 +51,11 @@ interface ColumnMigration {
 
 const COLUMN_MIGRATIONS: ColumnMigration[] = [
   {
+    table: 'subscription_task_templates',
+    column: 'is_built_in',
+    definition: 'BOOLEAN NOT NULL DEFAULT 0',
+  },
+  {
     table: 'subscription_usages',
     column: 'usage_available',
     definition: 'BOOLEAN NOT NULL DEFAULT 1',

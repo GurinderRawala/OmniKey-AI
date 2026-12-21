@@ -66,9 +66,16 @@ struct TaskInstructionsView: View {
                                 .foregroundColor(NordTheme.secondaryText(colorScheme))
 
                             Picker("Template", selection: $selectedTemplateId) {
-                                ForEach(savedTemplates) { template in
-                                    Text(template.isDefault ? "\(template.heading) (default)" : template.heading)
-                                        .tag(Optional(template.id))
+                                ForEach([false, true], id: \.self) { builtIn in
+                                    let templates = savedTemplates.filter { ($0.isBuiltIn ?? false) == builtIn }
+                                    if !templates.isEmpty {
+                                        Section(builtIn ? "Built-in Instructions" : "My Instructions") {
+                                            ForEach(templates) { template in
+                                                Text(template.isDefault ? "\(template.heading) (default)" : template.heading)
+                                                    .tag(Optional(template.id))
+                                            }
+                                        }
+                                    }
                                 }
                                 Text(savedTemplates.isEmpty ? "No templates yet" : "New template")
                                     .tag(String?.none)
@@ -356,7 +363,8 @@ struct TaskInstructionsView: View {
                                 id: tpl.id,
                                 heading: tpl.heading,
                                 instructions: tpl.instructions,
-                                isDefault: false
+                                isDefault: false,
+                                isBuiltIn: tpl.isBuiltIn
                             )
                         }
                     }
@@ -379,7 +387,8 @@ struct TaskInstructionsView: View {
                             id: tpl.id,
                             heading: tpl.heading,
                             instructions: tpl.instructions,
-                            isDefault: false
+                            isDefault: false,
+                            isBuiltIn: tpl.isBuiltIn
                         )
                     }
                     self.statusMessage = "Default cleared — no template is set for Cmd+T."

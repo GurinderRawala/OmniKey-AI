@@ -13,6 +13,7 @@ import { Subscription } from '../models/subscription';
 import { AgentSession } from '../models/agentSession';
 import { SubscriptionUsage } from '../models/subscriptionUsage';
 import '../models/agentSettings';
+import '../models/subscriptionTaskTemplate';
 import '../models/scheduledJob';
 import '../models/mcpServer';
 import '../models/agentTranscriptMessage';

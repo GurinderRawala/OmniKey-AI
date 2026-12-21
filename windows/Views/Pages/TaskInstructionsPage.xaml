@@ -13,6 +13,14 @@
     ScrollViewer.CanContentScroll="False"
     mc:Ignorable="d">
 
+    <Page.Resources>
+        <CollectionViewSource x:Key="GroupedInstructions" Source="{Binding Choices}">
+            <CollectionViewSource.GroupDescriptions>
+                <PropertyGroupDescription PropertyName="SectionName" />
+            </CollectionViewSource.GroupDescriptions>
+        </CollectionViewSource>
+    </Page.Resources>
+
     <Grid Margin="24,20,24,20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -106,8 +114,13 @@
                             DisplayMemberPath="DisplayName"
                             FontFamily="{StaticResource OK.FontFamily}"
                             FontSize="{StaticResource OK.Font.Caption}"
-                            ItemsSource="{Binding Choices}"
-                            SelectedItem="{Binding SelectedChoice}" />
+                            ItemsSource="{Binding Source={StaticResource GroupedInstructions}}"
+                            IsSynchronizedWithCurrentItem="False"
+                            SelectedItem="{Binding SelectedChoice}">
+                            <ComboBox.GroupStyle>
+                                <StaticResource ResourceKey="TaskInstructionSections" />
+                            </ComboBox.GroupStyle>
+                        </ComboBox>
                     </StackPanel>
                 </Grid>
 
