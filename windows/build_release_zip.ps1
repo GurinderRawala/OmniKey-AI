@@ -83,9 +83,9 @@ OmniKey AI $APP_VERSION – Windows ($Runtime)
 
 What's new in $APP_VERSION
 --------------------------
-- Open saved changes with partial capture coverage and show accurate added/deleted counts.
-- Keep live diff previews updating during continuous edits and preserve scroll and file expansion.
-- Support large rendered diffs, remember layout, and refresh colors when the app theme changes.
+- Choose Coding Agent or Multi-Agent under Built-in Instructions in chat and the template editor.
+- Use the revised writing and SQL examples when creating a template.
+- Update the OmniKey CLI to 1.8.33 to get the built-in prompts.
 
 Updates
 -------
