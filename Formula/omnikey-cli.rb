@@ -1,18 +1,18 @@
 class OmnikeyCli < Formula
   desc "CLI tool for Omnikey AI - keyboard shortcut AI assistant"
   homepage "https://github.com/GurinderRawala/OmniKey-AI"
-  version "1.8.32"
+  version "1.8.33"
   license "MIT"
 
   on_macos do
     on_arm do
       url "https://github.com/GurinderRawala/OmniKey-AI/releases/download/v#{version}/omnikey-cli-#{version}-darwin-arm64.tar.gz"
-      sha256 "b5e0678bacf8c09f79e364294864f3b1eabb3053b1923a38338967f5c399fe45"
+      sha256 "25b5f2c6001fa88248711f9fd0d82400a7d0452068cd5fa2aa6d1c46a420823c"
     end
 
     on_intel do
       url "https://github.com/GurinderRawala/OmniKey-AI/releases/download/v#{version}/omnikey-cli-#{version}-darwin-x86_64.tar.gz"
-      sha256 "63d7f551c62e8569fa2f194ee3f5c79a1da7ab4bb14cfff21406837d07667b86"
+      sha256 "6a84f9450a8a69e1f4814a5e61b5e8deb9c4c48f0ec748aca8f1e3343dc17d33"
     end
   end
 
