@@ -91,6 +91,8 @@ describe('seedDefaultSelfHostedAgentAssets', () => {
     expect(multi).toContain('claude -p --session-id "$sid" --output-format json');
     expect(multi).toContain('claude -p --resume "$sid"');
     expect(multi).toContain('Start-Process -FilePath $cli -WorkingDirectory $trees[$id]');
+    expect(multi).toContain('--tools "Read,Grep,Glob"');
+    expect(multi).toContain('If the required limits cannot be enforced, do the work yourself.');
     expect(multi).toContain('registry.json');
     expect(multi).toContain('handoffs/<id>.md');
     expect(multi).toContain('work sequentially');
@@ -229,6 +231,58 @@ describe('seedDefaultSelfHostedAgentAssetsForSubscription', () => {
       'Seeded default self-hosted agent assets.',
       expect.objectContaining({ taskTemplateCreated: true, taskTemplateUpdated: true }),
     );
+  });
+
+  it.each([
+    [
+      'edited',
+      [{ id: 'default-coding-agent-race', isBuiltIn: false }],
+      'builtin-coding-agent-race',
+    ],
+    ['deleted', [], 'default-coding-agent-race'],
+    ['upgraded', [{ id: 'default-coding-agent-race', isBuiltIn: true }], null],
+  ] as const)(
+    'rechecks a legacy row concurrently %s during upgrade',
+    async (_, rows, expectedId) => {
+      const multi = { id: 'default-multi-agent-race', isBuiltIn: true, instructions: 'custom' };
+      mocks.taskTemplateFindAll
+        .mockResolvedValueOnce([
+          { id: 'default-coding-agent-race', heading: 'Coding Agent', updatedAt: new Date(0) },
+          multi,
+        ])
+        .mockResolvedValueOnce([...rows, multi]);
+      mocks.taskTemplateUpdate.mockResolvedValueOnce([0]);
+      mocks.mcpServerFindAll.mockResolvedValue([]);
+
+      await seedDefaultSelfHostedAgentAssetsForSubscription('race', makeLogger());
+
+      expect(mocks.taskTemplateUpdate).toHaveBeenCalledTimes(1);
+      if (expectedId) {
+        expect(mocks.taskTemplateCreate).toHaveBeenCalledTimes(1);
+        expect(mocks.taskTemplateCreate).toHaveBeenCalledWith(
+          expect.objectContaining({ id: expectedId, isBuiltIn: true, isDefault: false }),
+        );
+      } else {
+        expect(mocks.taskTemplateCreate).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it('keeps a renamed legacy row personal once an alternate exists', async () => {
+    mocks.taskTemplateFindAll.mockResolvedValue([
+      {
+        id: 'default-coding-agent-sub',
+        heading: 'Coding Agent',
+        updatedAt: new Date(0),
+        isBuiltIn: false,
+      },
+      { id: 'builtin-coding-agent-sub', isBuiltIn: true },
+      { id: 'default-multi-agent-sub', isBuiltIn: true, instructions: 'custom' },
+    ]);
+    mocks.mcpServerFindAll.mockResolvedValue([]);
+    await seedDefaultSelfHostedAgentAssetsForSubscription('sub', makeLogger());
+    expect(mocks.taskTemplateUpdate).not.toHaveBeenCalled();
+    expect(mocks.taskTemplateCreate).not.toHaveBeenCalled();
   });
 
   it('leaves both built-ins and same-name personal templates alone on restart', async () => {

@@ -18,7 +18,10 @@ const failedSeedRetryAtBySubscriptionId = new Map<string, number>();
 // does not prevent upgrading it, and user edits survive the upgrade.
 const LEGACY_CODING_DIGEST = '6aa42fa606bdfca47f14aa8bad9e885fbdf12b95679f5bfa663ca2156d58fd2d';
 
-const LEGACY_MULTI_DIGEST = 'd6e1bf116e106fb7ae348ecca7cdc3eae349eb160c2f78df57e474d1cffe32a6';
+const LEGACY_MULTI_DIGESTS = new Set([
+  'd6e1bf116e106fb7ae348ecca7cdc3eae349eb160c2f78df57e474d1cffe32a6',
+  'ccdefb9d733f1acdbaab1eb91f1a4f6168d79950e62c6f5c86a86f84e5bda2dd',
+]);
 
 function promptDigest(value: string): string {
   const text = (decompressString(value) ?? '').replace(
@@ -56,6 +59,9 @@ After inspection, define acceptance criteria, shared types and interfaces, depen
 
 Use real Claude Code sessions through shell_script when delegation and sharing the relevant code are authorized. Prefer one or two workers. At most FOUR may run at once, including background processes and retries. Check claude --version and claude --help on this machine before choosing flags. Respect terminal limits, authentication, quotas and tool permissions. Never bypass approvals, expose credentials or grant workers extra access. If unavailable, work sequentially and explain the limitation. Never simulate a worker or claim one ran without evidence.
 
+## Verify the worker boundary before launch
+OmniKey runs shell commands as the local user. Prompts, worktrees and scratch paths do not enforce file or credential isolation. Inspect the effective Claude settings, hooks, MCP tools and inherited environment without printing secrets. Use an approved restricted account or sandbox that exposes only authorized paths and credentials. Verify read-only mounts for reviewers and write limits for writers. If the required limits cannot be enforced, do the work yourself. Apply these checks again before resuming.
+
 ## Prepare private task state
 Use a unique timestamp plus random suffix under ~/.omniAgent/garbage/ for this task. Keep generated config under ~/.omnikey/garbage/<task-id>/ unless directed otherwise. Use private permissions, a .omniagent-owned marker, prompts/, logs/, handoffs/, tmp/<worker-id>/ and a status file (running, complete, partial or blocked). Keep these outside the repo. Check available space first. With less than about 5 GB free or insufficient room for dependencies, reduce parallelism or serialize.
 
@@ -82,7 +88,7 @@ VERIFICATION — [permitted commands]. Report actual results and distinguish cod
 HANDOFF — Return complete, partial or blocked, decisions, changed paths and symbols, checks and exit codes, integration needs, risks, branch or requested commit, remaining work and extra resources. The lead saves the result in handoffs/<id>.md.
 
 ## Launch distinct Claude CLI sessions
-Use a fresh UUID per worker and an explicit working directory. For example, run api and ui with different briefs, leases and UUIDs. Use stdin for the prompt, separate JSON stdout from diagnostic stderr and retain session persistence for follow-ups. Restrict tools to the assignment using supported flags. For a pure reader consider --tools "Read,Grep,Glob". Writers need the approved inspection, editing and verification tools. Do not use permission bypass flags.
+Use a fresh UUID per worker and an explicit working directory. For example, run api and ui with different briefs, leases and UUIDs. Use stdin for the prompt, separate JSON stdout from diagnostic stderr and retain session persistence for follow-ups. Restrict tools to the assignment using supported flags. The examples restrict both workers to inspection. For an authorized writer add only the necessary Edit and Write tools inside the verified boundary. Keep shell access and tests with the lead unless separately authorized and constrained. Do not use permission bypass flags.
 
 These are launcher patterns. Substitute real absolute paths for task and both trees. Use the platform's shell. Run a bounded supervisor that owns the workers until they exit. For jobs longer than one shell_script call, persist the supervisor outside the repo, launch it with all streams redirected if supported, and poll its files in later calls. Variables, jobs and wait handles do not survive separate shell calls. Set a deadline and handle interruption before launching. Never assume timeout is installed on macOS.
 
@@ -97,7 +103,7 @@ launch() {
   printf '%s\\n' "$sid" > "$task/logs/$id.sid" || return 1
   (cd "$tree" || exit 1
    export TMPDIR="$task/tmp/$id"
-   exec claude -p --session-id "$sid" --output-format json \\
+   exec claude -p --session-id "$sid" --output-format json --tools "Read,Grep,Glob" \\
      < "$task/prompts/$id.md" > "$task/logs/$id.json" 2> "$task/logs/$id.err") &
   pid=$!
   printf 'process\\t%s\\t%s\\t%s\\t%s\\t%s\\trunning\\n' "$pid" "$id" "$sid" "$tree" "$(date -u +%FT%TZ)" >> "$task/ledger.tsv"
@@ -122,7 +128,7 @@ foreach ($id in 'api','ui') {
   $sid = [guid]::NewGuid().ToString()
   $sid | Set-Content "$task/logs/$id.sid" -Encoding ascii
   $env:TEMP = $env:TMP = "$task/tmp/$id"
-  $workers[$id] = Start-Process -FilePath $cli -WorkingDirectory $trees[$id] -ArgumentList @('-p','--session-id',$sid,'--output-format','json') -RedirectStandardInput "$task/prompts/$id.md" -RedirectStandardOutput "$task/logs/$id.json" -RedirectStandardError "$task/logs/$id.err" -PassThru
+  $workers[$id] = Start-Process -FilePath $cli -WorkingDirectory $trees[$id] -ArgumentList @('-p','--session-id',$sid,'--output-format','json','--tools','Read,Grep,Glob') -RedirectStandardInput "$task/prompts/$id.md" -RedirectStandardOutput "$task/logs/$id.json" -RedirectStandardError "$task/logs/$id.err" -PassThru
   @('process',$workers[$id].Id,$id,$sid,$trees[$id],[datetime]::UtcNow.ToString('o'),'running') -join [char]9 | Add-Content "$task/ledger.tsv"
 }
 $failed = $false
@@ -143,10 +149,10 @@ Use a dedicated PowerShell process with $trees mapping IDs to absolute paths and
 \`\`\`bash
 cd "$api_tree" || exit 1
 sid=$(cat "$task/logs/api.sid") || exit 1
-TMPDIR="$task/tmp/api" claude -p --resume "$sid" --output-format json \\
+TMPDIR="$task/tmp/api" claude -p --resume "$sid" --output-format json --tools "Read,Grep,Glob" \\
   < "$task/prompts/api-2.md" > "$task/logs/api-2.json" 2> "$task/logs/api-2.err"
 \`\`\`
-- In PowerShell read $sid = (Get-Content "$task/logs/api.sid" -Raw).Trim() and use the same Start-Process pattern with @('-p','--resume',$sid,'--output-format','json') and fresh api-2 files. Never use --continue in a shared directory or combine --resume with a fresh --session-id.
+- In PowerShell read $sid = (Get-Content "$task/logs/api.sid" -Raw).Trim() and use the same Start-Process pattern with @('-p','--resume',$sid,'--output-format','json','--tools','Read,Grep,Glob') and fresh api-2 files. Never use --continue in a shared directory or combine --resume with a fresh --session-id.
 - If blocked, inspect output and worktree changes. Narrow the task, resolve the specific cause, or take over. Before replacement confirm the old process stopped. Give replacements a fresh UUID, full brief and prior handoff. Do not retry blindly.
 
 ## Integrate, verify and release
@@ -278,10 +284,12 @@ async function seedMissingDefaultSelfHostedAgentAssetsForSubscription(
   const codingId = defaultCodingAgentTemplateId(subscriptionId);
   const alternateId = `builtin-coding-agent-${subscriptionId}`;
   const multiId = `default-multi-agent-${subscriptionId}`;
-  const existingTemplates = await SubscriptionTaskTemplate.findAll({
-    where: { subscriptionId, id: [codingId, alternateId, multiId] },
-    attributes: ['id', 'heading', 'instructions', 'isBuiltIn', 'updatedAt'],
-  });
+  const loadTemplates = () =>
+    SubscriptionTaskTemplate.findAll({
+      where: { subscriptionId, id: [codingId, alternateId, multiId] },
+      attributes: ['id', 'heading', 'instructions', 'isBuiltIn', 'updatedAt'],
+    });
+  let existingTemplates = await loadTemplates();
   const coding = existingTemplates.find((row) => row.id === codingId);
   let taskTemplateCreated = false;
   let taskTemplateUpdated = false;
@@ -291,6 +299,7 @@ async function seedMissingDefaultSelfHostedAgentAssetsForSubscription(
   const upgrade =
     coding &&
     !coding.isBuiltIn &&
+    !existingTemplates.some((row) => row.id === alternateId) &&
     normalizeName(coding.heading) === normalizeName(DEFAULT_CODING_AGENT_HEADING) &&
     (coding.updatedAt < DEFAULT_CODING_AGENT_INSTRUCTIONS_UPDATED_AT ||
       promptDigest(coding.instructions) === LEGACY_CODING_DIGEST);
@@ -300,11 +309,17 @@ async function seedMissingDefaultSelfHostedAgentAssetsForSubscription(
       { where: { id: codingId, subscriptionId, updatedAt: coding.updatedAt } },
     );
     taskTemplateUpdated = count > 0;
+    // A concurrent edit, deletion or another seeder can win the guarded update.
+    // Use the winning row to decide whether a separate built-in is needed.
+    if (!count) existingTemplates = await loadTemplates();
   }
+
+  const needsAlternate =
+    !taskTemplateUpdated && existingTemplates.some((row) => row.id === codingId && !row.isBuiltIn);
 
   // Only replace the exact shipped text. Changing the default also changes updatedAt.
   const multi = existingTemplates.find((row) => row.id === multiId);
-  if (multi?.isBuiltIn && promptDigest(multi.instructions) === LEGACY_MULTI_DIGEST) {
+  if (multi?.isBuiltIn && LEGACY_MULTI_DIGESTS.has(promptDigest(multi.instructions))) {
     const [count] = await SubscriptionTaskTemplate.update(
       { instructions: compressString(MULTI_AGENT_INSTRUCTIONS) },
       { where: { id: multiId, subscriptionId, isBuiltIn: true, updatedAt: multi.updatedAt } },
@@ -316,8 +331,7 @@ async function seedMissingDefaultSelfHostedAgentAssetsForSubscription(
   const seeds = [
     {
       id:
-        existingTemplates.some((row) => row.id === alternateId) ||
-        (coding && !coding.isBuiltIn && !upgrade)
+        existingTemplates.some((row) => row.id === alternateId) || needsAlternate
           ? alternateId
           : codingId,
       heading: DEFAULT_CODING_AGENT_HEADING,

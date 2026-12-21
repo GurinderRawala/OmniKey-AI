@@ -278,7 +278,7 @@ app.get('/windows/update', (req, res) => {
       ``,
       `- Choose Coding Agent or Multi-Agent under Built-in Instructions in chat and the template editor.`,
       `- Use the revised writing and SQL examples when creating a template.`,
-      `- Update the OmniKey CLI to 1.8.33 to get the built-in prompts.`,
+      `- For self-hosted setups, update the OmniKey CLI to 1.8.33 to get the built-in prompts.`,
     ].join('\n'),
   });
 });
