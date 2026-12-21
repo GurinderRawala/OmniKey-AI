@@ -88,6 +88,11 @@ describe('seedDefaultSelfHostedAgentAssets', () => {
     );
     const multi = decompressString(mocks.taskTemplateCreate.mock.calls[1][0].instructions);
     expect(multi).toContain('Claude Code');
+    expect(multi).toContain('claude -p --session-id "$sid" --output-format json');
+    expect(multi).toContain('claude -p --resume "$sid"');
+    expect(multi).toContain('Start-Process -FilePath $cli -WorkingDirectory $trees[$id]');
+    expect(multi).toContain('registry.json');
+    expect(multi).toContain('handoffs/<id>.md');
     expect(multi).toContain('work sequentially');
     expect(multi).toContain('separate clean Git worktree');
     for (const prompt of [multi, createdInstructions]) {
@@ -230,7 +235,12 @@ describe('seedDefaultSelfHostedAgentAssetsForSubscription', () => {
     mocks.taskTemplateFindAll.mockResolvedValue([
       { id: 'personal', heading: 'Coding Agent', updatedAt: new Date(0) },
       { id: 'default-coding-agent-sub', heading: 'Coding Agent', isBuiltIn: true },
-      { id: 'default-multi-agent-sub', heading: 'Multi-Agent', isBuiltIn: true },
+      {
+        id: 'default-multi-agent-sub',
+        heading: 'Multi-Agent',
+        isBuiltIn: true,
+        instructions: 'Custom worker workflow',
+      },
     ]);
     mocks.mcpServerFindAll.mockResolvedValue([]);
     await seedDefaultSelfHostedAgentAssetsForSubscription('sub', makeLogger());
