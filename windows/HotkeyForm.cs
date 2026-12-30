@@ -21,6 +21,7 @@ namespace OmniKey.Windows
         private readonly NotifyIcon _notifyIcon;
         private readonly ApiClient _apiClient = new();
         private bool _isProcessing;
+        internal bool IsProcessing => _isProcessing;
         private bool _isAuthorized;
         private int _authorizationVersion;
         private ToolStripMenuItem? _statusMenuItem;
@@ -66,7 +67,7 @@ namespace OmniKey.Windows
             base.OnLoad(e);
             RegisterHotkeys();
             _ = InitializeAuthAsync();
-            _ = CheckForUpdatesBackgroundAsync();
+
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -277,20 +278,6 @@ namespace OmniKey.Windows
                 // Nothing actionable: the menu item is purely informational.
             }
         }
-
-        // ─── Update checking ──────────────────────────────────────────
-
-        /// <summary>
-        /// Runs silently at startup. Shows a balloon tip when an update is found.
-        /// </summary>
-        private async Task CheckForUpdatesBackgroundAsync()
-        {
-            var info = await UpdateChecker.CheckAsync();
-            if (info == null) return;
-
-            ShowBalloon("OmniKey AI", $"Update {info.Version} is available! Open Settings \u2192 Updates to install.");
-        }
-
 
         // ─── Hotkey handling ──────────────────────────────────────────
 

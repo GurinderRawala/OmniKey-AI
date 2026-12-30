@@ -1,203 +1,44 @@
-<Page
-    x:Class="OmniKey.Windows.Views.Pages.UpdatesPage"
+<Page x:Class="OmniKey.Windows.Views.Pages.UpdatesPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-    Title="Updates"
-    Background="Transparent"
-    d:DesignHeight="600"
-    d:DesignWidth="980"
-    ScrollViewer.CanContentScroll="False"
-    mc:Ignorable="d">
-
-    <Grid Margin="24,20,24,20">
-        <Border
-            MaxWidth="560"
-            VerticalAlignment="Center"
-            Padding="0"
-            Background="{StaticResource Nord.PanelBackgroundBrush}"
-            CornerRadius="{DynamicResource Nord.CardRadius}">
-            <Border.Effect>
-                <DropShadowEffect
-                    BlurRadius="22"
-                    Direction="270"
-                    Opacity="0.45"
-                    ShadowDepth="6"
-                    Color="Black" />
-            </Border.Effect>
-
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-
-                <!--  Header  -->
-                <StackPanel
-                    Grid.Row="0"
-                    Margin="0,28,0,20"
-                    HorizontalAlignment="Center">
-                    <ui:SymbolIcon
-                        HorizontalAlignment="Center"
-                        FontSize="36"
-                        Foreground="{StaticResource Nord.AccentBrush}"
-                        Symbol="ArrowSync24" />
-                    <TextBlock
-                        Margin="0,12,0,4"
-                        HorizontalAlignment="Center"
-                        FontFamily="{StaticResource OK.FontFamily}"
-                        FontSize="{StaticResource OK.Font.Display}"
-                        FontWeight="SemiBold"
-                        Foreground="{StaticResource Nord.PrimaryTextBrush}"
-                        Text="Software Updates" />
-                    <StackPanel
-                        Margin="0,6,0,0"
-                        HorizontalAlignment="Center"
-                        Orientation="Horizontal">
-                        <TextBlock
-                            VerticalAlignment="Center"
-                            FontFamily="{StaticResource OK.FontFamily}"
-                            FontSize="{StaticResource OK.Font.Body}"
-                            Foreground="{StaticResource Nord.SecondaryTextBrush}"
-                            Text="Current version:" />
-                        <TextBlock
-                            Margin="6,0,0,0"
-                            VerticalAlignment="Center"
-                            FontFamily="{StaticResource OK.MonoFontFamily}"
-                            FontSize="{StaticResource OK.Font.Body}"
-                            FontWeight="SemiBold"
-                            Foreground="{StaticResource Nord.AccentBlueBrush}"
-                            Text="{Binding CurrentVersion}" />
-                    </StackPanel>
+    Title="Updates" Background="Transparent">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28" MaxWidth="720">
+            <TextBlock Text="Software updates" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Nord.PrimaryTextBrush}" />
+            <TextBlock Margin="0,8,0,16" Text="Update controls remain available here after dismissing a notification. Automatic updates are off by default." TextWrapping="Wrap" Foreground="{DynamicResource Nord.SecondaryTextBrush}" />
+            <TextBlock Text="{Binding PreferenceError}" TextWrapping="Wrap" Foreground="{DynamicResource Nord.ErrorBrush}" />
+            <ui:Card Margin="0,12" Padding="20">
+                <StackPanel>
+                    <TextBlock Text="Windows app" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding DesktopVersion}" Margin="0,8" />
+                    <TextBlock Text="{Binding DesktopMessage}" TextWrapping="Wrap" />
+                    <ProgressBar Minimum="0" Maximum="100" Value="{Binding DownloadProgress, Mode=OneWay}" Height="6" Margin="0,12" Visibility="{Binding IsDownloading, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <TextBlock Text="{Binding ReleaseNotes}" TextWrapping="Wrap" Margin="0,10" />
+                    <ui:Button Content="{Binding WindowsActionLabel}" Command="{Binding WindowsUpdateCommand}" Appearance="Primary" Visibility="{Binding HasWindowsAction, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <CheckBox Margin="0,18,0,8" Content="Automatically download, install, and restart when safe" IsChecked="{Binding AutomaticallyUpdateWindows}" IsEnabled="{Binding CanChangePreferences}" />
+                    <TextBlock Text="Waits for agent work, hotkey tasks, setup dialogs, and unsent drafts. A failed automatic restart is not repeatedly attempted. Portable ZIP copies need a one-time installer migration." TextWrapping="Wrap" Foreground="{DynamicResource Nord.SecondaryTextBrush}" />
                 </StackPanel>
-
-                <Border
-                    Grid.Row="1"
-                    Height="1"
-                    Background="{StaticResource Nord.BorderBrush}" />
-
-                <!--  Body  -->
-                <StackPanel Grid.Row="2" Margin="24,20,24,24">
-
-                    <!--  Status row  -->
-                    <StackPanel Margin="0,0,0,16" Orientation="Horizontal">
-                        <ui:ProgressRing
-                            Width="16"
-                            Height="16"
-                            Margin="0,0,8,0"
-                            IsIndeterminate="True"
-                            Visibility="{Binding IsChecking, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                        <TextBlock
-                            VerticalAlignment="Center"
-                            FontFamily="{StaticResource OK.FontFamily}"
-                            FontSize="{StaticResource OK.Font.Caption}"
-                            Foreground="{Binding StatusBrush}"
-                            Text="{Binding StatusMessage}"
-                            TextWrapping="Wrap" />
-                    </StackPanel>
-
-                    <!--  Update available card  -->
-                    <ui:Card
-                        Margin="0,0,0,16"
-                        Padding="14"
-                        Visibility="{Binding HasUpdate, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <StackPanel>
-                            <StackPanel Margin="0,0,0,8" Orientation="Horizontal">
-                                <ui:SymbolIcon
-                                    Margin="0,0,8,0"
-                                    VerticalAlignment="Center"
-                                    FontSize="18"
-                                    Foreground="{StaticResource Nord.AccentGreenBrush}"
-                                    Symbol="Sparkle24" />
-                                <TextBlock
-                                    VerticalAlignment="Center"
-                                    FontFamily="{StaticResource OK.FontFamily}"
-                                    FontSize="{StaticResource OK.Font.Headline}"
-                                    FontWeight="SemiBold"
-                                    Foreground="{StaticResource Nord.PrimaryTextBrush}"
-                                    Text="A new version is available" />
-                            </StackPanel>
-
-                            <StackPanel Margin="0,0,0,10" Orientation="Horizontal">
-                                <TextBlock
-                                    VerticalAlignment="Center"
-                                    FontFamily="{StaticResource OK.MonoFontFamily}"
-                                    FontSize="{StaticResource OK.Font.Caption}"
-                                    Foreground="{StaticResource Nord.SecondaryTextBrush}"
-                                    Text="{Binding CurrentVersion}" />
-                                <TextBlock
-                                    Margin="8,0,8,0"
-                                    VerticalAlignment="Center"
-                                    FontFamily="{StaticResource OK.FontFamily}"
-                                    FontSize="{StaticResource OK.Font.Caption}"
-                                    Foreground="{StaticResource Nord.SecondaryTextBrush}"
-                                    Text="&#x2192;" />
-                                <TextBlock
-                                    VerticalAlignment="Center"
-                                    FontFamily="{StaticResource OK.MonoFontFamily}"
-                                    FontSize="{StaticResource OK.Font.Caption}"
-                                    FontWeight="SemiBold"
-                                    Foreground="{StaticResource Nord.AccentGreenBrush}"
-                                    Text="{Binding NewVersion}" />
-                            </StackPanel>
-
-                            <TextBlock
-                                Margin="0,4,0,6"
-                                FontFamily="{StaticResource OK.FontFamily}"
-                                FontSize="{StaticResource OK.Font.CaptionSmall}"
-                                FontWeight="SemiBold"
-                                Foreground="{StaticResource Nord.SecondaryTextBrush}"
-                                Text="RELEASE NOTES" />
-
-                            <Border
-                                MaxHeight="160"
-                                Background="{StaticResource Nord.EditorBackgroundBrush}"
-                                BorderBrush="{StaticResource Nord.BorderBrush}"
-                                BorderThickness="1"
-                                CornerRadius="6">
-                                <ScrollViewer
-                                    Padding="10,8"
-                                    HorizontalScrollBarVisibility="Disabled"
-                                    VerticalScrollBarVisibility="Auto">
-                                    <TextBlock
-                                        FontFamily="{StaticResource OK.FontFamily}"
-                                        FontSize="{StaticResource OK.Font.Caption}"
-                                        Foreground="{StaticResource Nord.PrimaryTextBrush}"
-                                        Text="{Binding ReleaseNotes}"
-                                        TextWrapping="Wrap" />
-                                </ScrollViewer>
-                            </Border>
-                        </StackPanel>
-                    </ui:Card>
-
-                    <!--  Action buttons  -->
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <ui:Button
-                            Grid.Column="0"
-                            HorizontalAlignment="Left"
-                            Command="{Binding CheckForUpdatesCommand}"
-                            Content="Check for updates"
-                            Icon="{ui:SymbolIcon Symbol=ArrowSync24}" />
-
-                        <ui:Button
-                            Grid.Column="1"
-                            Appearance="Primary"
-                            Command="{Binding DownloadCommand}"
-                            Content="Download Update"
-                            Icon="{ui:SymbolIcon Symbol=ArrowDownload24}"
-                            IsDefault="True"
-                            Visibility="{Binding HasUpdate, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                    </Grid>
+            </ui:Card>
+            <ui:Card Margin="0,12" Padding="20">
+                <StackPanel>
+                    <TextBlock Text="npm / backend package" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock Text="Installed npm package" Margin="0,12,0,2" FontWeight="SemiBold" />
+                    <TextBlock x:Name="InstalledBackendVersionText" Text="{Binding InstalledBackendVersion, Mode=OneWay}" TextWrapping="Wrap" />
+                    <TextBlock Text="Running daemon" Margin="0,10,0,2" FontWeight="SemiBold" />
+                    <TextBlock x:Name="RunningBackendVersionText" Text="{Binding RunningBackendVersion, Mode=OneWay}" TextWrapping="Wrap" />
+                    <TextBlock Text="Latest npm package" Margin="0,10,0,2" FontWeight="SemiBold" />
+                    <TextBlock x:Name="LatestBackendVersionText" Text="{Binding LatestBackendVersion, Mode=OneWay}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding BackendVersionNotice}" TextWrapping="Wrap" Margin="0,10" Foreground="{DynamicResource Nord.SecondaryTextBrush}" />
+                    <TextBlock Text="{Binding BackendMessage}" TextWrapping="Wrap" />
+                    <ProgressBar IsIndeterminate="True" Height="6" Margin="0,12" Visibility="{Binding IsUpdatingBackend, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <ui:Button Content="Update backend package" Command="{Binding UpdateBackendCommand}" Margin="0,12,0,0" Visibility="{Binding HasBackendAction, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <CheckBox Margin="0,18,0,8" Content="Automatically update this installation's backend package" IsChecked="{Binding AutomaticallyUpdateBackend}" IsEnabled="False" ToolTip="Not available until safe side-by-side staging is verified." />
+                    <TextBlock Text="Backend package updates are not yet enabled: safe staging and running-version compatibility verification are required. The desktop never silently restarts or stops your daemon." TextWrapping="Wrap" Foreground="{DynamicResource Nord.SecondaryTextBrush}" />
                 </StackPanel>
-            </Grid>
-        </Border>
-    </Grid>
+            </ui:Card>
+            <ui:Button Content="Check for updates / Retry" Command="{Binding CheckForUpdatesCommand}" Margin="0,12" />
+            <TextBlock Text="Check and download errors are not reported as up to date. Settings and credentials remain in your user profile, outside replaceable application files." TextWrapping="Wrap" Foreground="{DynamicResource Nord.SecondaryTextBrush}" />
+        </StackPanel>
+    </ScrollViewer>
 </Page>

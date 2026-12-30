@@ -31,7 +31,7 @@
             ShowMaximize="True"
             ShowMinimize="True">
             <ui:TitleBar.Icon>
-                <ui:ImageIcon Source="pack://application:,,,/app.ico" />
+                <ui:ImageIcon Source="pack://application:,,,/OmniKey.Windows;component/app.ico" />
             </ui:TitleBar.Icon>
             <ui:TitleBar.Header>
                 <!-- Custom pane toggle in the title bar so we get a proper
@@ -108,6 +108,7 @@
                 </ui:NavigationViewItem>
             </ui:NavigationView.MenuItems>
             <ui:NavigationView.FooterMenuItems>
+                <ui:NavigationViewItem Content="Updates" TargetPageType="{x:Type pages:UpdatesPage}" />
                 <ui:NavigationViewItem
                     Content="Settings"
                     TargetPageType="{x:Type pages:SettingsPage}">
@@ -124,6 +125,25 @@
                 </ui:NavigationViewItem>
             </ui:NavigationView.FooterMenuItems>
         </ui:NavigationView>
+        <Border Grid.Row="1" Panel.ZIndex="20" VerticalAlignment="Bottom" HorizontalAlignment="Right"
+            MaxWidth="500" Margin="24" Padding="18" CornerRadius="10"
+            Background="{DynamicResource Nord.PanelBackgroundBrush}" BorderBrush="{DynamicResource Nord.BorderBrush}" BorderThickness="1"
+            DataContext="{Binding Updates}" Visibility="{Binding NotificationVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <StackPanel>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Dismiss" Command="{Binding DismissNotificationCommand}" Margin="12,0,0,0" />
+                    <TextBlock Text="{Binding NotificationTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                </DockPanel>
+                <TextBlock Text="{Binding DesktopVersion}" Margin="0,10,0,3" />
+                <TextBlock Text="{Binding DesktopMessage}" TextWrapping="Wrap" />
+                <ProgressBar Height="5" Margin="0,8" Value="{Binding DownloadProgress, Mode=OneWay}" Maximum="100" Visibility="{Binding IsDownloading, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <ui:Button Content="{Binding WindowsActionLabel}" Command="{Binding WindowsUpdateCommand}" Margin="0,8" Visibility="{Binding HasWindowsAction, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <TextBlock Text="{Binding BackendVersions}" TextWrapping="Wrap" Margin="0,8,0,3" />
+                <TextBlock Text="{Binding BackendMessage}" TextWrapping="Wrap" />
+                <ui:Button Content="Update backend package" Command="{Binding UpdateBackendCommand}" Margin="0,8" Visibility="{Binding HasBackendAction, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <ui:Button Content="Open Updates" Command="{Binding OpenUpdatesCommand}" Margin="0,10,0,0" />
+            </StackPanel>
+        </Border>
     </Grid>
 </ui:FluentWindow>
 

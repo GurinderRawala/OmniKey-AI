@@ -29,8 +29,7 @@ namespace OmniKey.Windows.ViewModels
         private bool _suppressDefaultTemplateFeedback;
         private bool _suppressSelectedGroupFeedback;
         private bool _suppressAgentModelFeedback;
-        private bool _isCheckingCliUpdate;
-        private DateTimeOffset? _lastCliUpdateCheckAt;
+
         private CancellationTokenSource? _gitHubDiscoveryCancellation;
         private string? _gitHubDiscoveryKey;
 
@@ -91,10 +90,6 @@ namespace OmniKey.Windows.ViewModels
         [ObservableProperty] private bool isSidebarCollapsed;
         [ObservableProperty] private bool isCustomAgentModelEditorOpen;
         [ObservableProperty] private string customAgentModelInput = string.Empty;
-        [ObservableProperty] private bool isCliUpdateAvailable;
-        [ObservableProperty] private string cliUpdateVersion = string.Empty;
-        [ObservableProperty] private bool isUpdatingCli;
-        [ObservableProperty] private string cliUpdateStatusMessage = string.Empty;
 
         /// <summary>
         /// Sentinel row injected at the top of <see cref="AvailableTaskTemplates"/>.
@@ -236,24 +231,6 @@ namespace OmniKey.Windows.ViewModels
 
         public bool CanApplyCustomAgentModel =>
             CanChangeAgentModel && !string.IsNullOrWhiteSpace(CustomAgentModelInput);
-
-        public string CliUpdateBannerTitle =>
-            IsUpdatingCli ? "Updating omnikey-cli" : "Update omnikey-cli";
-
-        public string CliUpdateBannerSubtitle
-        {
-            get
-            {
-                if (!string.IsNullOrWhiteSpace(CliUpdateStatusMessage))
-                    return CliUpdateStatusMessage;
-
-                return string.IsNullOrWhiteSpace(CliUpdateVersion)
-                    ? "New CLI version available"
-                    : $"Version {CliUpdateVersion}";
-            }
-        }
-
-        public bool CanUpdateCli => IsCliUpdateAvailable && !IsUpdatingCli;
 
         public string InputText
         {
@@ -439,68 +416,7 @@ namespace OmniKey.Windows.ViewModels
             // Populate the composer's model pill. Mirrors macOS ChatView.onAppear
             // calling fetchAgentModelOptions().
             _model.FetchAgentModelOptions();
-            _ = CheckCliUpdateAsync();
-        }
 
-        [RelayCommand(CanExecute = nameof(CanUpdateCli))]
-        private async Task UpdateCliAsync()
-        {
-            if (IsUpdatingCli) return;
-
-            IsUpdatingCli = true;
-            CliUpdateStatusMessage = "Updating omnikey-cli...";
-
-            try
-            {
-                await SelfHostedBootstrap.InstallOrUpdateCliAsync();
-                int? port = SelfHostedBootstrap.ConfiguredDaemonPort();
-                CliUpdateVersion = string.Empty;
-                CliUpdateStatusMessage = port is int p
-                    ? $"Updated. Run as Administrator: omnikey daemon --port {p}"
-                    : "Updated. Finish self-hosted setup to start the daemon.";
-            }
-            catch (Exception ex)
-            {
-                CliUpdateStatusMessage = ex.Message;
-            }
-            finally
-            {
-                IsUpdatingCli = false;
-            }
-        }
-
-        private async Task CheckCliUpdateAsync(bool force = false)
-        {
-            if (_isCheckingCliUpdate || IsUpdatingCli) return;
-            if (!force &&
-                _lastCliUpdateCheckAt is DateTimeOffset last &&
-                DateTimeOffset.UtcNow - last < TimeSpan.FromSeconds(30))
-            {
-                return;
-            }
-
-            _isCheckingCliUpdate = true;
-            _lastCliUpdateCheckAt = DateTimeOffset.UtcNow;
-
-            try
-            {
-                CliUpdateStatus status = await SelfHostedBootstrap.CheckCliUpdateAsync();
-                _ui.Post(_ =>
-                {
-                    CliUpdateVersion = status.LatestVersion ?? string.Empty;
-                    IsCliUpdateAvailable = status.IsUpdateAvailable;
-                    if (status.IsUpdateAvailable)
-                        CliUpdateStatusMessage = string.Empty;
-                }, null);
-            }
-            catch
-            {
-                // Missing npm/network access should not interrupt chat.
-            }
-            finally
-            {
-                _isCheckingCliUpdate = false;
-            }
         }
 
         [RelayCommand]
@@ -653,30 +569,6 @@ namespace OmniKey.Windows.ViewModels
         {
             ApplyCustomAgentModelCommand.NotifyCanExecuteChanged();
             OnPropertyChanged(nameof(CanApplyCustomAgentModel));
-        }
-
-        partial void OnIsCliUpdateAvailableChanged(bool value)
-        {
-            UpdateCliCommand.NotifyCanExecuteChanged();
-            OnPropertyChanged(nameof(CanUpdateCli));
-        }
-
-        partial void OnCliUpdateVersionChanged(string value)
-        {
-            OnPropertyChanged(nameof(CliUpdateBannerSubtitle));
-        }
-
-        partial void OnIsUpdatingCliChanged(bool value)
-        {
-            UpdateCliCommand.NotifyCanExecuteChanged();
-            OnPropertyChanged(nameof(CanUpdateCli));
-            OnPropertyChanged(nameof(CliUpdateBannerTitle));
-            OnPropertyChanged(nameof(CliUpdateBannerSubtitle));
-        }
-
-        partial void OnCliUpdateStatusMessageChanged(string value)
-        {
-            OnPropertyChanged(nameof(CliUpdateBannerSubtitle));
         }
 
         private void OnModelStateChanged(object? sender, EventArgs e) =>
@@ -943,7 +835,6 @@ namespace OmniKey.Windows.ViewModels
                 row.FinalAnswer.PropertyChanged -= OnBlockPropertyChanged;
         }
 
-
         /// <summary>Rehydrate previously-toggled expansion state onto the
         /// freshly-built row and wire up listeners so future user toggles
         /// are persisted. Without this the thinking panel snaps closed
@@ -993,7 +884,6 @@ namespace OmniKey.Windows.ViewModels
             if (sender is not ChatBlockRow block) return;
             _blockExpanded[block.Source.Id] = block.IsExpanded;
         }
-
 
         /// <summary>Mirror of <see cref="SyncTaskTemplates"/> for the
         /// project-group ComboBox. Always renders as [sentinel, ...groups];

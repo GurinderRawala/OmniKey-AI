@@ -15,8 +15,15 @@ namespace OmniKey.Windows.Views.Pages
         private readonly SettingsViewModel _vm;
         private bool _syncingTheme = true;
 
-        public SettingsPage()
+        private readonly UpdatesViewModel? _updates;
+        private readonly bool _loadOnShow;
+
+        public SettingsPage() : this(null, true) { }
+
+        internal SettingsPage(UpdatesViewModel? updates, bool loadOnShow)
         {
+            _updates = updates;
+            _loadOnShow = loadOnShow;
             InitializeComponent();
             _vm = new SettingsViewModel();
             DataContext = _vm;
@@ -31,7 +38,7 @@ namespace OmniKey.Windows.Views.Pages
             Loaded += async (_, _) =>
             {
                 CollapseMainSidebar();
-                if (_vm.LoadCommand.CanExecute(null))
+                if (_loadOnShow && _vm.LoadCommand.CanExecute(null))
                     await _vm.LoadCommand.ExecuteAsync(null);
             };
         }
@@ -87,7 +94,7 @@ namespace OmniKey.Windows.Views.Pages
             if (_vm.SelectedSection == SettingsSection.Usage && UsageFrame.Content is null)
                 UsageFrame.Navigate(new UsagePage());
             else if (_vm.SelectedSection == SettingsSection.Updates && UpdatesFrame.Content is null)
-                UpdatesFrame.Navigate(new UpdatesPage());
+                UpdatesFrame.Navigate(_updates is null ? new UpdatesPage() : new UpdatesPage(_updates, false));
             else if (_vm.SelectedSection == SettingsSection.Manual && ManualFrame.Content is null)
                 ManualFrame.Navigate(new ManualPage());
         }

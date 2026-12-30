@@ -298,6 +298,12 @@ namespace OmniKey.Windows
         public bool HasMoreHistory { get; private set; }
         public bool IsLoadingOlderHistory { get; private set; }
         public string? OlderHistoryError { get; private set; }
+        internal string? UpdateRestartBlocker =>
+            _states.Values.Any(state => state.IsRunning) || IsRunning || IsLoadingSessionHistory || IsUpdatingAgentModel
+                ? "An agent task or session operation is active. Wait for it to finish."
+                : !string.IsNullOrWhiteSpace(InputText) || _states.Any(pair => pair.Key != activeStateKey && !string.IsNullOrWhiteSpace(pair.Value.Draft))
+                    ? "There is unsent composer text. Send or clear drafts in all chats before restarting."
+                    : null;
         public bool IsRunning { get; private set; }
         public bool IsSessionRunning(string sessionId) => _states.TryGetValue(sessionId, out var state) && state.IsRunning;
 

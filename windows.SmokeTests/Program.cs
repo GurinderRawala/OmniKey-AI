@@ -51,6 +51,7 @@ internal static partial class Program
             ExerciseDiffViewer(app);
             ExerciseUsage(app);
             ExerciseTrayNotice();
+            ExerciseUpdates();
             Console.WriteLine("PASS: send, running tools, resize and completion render without dispatcher errors.");
             return 0;
         }

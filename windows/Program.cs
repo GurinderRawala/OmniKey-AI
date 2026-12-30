@@ -20,6 +20,7 @@ namespace OmniKey.Windows
         private static TrayNoticeWindow? _trayNotice;
         private static bool _trayAvailable;
         private static bool _exiting;
+        private static HotkeyForm? _hotkeyForm;
 
         internal static void Exit()
         {
@@ -28,6 +29,26 @@ namespace OmniKey.Windows
             _wpfApp?.Shutdown();
         }
 
+        internal static System.Threading.Tasks.Task<string?> GetUpdateRestartBlockerAsync()
+        {
+            string? reason = ChatModel.Shared.UpdateRestartBlocker;
+            if (_hotkeyForm?.IsProcessing == true) reason = "A hotkey task is processing. Wait for it to finish.";
+            var main = _mainWindow;
+            if (main is not null && main.IsVisible && main.HasUpdateRestartSensitivePage)
+                reason = "Close Settings or finish setup, then return to Agent Chat before restarting to update.";
+            foreach (Window window in WpfApp.Windows)
+                if (window is not MainWindow && window is not TrayNoticeWindow && window.IsVisible)
+                    reason = "Close any setup or task dialogs before restarting.";
+            return System.Threading.Tasks.Task.FromResult(reason);
+        }
+
+        internal static System.Threading.Tasks.Task PrepareForUpdateAsync()
+        {
+            // Never write sensitive composer text to disk or silently discard it on update.
+            if (ChatModel.Shared.UpdateRestartBlocker is not null)
+                throw new InvalidOperationException("Unfinished work blocks the restart.");
+            return System.Threading.Tasks.Task.CompletedTask;
+        }
         private static void ShowTrayNotice()
         {
             if (!_trayAvailable || _exiting || _wpfApp?.Dispatcher.HasShutdownStarted != false) return;
@@ -47,6 +68,7 @@ namespace OmniKey.Windows
         [STAThread]
         private static void Main(string[] args)
         {
+            Velopack.VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
             bool previewOnly = Array.IndexOf(args, "--wpfui-preview") >= 0;
 
             // WinForms init must happen before any Form is constructed.
@@ -71,6 +93,7 @@ namespace OmniKey.Windows
             // which framework set up the loop. The tray "Exit" menu item calls
             // Application.Current.Shutdown(), which returns from Run() below.
             var hotkeyForm = new HotkeyForm();
+            _hotkeyForm = hotkeyForm;
             hotkeyForm.Show();
             hotkeyForm.WindowState = System.Windows.Forms.FormWindowState.Minimized;
             hotkeyForm.Visible = false;
@@ -81,7 +104,9 @@ namespace OmniKey.Windows
             // lifetime — closing the window doesn't shut down the app.
             ShowMainWindow();
 
+            ViewModels.UpdatesViewModel.Shared.Start();
             _wpfApp.Run();
+            ViewModels.UpdatesViewModel.Shared.Stop();
 
             hotkeyForm.Close();
             hotkeyForm.Dispose();
