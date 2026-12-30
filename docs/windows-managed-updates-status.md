@@ -126,3 +126,36 @@ with an isolated fake updater, including separate installed/running/latest value
 unknown states, notification component cases, dismissal and persisted preference.
 Five screenshots are retained under `docs/images/windows-managed-updates/`.
 No production package, daemon, credential or automatic-update preference was changed.
+## CodeRabbit follow-up (PR #148)
+
+All six findings on commit 8d8395d were verified as valid and addressed:
+
+1. Restore the available backend fixture after registry-failure coverage; require
+   both view-model and rendered notification visibility, not only a title.
+2. Verify the signed executable from `lib/app/OmniKey.Windows.exe` in the generated
+   current-version full nupkg, not the unsigned publish input. This layout and
+   temporary-copy signing were checked against the Velopack 1.2.161 source commit
+   recorded in its NuGet metadata. Keep setup verification and fail closed on
+   missing, invalid, or wrong-publisher payloads. Extract only the exact entry and
+   clean the temporary verification directory on both success and failure.
+3. Include the saved pre-hotkey draft in the restart blocker. The original bug was
+   reproduced by clearing the hotkey selection while the original draft remained.
+4. Require a known Windows release for Windows/combined notification titles.
+   Failed discovery plus an available backend update remains backend-only; the
+   Windows failure and Retry action stay available in Updates.
+5. Distinguish restart deferral, failed launch, and scheduled apply. Clear the
+   automatic-attempt marker only on deferral. Retain it after launch failure;
+   manual retry stays available.
+6. Protect all six editor/setup page types and track live cached editor models.
+   Discover visible models automatically and capture outgoing models before
+   navigation; canceled editors release their cached-state blocker. Protection
+   remains deliberately conservative, including populated Task Instructions.
+
+Local verification after fixes: all 430 unit tests passed; expanded WPF/WebView2
+smoke passed, including actual visible backend-only notification, failed Windows
+check title, saved hotkey draft, automatic-attempt/manual-retry behavior, and
+visible/cached job, task instruction, Skills and MCP editor guards. Synthetic
+packaged-artifact tests passed with mocked Authenticode responses; they exercise
+payload selection, invalid/wrong-signer refusal, manifest errors and cleanup. The
+packaging regression is included in Windows CI. This is not a real signed release
+or proof of installer-upgrade success; the original production gates remain.

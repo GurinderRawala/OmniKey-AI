@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 
 namespace OmniKey.Windows.Updates;
 
+internal enum RestartOutcome { Deferred, LaunchFailed, Scheduled }
 internal enum UpdatePhase { Unknown, Checking, Current, Available, Downloading, Ready, Applying, Failed, MigrationRequired }
 internal sealed record DesktopRelease(string Version, string Notes = "");
 internal sealed record DesktopUpdateState(UpdatePhase Phase, string Message, DesktopRelease? Release = null, int Progress = 0);
@@ -80,30 +81,33 @@ internal sealed class DesktopUpdateController
         finally { _operation.Release(); }
     }
 
-    public async Task RestartAsync()
+    public async Task<RestartOutcome> RestartAsync()
     {
-        if (ApplyScheduled || !await _operation.WaitAsync(0)) return;
+        if (ApplyScheduled) return RestartOutcome.Scheduled;
+        if (!await _operation.WaitAsync(0)) return RestartOutcome.Deferred;
         var release = State.Release;
         try
         {
-            if (State.Phase != UpdatePhase.Ready) return;
+            if (State.Phase != UpdatePhase.Ready) return RestartOutcome.Deferred;
             var blocker = await _restartBlocker();
-            if (blocker is not null) { Set(State with { Message = "Restart pending: " + blocker }); return; }
+            if (blocker is not null) { Set(State with { Message = "Restart pending: " + blocker }); return RestartOutcome.Deferred; }
             // State is saved BEFORE starting Update.exe's bounded exit wait. Never touch the daemon.
             await _prepareShutdown();
             // Recheck after any asynchronous state save to close the active-work race.
             blocker = await _restartBlocker();
-            if (blocker is not null) { Set(State with { Message = "Restart pending: " + blocker }); return; }
+            if (blocker is not null) { Set(State with { Message = "Restart pending: " + blocker }); return RestartOutcome.Deferred; }
             _client.ScheduleApplyAndRestart(); // If updater launch fails, keep the current app alive.
             ApplyScheduled = true;
             Set(new(UpdatePhase.Applying, "Restarting to apply the Windows update…", release, 100));
             _exit();
+            return RestartOutcome.Scheduled;
         }
         catch (Exception ex)
         {
             Set(ApplyScheduled
                 ? new(UpdatePhase.Applying, "Updater is already scheduled. Exit the desktop app from the tray to finish; do not start another update.", release, 100)
                 : new(UpdatePhase.Ready, "Could not restart. Retry from Updates. " + SafeError(ex), release, 100));
+            return ApplyScheduled ? RestartOutcome.Scheduled : RestartOutcome.LaunchFailed;
         }
         finally { _operation.Release(); }
     }

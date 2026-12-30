@@ -42,15 +42,7 @@ $packArgs = @('pack', '--packId', 'OmniKeyAI', '--packVersion', $version, '--pac
 if ($ReleaseNotesPath) { $packArgs += @('--releaseNotes', (Resolve-Path -LiteralPath $ReleaseNotesPath).Path) }
 & $VelopackExecutable @packArgs
 if ($LASTEXITCODE -ne 0) { throw "Velopack packaging failed ($LASTEXITCODE). Do not publish partial output." }
-$setup = @(Get-ChildItem $releases -File -Filter '*Setup.exe')
-if ($setup.Count -ne 1 -or -not (Test-Path "$releases/releases.win.json")) { throw 'Installer or update feed is missing.' }
-foreach ($file in @($setup) + @(Get-Item (Join-Path $publish 'OmniKey.Windows.exe'))) {
-    $signature = Get-AuthenticodeSignature -LiteralPath $file.FullName
-    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $CertificateThumbprint) {
-        throw "Signature verification failed for $($file.Name). No artifacts may be published."
-    }
-}
-$manifest = Get-Content "$releases/releases.win.json" -Raw | ConvertFrom-Json
-if (-not @($manifest.Assets | Where-Object { $_.Version -eq $version -and $_.Type -eq 'Full' }).Count) { throw 'The update feed does not advertise the packaged version.' }
+. "$PSScriptRoot/verify_release_artifacts.ps1"
+Test-OmniKeyReleaseArtifacts -ReleaseDirectory $releases -Version $version -CertificateThumbprint $CertificateThumbprint
 Write-Output "Signed Windows $version artifacts staged at $releases. NOT PUBLISHED."
 Write-Output 'Run controlled fresh-install and two-version upgrade/relaunch tests before publishing this directory atomically.'

@@ -69,9 +69,21 @@ internal static partial class Program
                 !ReadVersion("LatestBackendVersionText").StartsWith("Unknown"))
                 throw new Exception("Settings conflated installed and running versions or lost known installed version.");
             Console.WriteLine("PASS: Settings > Check for updates shows separate installed/running/latest npm versions and honest unknown states.");
+            // Restore an available backend after exercising registry failure. A title alone
+            // is not evidence that the bottom notification actually rendered.
+            typeof(UpdatesViewModel).GetField("_backend", All)!.SetValue(vm,
+                new BackendPackageStatus("1.8.32", "1.8.31", "1.8.33", true, false, false, "Safe staging required."));
+            vm.HasBackendAction = true;
             typeof(DesktopUpdateController).GetMethod("Set", All)!.Invoke(controller, new object[] { new DesktopUpdateState(UpdatePhase.Current, "Windows app is current.") }); Pump();
+            if (!vm.NotificationVisible || !notice.IsVisible) throw new Exception("Backend-only notification is not visible.");
             if (vm.NotificationTitle != "Backend package update") throw new Exception("Backend-only notification failed.");
             Capture(shell, "updates-backend-notification");
+            typeof(DesktopUpdateController).GetMethod("Set", All)!.Invoke(controller,
+                new object[] { new DesktopUpdateState(UpdatePhase.Failed, "Windows discovery unavailable.") }); Pump();
+            if (!vm.NotificationVisible || !notice.IsVisible || vm.NotificationTitle != "Backend package update")
+                throw new Exception("Failed Windows discovery must not label a backend-only notification as a Windows update.");
+            if (!vm.HasWindowsAction || !vm.DesktopMessage.Contains("unavailable"))
+                throw new Exception("Windows discovery failure/retry was lost from Updates.");
             Console.WriteLine("PASS: rendered Updates page, bottom Windows/backend/combined notifications, dismissal, retained controls and persisted preference (fake update client; no install/apply performed).");
         }
         finally { vm.Stop(); settingsWindow.Close(); shell.Close(); pageWindow.Close(); if (File.Exists(path)) File.Delete(path); }

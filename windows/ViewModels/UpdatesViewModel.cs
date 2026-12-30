@@ -41,7 +41,7 @@ internal partial class UpdatesViewModel : ObservableObject
         _ => "Update & Restart"
     };
     public bool NotificationVisible => _notificationKey is not null && _notificationKey != (_dismissedInMemory ?? _preferences.DismissedNotification);
-    public string NotificationTitle => Updates.UpdateNotification.Title(_desktop.State.Release is not null || _desktop.State.Phase == Updates.UpdatePhase.Failed, HasBackendAction || BackendRestartRequired);
+    public string NotificationTitle => Updates.UpdateNotification.Title(_desktop.State.Release is not null, HasBackendAction || BackendRestartRequired);
     [ObservableProperty] private string preferenceError = "";
     [ObservableProperty] private string backendMessage = "Backend package has not been checked.";
     [ObservableProperty] private string backendVersions = "Installed: unknown · Running: unknown";
@@ -53,12 +53,13 @@ internal partial class UpdatesViewModel : ObservableObject
     private UpdatesViewModel() : this(new Updates.VelopackDesktopUpdateClient(),
         System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OmniKeyAI", "updates.json")) { }
 
-    internal UpdatesViewModel(Updates.IDesktopUpdateClient client, string preferencesPath)
+    internal UpdatesViewModel(Updates.IDesktopUpdateClient client, string preferencesPath,
+        Func<Task<string?>>? restartBlocker = null, Func<Task>? prepareShutdown = null, Action? exit = null)
     {
         _store = new(preferencesPath);
         try { _preferences = _store.Load(); }
         catch { _preferences = new(); PreferenceError = "Update preferences could not be read. Automatic updates are off. Repair the preferences file before changing settings."; }
-        _desktop = new(client, Program.GetUpdateRestartBlockerAsync, Program.PrepareForUpdateAsync, Program.Exit);
+        _desktop = new(client, restartBlocker ?? Program.GetUpdateRestartBlockerAsync, prepareShutdown ?? Program.PrepareForUpdateAsync, exit ?? Program.Exit);
         _desktop.Changed += () =>
         {
             var dispatcher = System.Windows.Application.Current?.Dispatcher;
@@ -122,19 +123,23 @@ internal partial class UpdatesViewModel : ObservableObject
         if (AutomaticallyUpdateWindows)
         {
             if (_desktop.State.Phase == Updates.UpdatePhase.Available) await _desktop.DownloadAsync(_shutdown.Token);
-            if (_desktop.State.Phase == Updates.UpdatePhase.Ready &&
-                _preferences.LastAutomaticRestartVersion != _desktop.State.Release?.Version &&
-                await Program.GetUpdateRestartBlockerAsync() is null)
-            {
-                // Persist BEFORE launching the updater so a failed relaunch cannot create a restart loop.
-                if (SavePreferences(() => _preferences.LastAutomaticRestartVersion = _desktop.State.Release?.Version))
-                {
-                    await _desktop.RestartAsync();
-                    if (!_desktop.ApplyScheduled) SavePreferences(() => _preferences.LastAutomaticRestartVersion = null);
-                }
-            }
+            await TryAutomaticRestartAsync();
         }
         if (AutomaticallyUpdateBackend && HasBackendAction && _backend?.CanUpdate == true) await UpdateBackendAsync();
+    }
+    internal async Task TryAutomaticRestartAsync()
+    {
+        if (_shutdown.IsCancellationRequested || !AutomaticallyUpdateWindows || !CanChangePreferences ||
+            _desktop.State.Phase != Updates.UpdatePhase.Ready ||
+            _preferences.LastAutomaticRestartVersion == _desktop.State.Release?.Version) return;
+        // Persist before the attempt to prevent loops even if the process exits during scheduling.
+        // Only a genuine deferral releases this marker; a failed launch still spent an attempt.
+        if (SavePreferences(() => _preferences.LastAutomaticRestartVersion = _desktop.State.Release?.Version))
+        {
+            var outcome = await _desktop.RestartAsync();
+            if (outcome == Updates.RestartOutcome.Deferred)
+                SavePreferences(() => _preferences.LastAutomaticRestartVersion = null);
+        }
     }
     private bool CanWindowsUpdate() => HasWindowsAction && !IsChecking && !IsDownloading;
     [RelayCommand(CanExecute = nameof(CanWindowsUpdate))]

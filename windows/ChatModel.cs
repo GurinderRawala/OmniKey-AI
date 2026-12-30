@@ -301,7 +301,7 @@ namespace OmniKey.Windows
         internal string? UpdateRestartBlocker =>
             _states.Values.Any(state => state.IsRunning) || IsRunning || IsLoadingSessionHistory || IsUpdatingAgentModel
                 ? "An agent task or session operation is active. Wait for it to finish."
-                : !string.IsNullOrWhiteSpace(InputText) || _states.Any(pair => pair.Key != activeStateKey && !string.IsNullOrWhiteSpace(pair.Value.Draft))
+                : !string.IsNullOrWhiteSpace(_draftBeforeHotkey) || !string.IsNullOrWhiteSpace(InputText) || _states.Any(pair => pair.Key != activeStateKey && !string.IsNullOrWhiteSpace(pair.Value.Draft))
                     ? "There is unsent composer text. Send or clear drafts in all chats before restarting."
                     : null;
         public bool IsRunning { get; private set; }

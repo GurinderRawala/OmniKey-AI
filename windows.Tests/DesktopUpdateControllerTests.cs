@@ -113,7 +113,8 @@ public sealed class DesktopUpdateControllerTests
         var client = new Client(); bool busy = false;
         var controller = Create(client, () => Task.FromResult<string?>(busy ? "Busy" : null),
             () => { busy = true; return Task.CompletedTask; });
-        await controller.CheckAsync(); await controller.DownloadAsync(); await controller.RestartAsync();
+        await controller.CheckAsync(); await controller.DownloadAsync();
+        Assert.Equal(RestartOutcome.Deferred, await controller.RestartAsync());
         Assert.Equal(0, client.Applies);
     }
 
@@ -122,7 +123,8 @@ public sealed class DesktopUpdateControllerTests
     {
         var client = new Client { ApplyError = new InvalidOperationException("private path") }; int exits = 0, saves = 0;
         var controller = Create(client, save: () => { saves++; return Task.CompletedTask; }, exit: () => exits++);
-        await controller.CheckAsync(); await controller.DownloadAsync(); await controller.RestartAsync();
+        await controller.CheckAsync(); await controller.DownloadAsync();
+        Assert.Equal(RestartOutcome.LaunchFailed, await controller.RestartAsync());
         Assert.Equal(UpdatePhase.Ready, controller.State.Phase);
         Assert.Equal(0, exits); Assert.Equal(1, saves);
         Assert.DoesNotContain("private path", controller.State.Message);
