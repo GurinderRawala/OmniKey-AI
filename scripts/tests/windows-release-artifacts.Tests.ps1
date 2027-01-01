@@ -1,56 +1,103 @@
-# No signing identity or production packages required: exercise the verifier with
-# synthetic archives and a mocked Authenticode reader. This does NOT prove real signing.
+# Synthetic archives + mocked Authenticode: functional regression, not proof of real signing.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 . "$PSScriptRoot/../../windows/verify_release_artifacts.ps1"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$root = Join-Path ([IO.Path]::GetTempPath()) ('omnikey-release-verifier-' + [guid]::NewGuid().ToString('N'))
+$root = Join-Path ([IO.Path]::GetTempPath()) ('omnikey-release-tests-' + [guid]::NewGuid().ToString('N'))
+$testVersion = ([xml](Get-Content "$PSScriptRoot/../../windows/OmniKey.Windows.csproj" -Raw)).Project.PropertyGroup.Version
+$otherVersion = '0.0.0'
 $thumbprint = 'A' * 40
-$script:seen = [Collections.Generic.List[string]]::new()
-$script:signatureMode = 'valid'
+$subject = 'CN=Test Publisher, O=Test Publisher, C=CA'
+$global:omniArtifactTest_seen = [Collections.Generic.List[string]]::new()
+$global:omniArtifactTest_signatureMode = 'valid'
+$global:omniArtifactTest_invalidFile = 'OmniKey.Windows.exe'
 function Get-AuthenticodeSignature {
     param([string]$LiteralPath)
-    $script:seen.Add($LiteralPath)
-    if ([IO.Path]::GetFileName($LiteralPath) -eq 'OmniKey.Windows.exe') {
-        if ([IO.File]::ReadAllText($LiteralPath) -ne 'signed package payload') { throw 'Verifier read publish input instead of full-package payload.' }
-    }
+    $global:omniArtifactTest_seen.Add($LiteralPath)
+    if ([IO.Path]::GetFileName($LiteralPath) -eq 'OmniKey.Windows.exe' -and
+        [IO.File]::ReadAllText($LiteralPath) -ne 'signed package payload') { throw 'Verifier read publish input instead of packaged payload.' }
     [pscustomobject]@{
-        Status = $(if ($script:signatureMode -eq 'invalid' -and [IO.Path]::GetFileName($LiteralPath) -eq 'OmniKey.Windows.exe') { 'NotSigned' } else { 'Valid' })
-        SignerCertificate = [pscustomobject]@{ Thumbprint = $(if ($script:signatureMode -eq 'wrong-signer' -and [IO.Path]::GetFileName($LiteralPath) -eq 'OmniKey.Windows.exe') { 'B' * 40 } else { $thumbprint }) }
+        Status = $(if ($global:omniArtifactTest_signatureMode -eq 'invalid' -and [IO.Path]::GetFileName($LiteralPath) -eq $global:omniArtifactTest_invalidFile) { 'NotSigned' } else { 'Valid' })
+        TimeStamperCertificate = $(if ($global:omniArtifactTest_signatureMode -eq 'no-timestamp') { $null } else { [pscustomobject]@{ Subject='Timestamp' } })
+        SignerCertificate = [pscustomobject]@{
+            Subject = $(switch ($global:omniArtifactTest_signatureMode) { 'wrong-subject' {'CN=Other'} 'subject-prefix' {$subject+', OU=Extra'} 'subject-case' {$subject.ToLowerInvariant()} default {$subject} })
+            EnhancedKeyUsageList = @([pscustomobject]@{ObjectId=$(if ($global:omniArtifactTest_signatureMode -eq 'wrong-eku') {'1.2.3'} else {'1.3.6.1.5.5.7.3.3'})})
+            Thumbprint = $(if ($global:omniArtifactTest_signatureMode -eq 'wrong-signer') {'B'*40} else {$thumbprint})
+        }
     }
 }
 function Expect-Failure([scriptblock]$Action, [string]$Expected) {
     try { & $Action } catch { if ($_.Exception.Message -like "*$Expected*") { return }; throw }
     throw "Expected failure containing '$Expected'."
 }
+function Write-Archive([string]$Path, [string[]]$Entries, [string]$Identity) {
+    $zip=[IO.Compression.ZipFile]::Open($Path,[IO.Compression.ZipArchiveMode]::Create)
+    try { foreach($name in $Entries) {
+        $writer=[IO.StreamWriter]::new($zip.CreateEntry($name).Open())
+        try { if($name -eq $Identity){$writer.Write("<package><metadata><id>OmniKeyAI</id><version>$testVersion</version><channel>win</channel><mainExe>OmniKey.Windows.exe</mainExe></metadata></package>")}else{$writer.Write('signed package payload')} }finally{$writer.Dispose()}
+    }}finally{$zip.Dispose()}
+}
 try {
-    New-Item -ItemType Directory -Path $root,"$root/releases","$root/publish" | Out-Null
-    [IO.File]::WriteAllText("$root/publish/OmniKey.Windows.exe", 'unsigned publish input')
-    [IO.File]::WriteAllText("$root/releases/OmniKeyAI-win-Setup.exe", 'synthetic setup')
-    $package = "$root/releases/OmniKeyAI-1.22.8-full.nupkg"
-    $zip = [IO.Compression.ZipFile]::Open($package, [IO.Compression.ZipArchiveMode]::Create)
-    try {
-        $entry = $zip.CreateEntry('lib/app/OmniKey.Windows.exe')
-        $writer = [IO.StreamWriter]::new($entry.Open())
-        try { $writer.Write('signed package payload') } finally { $writer.Dispose() }
-    } finally { $zip.Dispose() }
-    @{Assets=@(@{Version='1.22.8';Type='Full';FileName=[IO.Path]::GetFileName($package)})} | ConvertTo-Json -Depth 4 | Set-Content "$root/releases/releases.win.json"
-    Test-OmniKeyReleaseArtifacts "$root/releases" '1.22.8' $thumbprint
-    if ($script:seen.Count -ne 2 -or $script:seen[1] -notlike '*\.verify-*\OmniKey.Windows.exe') { throw 'Both setup and package executable must be verified.' }
-    if (@(Get-ChildItem "$root/releases" -Directory -Filter '.verify-*').Count) { throw 'Temporary payload was not cleaned after success.' }
-    Write-Output 'PASS: setup and extracted full-package executable checked; unsigned publish input untouched; successful cleanup.'
-    $script:signatureMode='invalid'
-    Expect-Failure { Test-OmniKeyReleaseArtifacts "$root/releases" '1.22.8' $thumbprint } 'Signature verification failed'
-    $script:signatureMode='wrong-signer'
-    Expect-Failure { Test-OmniKeyReleaseArtifacts "$root/releases" '1.22.8' $thumbprint } 'Signature verification failed'
-    if (@(Get-ChildItem "$root/releases" -Directory -Filter '.verify-*').Count) { throw 'Temporary payload was not cleaned after failure.' }
-    Write-Output 'PASS: unsigned and wrong-publisher artifacts rejected; failure cleanup.'
-    $script:signatureMode='valid'
-    Expect-Failure { Test-OmniKeyReleaseArtifacts "$root/releases" '1.22.9' $thumbprint } 'exactly one full package'
-    $manifest = Get-Content "$root/releases/releases.win.json" -Raw | ConvertFrom-Json
-    $manifest.Assets[0].FileName = '../outside.nupkg'; $manifest|ConvertTo-Json -Depth 4|Set-Content "$root/releases/releases.win.json"
-    Expect-Failure { Test-OmniKeyReleaseArtifacts "$root/releases" '1.22.8' $thumbprint } 'Invalid full-package filename'
-    $manifest.Assets[0].FileName = 'missing.nupkg'; $manifest|ConvertTo-Json -Depth 4|Set-Content "$root/releases/releases.win.json"
-    Expect-Failure { Test-OmniKeyReleaseArtifacts "$root/releases" '1.22.8' $thumbprint } 'full package is missing'
-    Write-Output 'PASS: wrong version, traversal filename and missing package fail closed.'
-} finally { if (Test-Path $root) { Remove-Item -LiteralPath $root -Recurse -Force } }
+    New-Item -ItemType Directory $root,"$root/releases","$root/publish"|Out-Null
+    [IO.File]::WriteAllText("$root/publish/OmniKey.Windows.exe",'unsigned publish input')
+    [IO.File]::WriteAllText("$root/releases/OmniKeyAI-win-Setup.exe",'synthetic setup')
+    $package="$root/releases/OmniKeyAI-$testVersion-full.nupkg"
+    Write-Archive $package @('OmniKeyAI.nuspec','lib/app/OmniKey.Windows.exe','lib/app/OmniKey.Windows.dll','lib/app/OmniKey AI_ExecutionStub.exe','lib/app/Squirrel.exe') 'OmniKeyAI.nuspec'
+    Write-Archive "$root/releases/OmniKeyAI-win-Portable.zip" @('current/sq.version','current/OmniKey.Windows.exe','current/OmniKey.Windows.dll','OmniKey AI.exe','Update.exe') 'current/sq.version'
+    $manifest=@{Assets=@(@{PackageId='OmniKeyAI';Version=$testVersion;Type='Full';FileName=[IO.Path]::GetFileName($package);Size=(Get-Item $package).Length;SHA256=(Get-FileHash $package -Algorithm SHA256).Hash;SHA1=(Get-FileHash $package -Algorithm SHA1).Hash})}
+    function Save-Manifest { $manifest|ConvertTo-Json -Depth 5|Set-Content "$root/releases/releases.win.json" }
+    Save-Manifest
+    Test-OmniKeyReleaseArtifacts "$root/releases" $testVersion $thumbprint
+    if($global:omniArtifactTest_seen.Count -ne 9){throw 'Setup, six executables and both managed-app DLLs must be checked.'}
+    if(@($global:omniArtifactTest_seen|Where-Object {$_ -like '*\publish\*'}).Count){throw 'Unsigned publish input was verified.'}
+    Write-Output 'PASS: setup, packaged executables and portable updater/launcher/app verified.'
+    foreach($mode in @('wrong-signer','no-timestamp','wrong-eku','invalid')){
+        $global:omniArtifactTest_signatureMode=$mode
+        Expect-Failure {Test-OmniKeyReleaseArtifacts "$root/releases" $testVersion $thumbprint} 'Signature verification failed'
+    }
+    $global:omniArtifactTest_signatureMode='valid'
+    Test-OmniKeyReleaseArtifacts -ReleaseDirectory "$root/releases" -Version $testVersion -ExpectedSignerSubject $subject
+    foreach($mode in @('wrong-subject','subject-prefix','subject-case','no-timestamp','wrong-eku')){
+        $global:omniArtifactTest_signatureMode=$mode
+        Expect-Failure {Test-OmniKeyReleaseArtifacts -ReleaseDirectory "$root/releases" -Version $testVersion -ExpectedSignerSubject $subject} 'Signature verification failed'
+    }
+    $global:omniArtifactTest_signatureMode='invalid'
+    foreach($file in @('OmniKey.Windows.dll','Update.exe','OmniKey AI.exe','Squirrel.exe','OmniKey AI_ExecutionStub.exe')){
+        $global:omniArtifactTest_invalidFile=$file
+        Expect-Failure {Test-OmniKeyReleaseArtifacts -ReleaseDirectory "$root/releases" -Version $testVersion -ExpectedSignerSubject $subject} 'Signature verification failed'
+    }
+    $global:omniArtifactTest_signatureMode='valid'
+    Write-Output 'PASS: certificate-store/Azure publisher, timestamp, EKU, portable updater and stub failures rejected.'
+    foreach($field in @('SHA256','SHA1','Size')){
+        $old=$manifest.Assets[0][$field];$manifest.Assets[0][$field]='1';Save-Manifest
+        Expect-Failure {Test-OmniKeyReleaseArtifacts "$root/releases" $testVersion $thumbprint} 'hash/size'
+        $manifest.Assets[0][$field]=$old
+    }
+    Save-Manifest
+    Expect-Failure {Test-OmniKeyReleaseArtifacts "$root/releases" $otherVersion $thumbprint} 'exactly one full package'
+    foreach($name in @('../outside.nupkg','missing.nupkg')){
+        $manifest.Assets[0].FileName=$name;Save-Manifest
+        Expect-Failure {Test-OmniKeyReleaseArtifacts "$root/releases" $testVersion $thumbprint} 'Invalid full-package filename'
+    }
+    $manifest.Assets[0].FileName=[IO.Path]::GetFileName($package);Save-Manifest
+    Rename-Item $package ($package+'.missing')
+    Expect-Failure {Test-OmniKeyReleaseArtifacts "$root/releases" $testVersion $thumbprint} 'full package is missing'
+    Rename-Item ($package+'.missing') $package
+    Write-Output 'PASS: stale hash/size, wrong version, traversal, wrong filename and missing package fail closed.'
+    $deltaName="OmniKeyAI-$testVersion-delta.nupkg"
+    Copy-Item $package "$root/releases/$deltaName"
+    $delta=$manifest.Assets[0].Clone();$delta.Type='Delta';$delta.FileName=$deltaName
+    $manifest.Assets+=@($delta);Save-Manifest
+    Test-OmniKeyReleaseArtifacts "$root/releases" $testVersion $thumbprint
+    $delta.SHA256='0'*64;Save-Manifest
+    Expect-Failure {Test-OmniKeyReleaseArtifacts "$root/releases" $testVersion $thumbprint} 'hash/size'
+    $delta.SHA256=$manifest.Assets[0].SHA256;Save-Manifest
+    Remove-Item "$root/releases/$deltaName"
+    Expect-Failure {Test-OmniKeyReleaseArtifacts "$root/releases" $testVersion $thumbprint} 'feed package is missing'
+    $manifest.Assets=@($manifest.Assets[0]);Save-Manifest
+    Copy-Item $package "$root/releases/unlisted.nupkg"
+    Expect-Failure {Test-OmniKeyReleaseArtifacts "$root/releases" $testVersion $thumbprint} 'unlisted update package'
+    Remove-Item "$root/releases/unlisted.nupkg"
+    Write-Output 'PASS: all feed assets checked, stale/missing delta and unlisted packages refused.'
+    . "$PSScriptRoot/windows-release-builder.Tests.ps1"
+} finally {if(Test-Path $root){Remove-Item -LiteralPath $root -Recurse -Force}}

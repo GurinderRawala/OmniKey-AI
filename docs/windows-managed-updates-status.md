@@ -22,11 +22,10 @@ The npm/API versions remain 1.8.33 because neither package has been changed.
 
 ## Release blockers and unfinished work
 
-1. **Signing:** no usable Windows code-signing certificate/private key exists in
-   the current-user or machine certificate store. No signing service, signing
-   repository secret, environment, or variable was found. Windows SDK signtool
-   is not installed. Supply an authorized signing identity/service and tools;
-   never disable verification or substitute a self-signed production identity.
+1. **Signing validated locally; unattended authentication open:** Azure Public Trust profile is active. An actual
+   timestamped signing probe and local 1.22.8 installer/full package/portable ZIP
+   have been produced. Authenticode validates the expected publisher. Local CLI
+   authentication works; unattended release authentication still needs setup.
 2. **Backend updates:** `BackendPackageUpdater.UpdateAsync` deliberately refuses
    writes. Side-by-side package staging, verified bundle integrity/native modules,
    atomic activation on a user-authorized daemon restart, rollback, and real
@@ -44,9 +43,10 @@ The npm/API versions remain 1.8.33 because neither package has been changed.
 5. **Production feed:** the client URL /windows/updates is reserved only in code.
    API/Docker routes, atomic artifact publication and previous-version retention
    are NOT implemented. Do not point production users at this branch.
-6. **Installer:** the new script has syntax/negative-signing checks only. A real
-   signed installer has NOT been produced, installed, or upgraded. Confirm per-user
-   installation and retained portable output in the actual pinned packager.
+6. **Installer:** actual signed artifacts have been generated locally and all seven
+   shipped executables, feed hashes/size, and package identities verified. Fresh
+   installation, per-user runtime behavior, and two-version upgrade/relaunch tests
+   have NOT been run. Do not publish these test candidates.
 7. **Remaining lifecycle verification:** safe settings-page edits/recovery,
    shutdown/tray exit, successful relaunch, network/invalid-package/interrupted
    download/full-package fallback, signature validation of package contents,
@@ -59,11 +59,30 @@ The npm/API versions remain 1.8.33 because neither package has been changed.
 
 ## Packaging entry point
 
-`windows/build_release_installer.ps1` requires an explicit empty output directory,
-certificate thumbprint and vpk executable, and accepts a prior release directory
-for delta generation. It refuses a missing signing identity before building or
-creating release output. It does not publish. Review and test the script with real
-signing before treating its output as releasable.
+`windows/build_release_installer.ps1` requires an empty output directory and pinned
+vpk 1.2.161. Choose exactly one signing mode:
+
+- Certificate store: `-CertificateThumbprint <SHA1>` (valid code-signing identity
+  with a private key, plus signtool on PATH).
+- Azure: `-AzureSigningMetadataPath <metadata.json>` and
+  `-ExpectedSignerSubject '<exact Windows-rendered subject>'`. This uses vpk's
+  built-in Azure signing integration, including embedded signing tools. Authenticate
+  Azure CLI in the packaging process environment first; never commit tokens.
+
+The minimal Azure metadata contains Endpoint, CodeSigningAccountName and
+CertificateProfileName. Use the official HTTPS regional endpoint and a Public Trust
+profile. The expected subject must come from the independently verified profile,
+not from the artifact being checked. Leaf certificates rotate, so Azure mode pins
+that exact subject rather than a short-lived leaf thumbprint. Windows Authenticode
+trust, code-signing EKU and a timestamp are required; there is no unsigned bypass.
+A matching subject alone is not a substitute for selecting the authorized profile.
+
+The script explicitly selects `--instLocation PerUser`, generates installer,
+portable ZIP, full/delta packages and feed together, and accepts a prior release
+directory for delta generation. It verifies feed hashes and size, package identity,
+and setup plus all six executables in the pinned full/portable layouts, including
+Update.exe. Third-party DLL signing remains Velopack's responsibility. It does not
+publish. Real signing checks are distinct from mocked regression tests.
 
 ## Proposed ZIP migration (not implemented or tested)
 
@@ -159,3 +178,34 @@ packaged-artifact tests passed with mocked Authenticode responses; they exercise
 payload selection, invalid/wrong-signer refusal, manifest errors and cleanup. The
 packaging regression is included in Windows CI. This is not a real signed release
 or proof of installer-upgrade success; the original production gates remain.
+## Azure signing follow-up (local, not released)
+
+- Subscription authentication and Azure signing token acquisition succeeded.
+- Signing probe: signtool sign and verify /pa /all succeeded, zero warnings/errors.
+- Real local 1.22.8 candidate: signed Setup.exe, full nupkg, portable ZIP and feed
+  generated. Seven executable signatures, timestamps, exact publisher, package
+  identity, SHA1/SHA256 and file size verified against the generated artifacts.
+- All 430 Windows unit tests passed again after packaging integration.
+- Expanded mocked artifact and builder regressions pass, including invalid
+  metadata/endpoints, mixed modes, unexpected tool version, stale hashes/size,
+  missing timestamp, wrong publisher/EKU and portable updater signatures.
+- Independent restricted Claude session 3a3cc15d-299a-4513-aadd-0107b8ff1652
+  reviewed packaging statically. It identified hash binding, portable updater
+  coverage, malformed metadata diagnostics and missing builder tests; those are
+  addressed. Its trust-model note is documented above: Authenticode trust and
+  exact verified subject are enforced, without inventing a nonstandard EKU pin.
+- No fresh install, upgrade, migration, production feed, merge or release is
+  established by these checks. The backend/protocol/production gates remain open.
+
+Follow-up review fixes: fixtures follow the project version, builder-helper
+standalone execution is refused before writes, and every listed Full/Delta asset
+is hash/size checked with missing/unlisted packages rejected. Regression and real
+artifact verification passed again. The seven-signature verifier covers executable
+entrypoints/updaters; first-party OmniKey DLL signatures are also checked in both
+archives. Third-party DLL signature enumeration is not enforced by this verifier.
+
+
+Final integrated Azure packaging run completed successfully (exit 0), including
+post-packaging artifact verification. Independent Claude follow-up found no new
+blocking packaging defects. This does not approve PR148 for release: the backend,
+production-feed, fresh-install and controlled two-version upgrade gates remain.
