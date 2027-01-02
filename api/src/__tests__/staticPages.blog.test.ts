@@ -141,6 +141,9 @@ describe('static blog pages', () => {
       expect(page).toContain(
         'href="/macos/download" class="mobile-menu-download">Download for macOS',
       );
+      expect(page).toContain('href="/windows/installer" class="mobile-menu-download');
+    }
+    for (const page of [pages[0], pages[2]]) {
       expect(page).toContain('href="/windows/download"');
     }
     expect(pages[1]).not.toContain('href="#omniagent"');
