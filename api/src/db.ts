@@ -384,6 +384,9 @@ export async function initDatabase(logger: Logger): Promise<void> {
       logger.info('Database connection established and models synchronized (alter: true).');
     }
 
+    const { clearPinnedSessionGroups } = await import('./agent/clearPinnedSessionGroups');
+    await clearPinnedSessionGroups();
+
     const usageRecorder = await import('./usageRecorder');
     try {
       await usageRecorder.replayUsageEvents(logger);

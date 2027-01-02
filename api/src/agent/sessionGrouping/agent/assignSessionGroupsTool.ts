@@ -164,7 +164,7 @@ export function createAssignSessionGroupsHandler(params: {
       }
       const row = await AgentSession.findOne({
         where: { id: s.sessionId, subscriptionId },
-        attributes: ['id', 'groupName', 'groupLocked'],
+        attributes: ['id', 'groupName', 'groupLocked', 'isPinned'],
       });
       if (!row) {
         skippedUnknown++;
@@ -189,16 +189,18 @@ export function createAssignSessionGroupsHandler(params: {
         continue;
       }
 
-      const canAssign = groupName && !row.groupName && !row.groupLocked;
+      const canAssign = groupName && !row.groupName && !row.groupLocked && !row.isPinned;
 
       if (canAssign) {
-        await AgentSession.update(
+        const [count] = await AgentSession.update(
           { groupName, ...(summary ? { sessionSummary: summary } : {}) },
-          { where: { id: s.sessionId, subscriptionId } },
+          { where: { id: s.sessionId, subscriptionId, isPinned: false, groupLocked: false } },
         );
-        assigned++;
-        groupsGainingMembers.add(groupName);
-        if (summary) summarised++;
+        if (count > 0) {
+          assigned++;
+          groupsGainingMembers.add(groupName);
+          if (summary) summarised++;
+        }
       } else {
         // Already grouped or locked — never move it, but a fresh summary is
         // still useful for buildProjectContext.

@@ -5,6 +5,6 @@ export default {
   ...base,
   test: {
     ...base.test,
-    include: [path.resolve(__dirname, 'databaseIsolation.fixture.ts')],
+    include: [path.resolve(__dirname, 'databaseIsolation.fixture.ts').split(path.sep).join('/')],
   },
 };

@@ -69,7 +69,7 @@
                         <Border
                             x:Name="Bg"
                             Background="{TemplateBinding Background}"
-                            CornerRadius="6"
+                            CornerRadius="10"
                             SnapsToDevicePixels="True">
                             <ContentPresenter
                                 HorizontalAlignment="Center"
@@ -88,40 +88,6 @@
                     <Setter Property="ToolTip" Value="Copied!" />
                 </DataTrigger>
             </Style.Triggers>
-        </Style>
-
-        <Style x:Key="Chat.UpdateBannerButtonStyle" TargetType="Button">
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="Background" Value="#1A80D8EB" />
-            <Setter Property="BorderBrush" Value="#6680D8EB" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border
-                            x:Name="Bg"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="{DynamicResource Nord.CardRadius}"
-                            SnapsToDevicePixels="True">
-                            <ContentPresenter
-                                HorizontalAlignment="Stretch"
-                                VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="#2680D8EB" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Bg" Property="Opacity" Value="0.78" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
         </Style>
 
         <Style x:Key="Chat.ToolDisclosureStyle" TargetType="Button" BasedOn="{StaticResource OK.ChangesButtonStyle}">
@@ -729,7 +695,7 @@
                 Margin="0,2"
                 Padding="0"
                 Background="Transparent"
-                CornerRadius="6"
+                CornerRadius="10"
                 Cursor="Hand"
                 Tag="{Binding Source={x:Reference ChatPageRoot}, Path=DataContext}">
                 <Border.ContextMenu>
@@ -817,7 +783,7 @@
         </DataTemplate>
     </Page.Resources>
 
-    <Grid>
+    <Grid Margin="8">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="1" />
@@ -835,7 +801,7 @@
             Width="264"
             Margin="16,14,12,14">
             <Grid.RowDefinitions>
-                <!-- 0: update, 1: header, 2: search, 3: divider, 4: session list, 5: pagination -->
+                <!-- Row 0 reserved; header, search, divider, session list and pagination follow. -->
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -844,78 +810,13 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Button
-                Grid.Row="0"
-                Margin="2,0,0,8"
-                Command="{Binding UpdateCliCommand}"
-                IsEnabled="{Binding CanUpdateCli}"
-                Style="{StaticResource Chat.UpdateBannerButtonStyle}"
-                ToolTip="{Binding CliUpdateBannerSubtitle}"
-                Visibility="{Binding IsCliUpdateAvailable, Converter={StaticResource BooleanToVisibilityConverter}}">
-                <Grid Margin="10,8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <Grid
-                        Width="16"
-                        Height="16"
-                        Margin="0,1,8,0"
-                        VerticalAlignment="Top">
-                        <ui:SymbolIcon
-                            FontSize="14"
-                            Foreground="{StaticResource Nord.AccentAmberBrush}"
-                            Symbol="WindowConsole20"
-                            Visibility="{Binding IsUpdatingCli, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
-                        <ui:ProgressRing
-                            Width="14"
-                            Height="14"
-                            IsIndeterminate="True"
-                            Visibility="{Binding IsUpdatingCli, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                    </Grid>
-
-                    <StackPanel Grid.Column="1">
-                        <TextBlock
-                            FontFamily="{StaticResource OK.FontFamily}"
-                            FontSize="12"
-                            FontWeight="SemiBold"
-                            Foreground="{StaticResource Nord.PrimaryTextBrush}"
-                            Text="{Binding CliUpdateBannerTitle}"
-                            TextTrimming="CharacterEllipsis" />
-                        <TextBlock
-                            Margin="0,1,0,0"
-                            FontFamily="{StaticResource OK.FontFamily}"
-                            FontSize="10"
-                            Foreground="{StaticResource Nord.SecondaryTextBrush}"
-                            Text="{Binding CliUpdateBannerSubtitle}"
-                            TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-
-                    <ui:SymbolIcon
-                        Grid.Column="2"
-                        Margin="8,2,0,0"
-                        FontSize="12"
-                        Foreground="{StaticResource Nord.SecondaryTextBrush}"
-                        Opacity="0.7"
-                        Symbol="ChevronRight24" />
-                </Grid>
-            </Button>
-
             <!-- Header row -->
             <Grid Grid.Row="1" Margin="4,4,0,14">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock
-                    VerticalAlignment="Center"
-                    FontFamily="{StaticResource OK.FontFamily}"
-                    FontSize="{StaticResource OK.Font.Headline}"
-                    FontWeight="SemiBold"
-                    Foreground="{StaticResource Nord.PrimaryTextBrush}"
-                    Text="OmniAgent" />
+                <controls:OmniAgentBrand />
                 <StackPanel Grid.Column="1" Orientation="Horizontal">
                     <ui:Button
                         Width="30"
@@ -1021,7 +922,7 @@
         <Border Grid.Column="1" Background="{StaticResource Nord.BorderBrush}" />
 
         <!-- ────────────────── Conversation pane ────────────────── -->
-        <Grid Grid.Column="2" Margin="0,0,0,0">
+        <Grid Grid.Column="2" Margin="8,0,0,0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="1" />
@@ -1244,7 +1145,7 @@
                 Background="{StaticResource Nord.DangerSoftBrush}"
                 BorderBrush="{Binding ErrorBrush}"
                 BorderThickness="1"
-                CornerRadius="6"
+                CornerRadius="10"
                 Visibility="{Binding HasError, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -1291,7 +1192,6 @@
                 Margin="22,10,22,22"
                 Padding="0"
                 Background="{StaticResource Nord.PanelBackgroundBrush}"
-                BorderBrush="{StaticResource Nord.BorderBrush}"
                 BorderThickness="1"
                 CornerRadius="{DynamicResource Nord.CardRadius}">
                 <Border.Effect>
@@ -1304,6 +1204,7 @@
                 </Border.Effect>
                 <Border.Style>
                     <Style TargetType="Border">
+                        <Setter Property="BorderBrush" Value="{DynamicResource Nord.BorderBrush}"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsKeyboardFocusWithin, ElementName=ComposerCard}" Value="True">
                                 <Setter Property="BorderBrush" Value="{StaticResource Nord.AccentBrush}" />

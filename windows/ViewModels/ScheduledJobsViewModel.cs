@@ -153,6 +153,20 @@ namespace OmniKey.Windows.ViewModels
 
         public bool HasExistingJob => SelectedJob is not null && !IsCreatingNew;
 
+        internal bool HasUnsavedChanges
+        {
+            get
+            {
+                if (IsCreatingNew) return IsEditing;
+                if (SelectedJob is not { Dto: var saved }) return false;
+                bool recurring = !string.IsNullOrWhiteSpace(saved.CronExpression) || string.IsNullOrWhiteSpace(saved.RunAt);
+                bool scheduleChanged = recurring
+                    ? EditorScheduleKind != ScheduleKind.Recurring || EditorCron != (saved.CronExpression ?? "0 9 * * 1-5")
+                    : EditorScheduleKind != ScheduleKind.OneShot || !DateTimeOffset.TryParse(saved.RunAt, out var runAt) ||
+                        EditorRunAtDate != runAt.LocalDateTime.Date || EditorRunAtTime != runAt.LocalDateTime.ToString("HH:mm");
+                return EditorLabel != (saved.Label ?? "") || EditorPrompt != (saved.Prompt ?? "") || EditorIsActive != saved.IsActive || scheduleChanged;
+            }
+        }
         public bool CanSave =>
             !IsLoading
             && IsEditing

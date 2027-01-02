@@ -1,123 +1,199 @@
 using System;
-using System.Diagnostics;
 using System.Threading.Tasks;
-using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-namespace OmniKey.Windows.ViewModels
+namespace OmniKey.Windows.ViewModels;
+
+/// <summary>Single application-scoped view-model; page navigation never starts another updater.</summary>
+internal partial class UpdatesViewModel : ObservableObject
 {
-    internal partial class UpdatesViewModel : ObservableObject
+    private static readonly Lazy<UpdatesViewModel> Instance = new(() => new());
+    public static UpdatesViewModel Shared => Instance.Value;
+    private readonly Updates.DesktopUpdateController _desktop;
+    private readonly Updates.UpdatePreferencesStore _store;
+    private Updates.UpdatePreferences _preferences;
+    private readonly System.Windows.Threading.DispatcherTimer _timer;
+    private bool _checking;
+    private readonly System.Threading.CancellationTokenSource _shutdown = new();
+    public bool CanChangePreferences => string.IsNullOrEmpty(PreferenceError);
+    partial void OnPreferenceErrorChanged(string value) => OnPropertyChanged(nameof(CanChangePreferences));
+    private DateTimeOffset _lastCheck;
+    private string? _notificationKey;
+    private string? _dismissedInMemory;
+    public string CurrentVersion => UpdateChecker.CurrentVersion.ToString(3);
+    public string DesktopMessage => _desktop.State.Message;
+    public string DesktopVersion => _desktop.State.Release?.Version is { } version ? $"{CurrentVersion} → {version}" : CurrentVersion;
+    public string InstalledBackendVersion => _backend?.InstalledVersion ?? "Unknown (installation not verified)";
+    public string RunningBackendVersion => _backend?.RunningVersion ?? "Unknown (daemon does not report its loaded version)";
+    public string LatestBackendVersion => _backend?.LatestVersion ?? "Unknown (not checked or registry unavailable)";
+    public string BackendVersionNotice => "Installed package and running daemon versions can differ. Updating a package does not restart the daemon.";
+    public string ReleaseNotes => _desktop.State.Release?.Notes ?? "";
+    public int DownloadProgress => _desktop.State.Progress;
+    public bool IsDownloading => _desktop.State.Phase == Updates.UpdatePhase.Downloading;
+    public bool IsBusy => IsChecking || IsDownloading || IsUpdatingBackend;
+    public bool IsChecking => _checking || _desktop.State.Phase == Updates.UpdatePhase.Checking;
+    public bool HasWindowsAction => _desktop.State.Phase is Updates.UpdatePhase.Available or Updates.UpdatePhase.Ready or Updates.UpdatePhase.Failed or Updates.UpdatePhase.MigrationRequired;
+    public string WindowsActionLabel => _desktop.State.Phase switch
     {
-        public string CurrentVersion { get; } = UpdateChecker.CurrentVersion.ToString(3);
+        Updates.UpdatePhase.Ready => "Restart to update",
+        Updates.UpdatePhase.MigrationRequired => "Installer migration information",
+        Updates.UpdatePhase.Failed => "Retry Windows update",
+        _ => "Update & Restart"
+    };
+    public bool NotificationVisible => _notificationKey is not null && _notificationKey != (_dismissedInMemory ?? _preferences.DismissedNotification);
+    public string NotificationTitle => Updates.UpdateNotification.Title(_desktop.State.Release is not null, HasBackendAction || BackendRestartRequired);
+    [ObservableProperty] private string preferenceError = "";
+    [ObservableProperty] private string backendMessage = "Backend package has not been checked.";
+    [ObservableProperty] private string backendVersions = "Installed: unknown · Running: unknown";
+    [ObservableProperty] private bool hasBackendAction;
+    [ObservableProperty] private bool backendRestartRequired;
+    [ObservableProperty] private bool isUpdatingBackend;
+    partial void OnIsUpdatingBackendChanged(bool value) => OnPropertyChanged(nameof(IsBusy));
+    private Updates.BackendPackageStatus? _backend;
 
-        [ObservableProperty]
-        private bool isChecking;
+    private UpdatesViewModel() : this(new Updates.VelopackDesktopUpdateClient(),
+        System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OmniKeyAI", "updates.json")) { }
 
-        [ObservableProperty]
-        private string statusMessage = "Press “Check for updates” to see if a newer version is available.";
-
-        [ObservableProperty]
-        private StatusKind statusKind = StatusKind.Neutral;
-
-        [ObservableProperty]
-        private bool hasUpdate;
-
-        [ObservableProperty]
-        private string newVersion = string.Empty;
-
-        [ObservableProperty]
-        private string releaseNotes = string.Empty;
-
-        [ObservableProperty]
-        private string downloadUrl = string.Empty;
-
-        public bool CanCheck => !IsChecking;
-        public bool CanDownload => HasUpdate && !string.IsNullOrEmpty(DownloadUrl);
-
-        public Brush StatusBrush => StatusKind switch
+    internal UpdatesViewModel(Updates.IDesktopUpdateClient client, string preferencesPath,
+        Func<Task<string?>>? restartBlocker = null, Func<Task>? prepareShutdown = null, Action? exit = null)
+    {
+        _store = new(preferencesPath);
+        try { _preferences = _store.Load(); }
+        catch { _preferences = new(); PreferenceError = "Update preferences could not be read. Automatic updates are off. Repair the preferences file before changing settings."; }
+        _desktop = new(client, restartBlocker ?? Program.GetUpdateRestartBlockerAsync, prepareShutdown ?? Program.PrepareForUpdateAsync, exit ?? Program.Exit);
+        _desktop.Changed += () =>
         {
-            StatusKind.Positive => (Brush)System.Windows.Application.Current.Resources["Nord.AccentGreenBrush"],
-            StatusKind.Negative => (Brush)System.Windows.Application.Current.Resources["Nord.ErrorBrush"],
-            _ => (Brush)System.Windows.Application.Current.Resources["Nord.SecondaryTextBrush"],
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (_shutdown.IsCancellationRequested || dispatcher is null || dispatcher.HasShutdownStarted) return;
+            if (dispatcher.CheckAccess()) Refresh();
+            else dispatcher.BeginInvoke(new Action(() => { if (!_shutdown.IsCancellationRequested && !dispatcher.HasShutdownStarted) Refresh(); }));
         };
+        _timer = new(TimeSpan.FromSeconds(30), System.Windows.Threading.DispatcherPriority.Background,
+            async (_, _) => await TickAsync(), System.Windows.Application.Current.Dispatcher);
+    }
 
-        partial void OnIsCheckingChanged(bool value)
+    public bool AutomaticallyUpdateWindows
+    {
+        get => _preferences.AutomaticallyUpdateWindows;
+        set { SavePreferences(() => _preferences.AutomaticallyUpdateWindows = value); OnPropertyChanged(); }
+    }
+    public bool AutomaticallyUpdateBackend
+    {
+        get => _preferences.AutomaticallyUpdateBackend;
+        set { SavePreferences(() => _preferences.AutomaticallyUpdateBackend = value); OnPropertyChanged(); }
+    }
+    private bool SavePreferences(Action mutation)
+    {
+        if (!string.IsNullOrEmpty(PreferenceError)) return false;
+        var old = System.Text.Json.JsonSerializer.Serialize(_preferences);
+        try { mutation(); _store.Save(_preferences); return true; }
+        catch { _preferences = System.Text.Json.JsonSerializer.Deserialize<Updates.UpdatePreferences>(old)!; PreferenceError = "Update preferences could not be saved. Automatic changes are paused; check disk access."; return false; }
+    }
+    public void Start() { _timer.Start(); _ = CheckForUpdatesAsync(); }
+    public void Stop() { _timer.Stop(); _shutdown.Cancel(); }
+    public async Task CheckOnLoadAsync()
+    {
+        if (DateTimeOffset.UtcNow - _lastCheck > TimeSpan.FromMinutes(5)) await CheckForUpdatesAsync();
+    }
+
+    private void Refresh()
+    {
+        if (!IsChecking) _notificationKey = Updates.UpdateNotification.Key(_desktop.State, HasBackendAction ? _backend?.LatestVersion : null, BackendRestartRequired);
+        foreach (var name in new[] { nameof(InstalledBackendVersion), nameof(RunningBackendVersion), nameof(LatestBackendVersion), nameof(DesktopMessage), nameof(DesktopVersion), nameof(ReleaseNotes), nameof(DownloadProgress), nameof(IsDownloading), nameof(IsChecking), nameof(IsBusy), nameof(HasWindowsAction), nameof(WindowsActionLabel), nameof(NotificationVisible), nameof(NotificationTitle) }) OnPropertyChanged(name);
+        WindowsUpdateCommand.NotifyCanExecuteChanged();
+        UpdateBackendCommand.NotifyCanExecuteChanged();
+    }
+    [RelayCommand]
+    private async Task CheckForUpdatesAsync()
+    {
+        if (_shutdown.IsCancellationRequested || _checking || IsUpdatingBackend) return;
+        _checking = true; Refresh();
+        try
         {
-            CheckForUpdatesCommand.NotifyCanExecuteChanged();
+            await _desktop.CheckAsync(_shutdown.Token);
+            await CheckBackendAsync();
+            _lastCheck = DateTimeOffset.UtcNow;
         }
-
-        partial void OnHasUpdateChanged(bool value)
+        finally { _checking = false; Refresh(); }
+    }
+    private async Task TickAsync()
+    {
+        if (_shutdown.IsCancellationRequested || _checking || IsUpdatingBackend) return;
+        if (DateTimeOffset.UtcNow - _lastCheck > TimeSpan.FromHours(4)) await CheckForUpdatesAsync();
+        if (!string.IsNullOrEmpty(PreferenceError)) return;
+        if (AutomaticallyUpdateWindows)
         {
-            DownloadCommand.NotifyCanExecuteChanged();
+            if (_desktop.State.Phase == Updates.UpdatePhase.Available) await _desktop.DownloadAsync(_shutdown.Token);
+            await TryAutomaticRestartAsync();
         }
-
-        partial void OnDownloadUrlChanged(string value)
+        if (AutomaticallyUpdateBackend && HasBackendAction && _backend?.CanUpdate == true) await UpdateBackendAsync();
+    }
+    internal async Task TryAutomaticRestartAsync()
+    {
+        if (_shutdown.IsCancellationRequested || !AutomaticallyUpdateWindows || !CanChangePreferences ||
+            _desktop.State.Phase != Updates.UpdatePhase.Ready ||
+            _preferences.LastAutomaticRestartVersion == _desktop.State.Release?.Version) return;
+        // Persist before the attempt to prevent loops even if the process exits during scheduling.
+        // Only a genuine deferral releases this marker; a failed launch still spent an attempt.
+        if (SavePreferences(() => _preferences.LastAutomaticRestartVersion = _desktop.State.Release?.Version))
         {
-            DownloadCommand.NotifyCanExecuteChanged();
-        }
-
-        partial void OnStatusKindChanged(StatusKind value)
-        {
-            OnPropertyChanged(nameof(StatusBrush));
-        }
-
-        [RelayCommand(CanExecute = nameof(CanCheck))]
-        private async Task CheckForUpdatesAsync()
-        {
-            IsChecking = true;
-            HasUpdate = false;
-            NewVersion = string.Empty;
-            ReleaseNotes = string.Empty;
-            DownloadUrl = string.Empty;
-            SetStatus("Checking for updates…", StatusKind.Neutral);
-
-            try
-            {
-                var info = await UpdateChecker.CheckAsync();
-                if (info is null)
-                {
-                    SetStatus($"You’re up to date. OmniKey AI {CurrentVersion} is the latest version.", StatusKind.Positive);
-                }
-                else
-                {
-                    NewVersion = info.Version;
-                    ReleaseNotes = string.IsNullOrWhiteSpace(info.ReleaseNotes)
-                        ? "No release notes provided."
-                        : info.ReleaseNotes;
-                    DownloadUrl = info.DownloadUrl;
-                    HasUpdate = true;
-                    SetStatus($"A new version ({info.Version}) is available.", StatusKind.Positive);
-                }
-            }
-            catch (Exception ex)
-            {
-                SetStatus("Failed to check for updates: " + ex.Message, StatusKind.Negative);
-            }
-            finally
-            {
-                IsChecking = false;
-            }
-        }
-
-        [RelayCommand(CanExecute = nameof(CanDownload))]
-        private void Download()
-        {
-            if (string.IsNullOrEmpty(DownloadUrl)) return;
-            try
-            {
-                Process.Start(new ProcessStartInfo(DownloadUrl) { UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                SetStatus("Failed to open download link: " + ex.Message, StatusKind.Negative);
-            }
-        }
-
-        private void SetStatus(string text, StatusKind kind)
-        {
-            StatusMessage = text;
-            StatusKind = kind;
+            var outcome = await _desktop.RestartAsync();
+            if (outcome == Updates.RestartOutcome.Deferred)
+                SavePreferences(() => _preferences.LastAutomaticRestartVersion = null);
         }
     }
+    private bool CanWindowsUpdate() => HasWindowsAction && !IsChecking && !IsDownloading;
+    [RelayCommand(CanExecute = nameof(CanWindowsUpdate))]
+    private async Task WindowsUpdateAsync()
+    {
+        if (_desktop.State.Phase == Updates.UpdatePhase.MigrationRequired)
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://getomnikey.com/windows/download") { UseShellExecute = true }); }
+            catch { _desktop.ReportMigrationError(); }
+            return;
+        }
+        if (_desktop.State.Phase == Updates.UpdatePhase.Ready) { await _desktop.RestartAsync(); return; }
+        if (_desktop.State.Release is null) await _desktop.CheckAsync(_shutdown.Token);
+        await _desktop.DownloadAsync(_shutdown.Token);
+        if (_desktop.State.Phase == Updates.UpdatePhase.Ready) await _desktop.RestartAsync();
+    }
+    private async Task CheckBackendAsync()
+    {
+        if (!ApiClient.IsSelfHosted) { BackendMessage = "This backend is managed remotely. Local npm updates do not apply."; HasBackendAction = false; BackendRestartRequired = false; _backend = null; BackendVersions = "No local backend package (remotely managed)"; return; }
+        try
+        {
+            _backend = await Updates.BackendPackageUpdater.CheckAsync();
+            BackendVersions = $"Installed: {_backend.InstalledVersion ?? "unknown"} · Running: {_backend.RunningVersion ?? "unknown"} · Latest: {_backend.LatestVersion ?? "unknown"}";
+            HasBackendAction = _backend.UpdateAvailable;
+            BackendRestartRequired = _backend.RestartRequired;
+            BackendMessage = _backend.Message;
+        }
+        catch { _backend = null; BackendVersions = "Installed: unknown | Running: unknown | Latest: unknown"; BackendRestartRequired = false; BackendMessage = "Cannot verify the running backend and its installation. Check daemon connectivity and npm, then retry. No package was changed."; HasBackendAction = false; }
+    }
+    private bool CanUpdateBackend() => HasBackendAction && !IsUpdatingBackend && _backend?.CanUpdate == true;
+    [RelayCommand(CanExecute = nameof(CanUpdateBackend))]
+    private async Task UpdateBackendAsync()
+    {
+        if (_backend is null) return;
+        IsUpdatingBackend = true; Refresh();
+        try
+        {
+            await Updates.BackendPackageUpdater.UpdateAsync(_backend, new Progress<string>(message => BackendMessage = message));
+            await CheckBackendAsync();
+            BackendMessage = "Backend package updated. Restart the daemon when all sessions are idle; it is still running the previous version. No daemon was stopped or restarted.";
+            BackendRestartRequired = true;
+        }
+        catch (Exception) { BackendMessage = "Backend update did not complete. No daemon restart was requested. Check npm permissions/network and retry from Updates."; }
+        finally { IsUpdatingBackend = false; Refresh(); }
+    }
+    [RelayCommand]
+    private void DismissNotification()
+    {
+        _dismissedInMemory = _notificationKey;
+        SavePreferences(() => _preferences.DismissedNotification = _notificationKey);
+        OnPropertyChanged(nameof(NotificationVisible));
+    }
+    [RelayCommand]
+    private void OpenUpdates() => Program.ShowMainWindow<Views.Pages.UpdatesPage>();
 }

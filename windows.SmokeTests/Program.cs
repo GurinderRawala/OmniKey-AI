@@ -51,6 +51,11 @@ internal static partial class Program
             ExerciseDiffViewer(app);
             ExerciseUsage(app);
             ExerciseTrayNotice();
+            ExerciseHiddenHotkeyDraftRestartGuard();
+            ExerciseUpdates();
+            ExerciseAutomaticRestartAttempts();
+            ExercisePageEditorRestartGuards();
+            ExercisePinnedAndModels(app);
             Console.WriteLine("PASS: send, running tools, resize and completion render without dispatcher errors.");
             return 0;
         }
@@ -147,6 +152,11 @@ internal static partial class Program
         Directory.CreateDirectory(folder);
         var content = (FrameworkElement)window.Content;
         var bitmap = new RenderTargetBitmap((int)content.ActualWidth, (int)content.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        var background = new DrawingVisual();
+        using (var drawing = background.RenderOpen())
+            drawing.DrawRectangle((Brush)Application.Current.Resources["Nord.WindowBackgroundBrush"], null,
+                new Rect(0, 0, content.ActualWidth, content.ActualHeight));
+        bitmap.Render(background);
         bitmap.Render(content);
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(bitmap));

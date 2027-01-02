@@ -5,15 +5,15 @@ namespace OmniKey.Windows.Views.Pages
 {
     public partial class UpdatesPage : Page
     {
-        public UpdatesPage()
+        public UpdatesPage() : this(UpdatesViewModel.Shared, true) { }
+
+        internal UpdatesPage(UpdatesViewModel vm, bool checkOnLoad)
         {
             InitializeComponent();
-            var vm = new UpdatesViewModel();
             DataContext = vm;
-            Loaded += async (_, _) =>
+            if (checkOnLoad) Loaded += async (_, _) =>
             {
-                if (vm.CheckForUpdatesCommand.CanExecute(null))
-                    await vm.CheckForUpdatesCommand.ExecuteAsync(null);
+                await vm.CheckOnLoadAsync();
             };
         }
     }

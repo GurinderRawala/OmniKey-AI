@@ -109,7 +109,7 @@ describe('agent session metadata routes', () => {
       .send({ title: '  New title  ' });
 
     expect(response.status).toBe(200);
-    expect(session.update).toHaveBeenCalledWith({ title: 'New title' });
+    expect(session.update).toHaveBeenCalledWith({ title: 'New title' }, { fields: ['title'] });
     expect(response.body).toEqual({ id: 'session-1', title: 'New title', isPinned: false });
   });
 
@@ -138,6 +138,56 @@ describe('agent session metadata routes', () => {
     ).toBe(false);
   });
 
+  it('pinning clears persisted group metadata and prevents regrouping after unpin/reload', async () => {
+    const session = {
+      id: 'session-1',
+      title: 'Grouped chat',
+      isPinned: false,
+      groupName: 'Project',
+      groupDescription: 'Old project',
+      groupLocked: false,
+      groupDescriptionUpdatedAt: new Date(),
+      update: vi.fn(async (updates) => Object.assign(session, updates)),
+    };
+    mocks.findOne.mockResolvedValue(session);
+    await request(app()).patch('/api/agent/sessions/session-1').send({ isPinned: true });
+    expect(session).toMatchObject({
+      isPinned: true,
+      groupName: null,
+      groupDescription: null,
+      groupDescriptionUpdatedAt: null,
+      groupLocked: true,
+    });
+    expect(session.update).toHaveBeenCalledWith(
+      {
+        isPinned: true,
+        groupName: null,
+        groupDescription: null,
+        groupDescriptionUpdatedAt: null,
+        groupLocked: true,
+      },
+      {
+        fields: [
+          'isPinned',
+          'groupName',
+          'groupDescription',
+          'groupDescriptionUpdatedAt',
+          'groupLocked',
+        ],
+      },
+    );
+    mocks.findAll.mockResolvedValue([session]);
+    const reload = await request(app()).get('/api/agent/sessions');
+    expect(reload.body[0]).toMatchObject({ isPinned: true, groupName: null });
+    await request(app())
+      .patch('/api/agent/sessions/session-1')
+      .send({ isPinned: false, title: 'Unpinned title' });
+    expect(session.update).toHaveBeenLastCalledWith(
+      { isPinned: false, title: 'Unpinned title' },
+      { fields: ['title', 'isPinned'] },
+    );
+    expect(session).toMatchObject({ isPinned: false, groupName: null, groupLocked: true });
+  });
   it('does not expose a session owned by another subscription', async () => {
     mocks.findOne.mockResolvedValue(null);
     const response = await request(app())
