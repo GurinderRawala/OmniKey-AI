@@ -1,6 +1,6 @@
 # Windows 1.22.9 release candidate (not published)
 
-Windows project/assembly/file versions and API WIN_VERSION are staged at 1.22.9.
+Windows project/assembly/file versions are staged at 1.22.9. API WIN_VERSION remains at 1.22.8 during the backend-first npm 1.8.34 release.
 The original app.ico is restored in NavigationView.PaneHeader, with rendered
 visibility/source assertions. No icon/name was added to the title bar; no palette
 or radius changes were made in this follow-up.
