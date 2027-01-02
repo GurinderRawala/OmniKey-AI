@@ -168,9 +168,7 @@ namespace OmniKey.Windows
             }
         }
 
-        /// <summary>Persist a new model for the active provider. Optimistically
-        /// updates the pill, then rolls back and surfaces an error if the PATCH
-        /// fails — mirrors macOS setAgentModel(_:).</summary>
+        /// <summary>Apply the provider and model currently reported by the backend.</summary>
         internal void ApplyAgentProvider(AIProviderListResponse response)
         {
             RunOnUi(() =>
@@ -197,18 +195,16 @@ namespace OmniKey.Windows
             _ = SetAgentModelAsync(modelId);
         }
 
-        private async Task SetAgentModelAsync(string modelId)
+        internal async Task SetAgentModelAsync(string modelId, Func<string, string, Task<AIProviderMutationResponse>>? save = null)
         {
             string provider = ActiveAIProvider;
-            string previousModel = ActiveAgentModel;
 
-            ActiveAgentModel = modelId;
             IsUpdatingAgentModel = true;
             NotifyStateChanged();
 
             try
             {
-                var response = await _apiClient.UpdateProviderModelAsync(provider, modelId);
+                var response = await (save ?? _apiClient.UpdateProviderModelAsync)(provider, modelId);
                 RunOnUi(() =>
                 {
                     IsUpdatingAgentModel = false;
@@ -235,7 +231,7 @@ namespace OmniKey.Windows
                         NotifyStateChanged();
                         return;
                     }
-                    ActiveAgentModel = previousModel;
+
                     LastErrorMessage = $"Failed to change model: {ex.Message}";
                     NotifyStateChanged();
                 });
@@ -298,6 +294,12 @@ namespace OmniKey.Windows
         public bool HasMoreHistory { get; private set; }
         public bool IsLoadingOlderHistory { get; private set; }
         public string? OlderHistoryError { get; private set; }
+        internal string? UpdateRestartBlocker =>
+            _states.Values.Any(state => state.IsRunning) || IsRunning || IsLoadingSessionHistory || IsUpdatingAgentModel
+                ? "An agent task or session operation is active. Wait for it to finish."
+                : !string.IsNullOrWhiteSpace(_draftBeforeHotkey) || !string.IsNullOrWhiteSpace(InputText) || _states.Any(pair => pair.Key != activeStateKey && !string.IsNullOrWhiteSpace(pair.Value.Draft))
+                    ? "There is unsent composer text. Send or clear drafts in all chats before restarting."
+                    : null;
         public bool IsRunning { get; private set; }
         public bool IsSessionRunning(string sessionId) => _states.TryGetValue(sessionId, out var state) && state.IsRunning;
 
@@ -355,12 +357,9 @@ namespace OmniKey.Windows
         /// <see cref="DisplayedTaskInstructionHeading"/>: editable while the
         /// session can still be configured, then locked to the session.
         ///
-        /// The middle fallback matters. A session's <c>group_name</c> is
-        /// assigned by the backend only after the first final answer, so
-        /// between "user sends the first message" and "classification lands"
-        /// <see cref="AgentSessionInfo.GroupName"/> is still empty. Reading it
-        /// alone would flash "No project" over a chat the user had explicitly
-        /// filed, so we fall back to the group they picked on the way in.
+        /// Existing rows are authoritative, including explicitly ungrouped chats.
+        /// A first-turn placeholder already carries its selected project. Only a
+        /// pending session without a row falls back to the new-chat selection.
         /// </summary>
         public string DisplayedProjectGroupName
         {
@@ -369,9 +368,9 @@ namespace OmniKey.Windows
                 if (CanChangeSessionSetup)
                     return SelectedGroup?.GroupName ?? "No project";
 
-                var locked = ActiveSession?.GroupName;
-                if (!string.IsNullOrEmpty(locked))
-                    return locked!;
+                if (ActiveSession?.IsPinned == true) return "No project";
+
+                if (ActiveSession is { } session) return string.IsNullOrEmpty(session.GroupName) ? "No project" : session.GroupName;
 
                 return string.IsNullOrEmpty(SelectedGroup?.GroupName)
                     ? "No project"
@@ -549,18 +548,20 @@ namespace OmniKey.Windows
 
         private readonly HashSet<(string Session, string Field)> _pendingMetadata = new();
 
-        private async Task UpdateSessionMetadataAsync(AgentSessionInfo session, string? title, bool? isPinned)
+        internal async Task UpdateSessionMetadataAsync(AgentSessionInfo session, string? title, bool? isPinned, Func<string, string?, bool?, Task<AgentSessionInfo?>>? save = null)
         {
             var key = (session.Id, title is not null ? "title" : "pin");
             if (!_pendingMetadata.Add(key)) return;
             string oldTitle = session.Title; bool oldPinned = session.IsPinned;
+            string? oldGroup = session.GroupName, oldDescription = session.GroupDescription;
             if (title != null) session.Title = title;
             if (isPinned.HasValue) session.IsPinned = isPinned.Value;
+            if (isPinned == true) { session.GroupName = null; session.GroupDescription = null; }
             Sessions = Sessions.OrderByDescending(x => x.IsPinned).ThenByDescending(x => x.LastActiveAt).ToList();
             if (ActiveSessionId == session.Id && title != null) ActiveSessionTitle = title;
             NotifyStateChanged();
             AgentSessionInfo? updated;
-            try { updated = await AgentSessionService.UpdateSessionAsync(session.Id, title, isPinned); }
+            try { updated = await (save ?? AgentSessionService.UpdateSessionAsync)(session.Id, title, isPinned); }
             catch { updated = null; }
             RunOnUi(() =>
             {
@@ -573,13 +574,13 @@ namespace OmniKey.Windows
                         session.Title = oldTitle;
                         if (ActiveSessionId == session.Id) ActiveSessionTitle = oldTitle;
                     }
-                    if (isPinned.HasValue) session.IsPinned = oldPinned;
+                    if (isPinned.HasValue) { session.IsPinned = oldPinned; session.GroupName = oldGroup; session.GroupDescription = oldDescription; }
                     LastErrorMessage = "Chat details could not be saved.";
                 }
                 else
                 {
                     if (title is not null) session.Title = updated.Title;
-                    if (isPinned.HasValue) session.IsPinned = updated.IsPinned;
+                    if (isPinned.HasValue) { session.IsPinned = updated.IsPinned; session.GroupName = updated.IsPinned ? null : updated.GroupName; session.GroupDescription = updated.IsPinned ? null : updated.GroupDescription; }
                     if (ActiveSessionId == session.Id) ActiveSessionTitle = session.Title;
                 }
                 Sessions = Sessions.OrderByDescending(x => x.IsPinned).ThenByDescending(x => x.LastActiveAt).ToList();
@@ -599,6 +600,7 @@ namespace OmniKey.Windows
 
         public async Task SendCurrentInputAsync()
         {
+            if (IsUpdatingAgentModel) return;
             if (_resolvingSessionInstructions.Contains(sessionState(activeStateKey))) return;
             string text = InputText.Trim();
             if (text.Length == 0) return;

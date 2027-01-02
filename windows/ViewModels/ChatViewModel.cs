@@ -23,14 +23,13 @@ namespace OmniKey.Windows.ViewModels
     /// </summary>
     internal partial class ChatViewModel : ObservableObject
     {
-        private readonly ChatModel _model = ChatModel.Shared;
+        private readonly ChatModel _model;
         private readonly SynchronizationContext _ui;
         private bool _suppressSelectionFeedback;
         private bool _suppressDefaultTemplateFeedback;
         private bool _suppressSelectedGroupFeedback;
         private bool _suppressAgentModelFeedback;
-        private bool _isCheckingCliUpdate;
-        private DateTimeOffset? _lastCliUpdateCheckAt;
+
         private CancellationTokenSource? _gitHubDiscoveryCancellation;
         private string? _gitHubDiscoveryKey;
 
@@ -91,10 +90,6 @@ namespace OmniKey.Windows.ViewModels
         [ObservableProperty] private bool isSidebarCollapsed;
         [ObservableProperty] private bool isCustomAgentModelEditorOpen;
         [ObservableProperty] private string customAgentModelInput = string.Empty;
-        [ObservableProperty] private bool isCliUpdateAvailable;
-        [ObservableProperty] private string cliUpdateVersion = string.Empty;
-        [ObservableProperty] private bool isUpdatingCli;
-        [ObservableProperty] private string cliUpdateStatusMessage = string.Empty;
 
         /// <summary>
         /// Sentinel row injected at the top of <see cref="AvailableTaskTemplates"/>.
@@ -237,24 +232,6 @@ namespace OmniKey.Windows.ViewModels
         public bool CanApplyCustomAgentModel =>
             CanChangeAgentModel && !string.IsNullOrWhiteSpace(CustomAgentModelInput);
 
-        public string CliUpdateBannerTitle =>
-            IsUpdatingCli ? "Updating omnikey-cli" : "Update omnikey-cli";
-
-        public string CliUpdateBannerSubtitle
-        {
-            get
-            {
-                if (!string.IsNullOrWhiteSpace(CliUpdateStatusMessage))
-                    return CliUpdateStatusMessage;
-
-                return string.IsNullOrWhiteSpace(CliUpdateVersion)
-                    ? "New CLI version available"
-                    : $"Version {CliUpdateVersion}";
-            }
-        }
-
-        public bool CanUpdateCli => IsCliUpdateAvailable && !IsUpdatingCli;
-
         public string InputText
         {
             get => _model.InputText;
@@ -272,7 +249,7 @@ namespace OmniKey.Windows.ViewModels
             }
         }
 
-        public bool CanSend => !string.IsNullOrWhiteSpace(InputText);
+        public bool CanSend => !_model.IsUpdatingAgentModel && !string.IsNullOrWhiteSpace(InputText);
         public bool IsInputEmpty => string.IsNullOrWhiteSpace(InputText);
         public bool IsStopState => IsRunning && IsInputEmpty;
         public bool IsSteeringState => IsRunning && !IsInputEmpty;
@@ -396,8 +373,11 @@ namespace OmniKey.Windows.ViewModels
 
         public Brush ErrorBrush => (Brush)System.Windows.Application.Current.Resources["Nord.ErrorBrush"];
 
-        public ChatViewModel()
+        public ChatViewModel() : this(ChatModel.Shared) { }
+
+        internal ChatViewModel(ChatModel model)
         {
+            _model = model;
             _ui = SynchronizationContext.Current ?? new SynchronizationContext();
             _model.BindToCurrentThread();
             _model.StateChanged += OnModelStateChanged;
@@ -439,68 +419,7 @@ namespace OmniKey.Windows.ViewModels
             // Populate the composer's model pill. Mirrors macOS ChatView.onAppear
             // calling fetchAgentModelOptions().
             _model.FetchAgentModelOptions();
-            _ = CheckCliUpdateAsync();
-        }
 
-        [RelayCommand(CanExecute = nameof(CanUpdateCli))]
-        private async Task UpdateCliAsync()
-        {
-            if (IsUpdatingCli) return;
-
-            IsUpdatingCli = true;
-            CliUpdateStatusMessage = "Updating omnikey-cli...";
-
-            try
-            {
-                await SelfHostedBootstrap.InstallOrUpdateCliAsync();
-                int? port = SelfHostedBootstrap.ConfiguredDaemonPort();
-                CliUpdateVersion = string.Empty;
-                CliUpdateStatusMessage = port is int p
-                    ? $"Updated. Run as Administrator: omnikey daemon --port {p}"
-                    : "Updated. Finish self-hosted setup to start the daemon.";
-            }
-            catch (Exception ex)
-            {
-                CliUpdateStatusMessage = ex.Message;
-            }
-            finally
-            {
-                IsUpdatingCli = false;
-            }
-        }
-
-        private async Task CheckCliUpdateAsync(bool force = false)
-        {
-            if (_isCheckingCliUpdate || IsUpdatingCli) return;
-            if (!force &&
-                _lastCliUpdateCheckAt is DateTimeOffset last &&
-                DateTimeOffset.UtcNow - last < TimeSpan.FromSeconds(30))
-            {
-                return;
-            }
-
-            _isCheckingCliUpdate = true;
-            _lastCliUpdateCheckAt = DateTimeOffset.UtcNow;
-
-            try
-            {
-                CliUpdateStatus status = await SelfHostedBootstrap.CheckCliUpdateAsync();
-                _ui.Post(_ =>
-                {
-                    CliUpdateVersion = status.LatestVersion ?? string.Empty;
-                    IsCliUpdateAvailable = status.IsUpdateAvailable;
-                    if (status.IsUpdateAvailable)
-                        CliUpdateStatusMessage = string.Empty;
-                }, null);
-            }
-            catch
-            {
-                // Missing npm/network access should not interrupt chat.
-            }
-            finally
-            {
-                _isCheckingCliUpdate = false;
-            }
         }
 
         [RelayCommand]
@@ -655,30 +574,6 @@ namespace OmniKey.Windows.ViewModels
             OnPropertyChanged(nameof(CanApplyCustomAgentModel));
         }
 
-        partial void OnIsCliUpdateAvailableChanged(bool value)
-        {
-            UpdateCliCommand.NotifyCanExecuteChanged();
-            OnPropertyChanged(nameof(CanUpdateCli));
-        }
-
-        partial void OnCliUpdateVersionChanged(string value)
-        {
-            OnPropertyChanged(nameof(CliUpdateBannerSubtitle));
-        }
-
-        partial void OnIsUpdatingCliChanged(bool value)
-        {
-            UpdateCliCommand.NotifyCanExecuteChanged();
-            OnPropertyChanged(nameof(CanUpdateCli));
-            OnPropertyChanged(nameof(CliUpdateBannerTitle));
-            OnPropertyChanged(nameof(CliUpdateBannerSubtitle));
-        }
-
-        partial void OnCliUpdateStatusMessageChanged(string value)
-        {
-            OnPropertyChanged(nameof(CliUpdateBannerSubtitle));
-        }
-
         private void OnModelStateChanged(object? sender, EventArgs e) =>
             _ui.Post(_ => ProjectFromModel(), null);
 
@@ -792,6 +687,7 @@ namespace OmniKey.Windows.ViewModels
             OnPropertyChanged(nameof(InputText));
             OnPropertyChanged(nameof(HasError));
             OnPropertyChanged(nameof(CanSend));
+            SendCommand.NotifyCanExecuteChanged();
             OnPropertyChanged(nameof(IsInputEmpty));
             OnPropertyChanged(nameof(IsStopState));
             OnPropertyChanged(nameof(IsSteeringState));
@@ -943,7 +839,6 @@ namespace OmniKey.Windows.ViewModels
                 row.FinalAnswer.PropertyChanged -= OnBlockPropertyChanged;
         }
 
-
         /// <summary>Rehydrate previously-toggled expansion state onto the
         /// freshly-built row and wire up listeners so future user toggles
         /// are persisted. Without this the thinking panel snaps closed
@@ -993,7 +888,6 @@ namespace OmniKey.Windows.ViewModels
             if (sender is not ChatBlockRow block) return;
             _blockExpanded[block.Source.Id] = block.IsExpanded;
         }
-
 
         /// <summary>Mirror of <see cref="SyncTaskTemplates"/> for the
         /// project-group ComboBox. Always renders as [sentinel, ...groups];
@@ -1091,7 +985,9 @@ namespace OmniKey.Windows.ViewModels
         {
             var filter = (_model.SessionSearchQuery, _model.SelectedGroup?.GroupName);
             if (_sessionPageFilter != filter) { _sessionsVisibleByGroup.Clear(); _sessionPageFilter = filter; }
-            var page = visible;
+            var unique = visible.DistinctBy(session => session.Id).ToList();
+            var pinned = unique.Where(session => session.IsPinned).ToList();
+            var page = unique.Where(session => !session.IsPinned);
             foreach (var session in visible)
             {
                 session.IsRunning = _model.IsSessionRunning(session.Id);
@@ -1130,6 +1026,7 @@ namespace OmniKey.Windows.ViewModels
             // times a second, so its storyboard restarted before a single beat
             // could finish.
             var next = new List<object>(SessionRows.Count);
+            next.AddRange(pinned);
             foreach (var key in orderedKeys)
             {
                 var sessions = bucket[key];

@@ -10,6 +10,10 @@ const mocks = vi.hoisted(() => ({
   readNormalizedBlockContent: vi.fn(),
 }));
 
+vi.mock('../sqliteReliability', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../sqliteReliability')>()),
+  withTranscriptTransaction: (_db: unknown, work: any) => work({ LOCK: { UPDATE: 'UPDATE' } }),
+}));
 vi.mock('../authMiddleware', () => ({
   authMiddleware: vi.fn((_req: unknown, res: any, next: () => void) => {
     res.locals.subscription = { id: 'subscription-1' };
@@ -109,8 +113,16 @@ describe('agent session metadata routes', () => {
       .send({ title: '  New title  ' });
 
     expect(response.status).toBe(200);
-    expect(session.update).toHaveBeenCalledWith({ title: 'New title' });
-    expect(response.body).toEqual({ id: 'session-1', title: 'New title', isPinned: false });
+    expect(session.update).toHaveBeenCalledWith(
+      { title: 'New title' },
+      expect.objectContaining({ fields: ['title'] }),
+    );
+    expect(response.body).toMatchObject({
+      id: 'session-1',
+      title: 'New title',
+      isPinned: false,
+      groupName: null,
+    });
   });
 
   it.each(['', '   ', '\n\t'])('rejects an empty title (%j)', async (title) => {
@@ -138,15 +150,59 @@ describe('agent session metadata routes', () => {
     ).toBe(false);
   });
 
+  it('pinning clears membership and unpin restores it without exposing the snapshot', async () => {
+    const session = {
+      id: 'session-1',
+      title: 'Grouped chat',
+      isPinned: false,
+      groupName: 'Project',
+      pinnedGroupSnapshot: null as string | null,
+      groupDescription: 'Old project',
+      groupLocked: false,
+      groupDescriptionUpdatedAt: new Date(),
+      update: vi.fn(async (updates) => Object.assign(session, updates)),
+    };
+    mocks.findOne.mockResolvedValue(session);
+    await request(app()).patch('/api/agent/sessions/session-1').send({ isPinned: true });
+    expect(session).toMatchObject({
+      isPinned: true,
+      groupName: null,
+      groupDescription: null,
+      groupDescriptionUpdatedAt: null,
+      groupLocked: true,
+    });
+    expect(session.pinnedGroupSnapshot).toBeDefined();
+    mocks.findAll.mockResolvedValue([session]);
+    const reload = await request(app()).get('/api/agent/sessions');
+    expect(reload.body[0]).toMatchObject({ isPinned: true, groupName: null });
+    expect(reload.body[0]).not.toHaveProperty('pinnedGroupSnapshot');
+    const restored = await request(app())
+      .patch('/api/agent/sessions/session-1')
+      .send({ isPinned: false, title: 'Unpinned title' });
+    expect(restored.body).toMatchObject({
+      isPinned: false,
+      groupName: 'Project',
+      groupDescription: 'Old project',
+    });
+    expect(restored.body).not.toHaveProperty('pinnedGroupSnapshot');
+    expect(session).toMatchObject({
+      isPinned: false,
+      groupName: 'Project',
+      groupLocked: false,
+      pinnedGroupSnapshot: null,
+    });
+  });
   it('does not expose a session owned by another subscription', async () => {
     mocks.findOne.mockResolvedValue(null);
     const response = await request(app())
       .patch('/api/agent/sessions/missing')
       .send({ isPinned: true });
     expect(response.status).toBe(404);
-    expect(mocks.findOne).toHaveBeenCalledWith({
-      where: { id: 'missing', subscriptionId: 'subscription-1' },
-    });
+    expect(mocks.findOne).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'missing', subscriptionId: 'subscription-1' },
+      }),
+    );
   });
 
   it('searches legacy transcript text without a second session query or backfill write', async () => {
@@ -252,4 +308,23 @@ describe('agent session metadata routes', () => {
       attributes: ['id', 'transcriptRevision', 'historyJson'],
     });
   });
+  it.each(['private-invalid-json', ''])(
+    'reports corrupt snapshot conflict without changing state (%j)',
+    async (snapshot) => {
+      const session = {
+        id: 'session-1',
+        isPinned: true,
+        pinnedGroupSnapshot: snapshot,
+        update: vi.fn(),
+      };
+      mocks.findOne.mockResolvedValue(session);
+      const result = await request(app())
+        .patch('/api/agent/sessions/session-1')
+        .send({ isPinned: false });
+      expect(result.status).toBe(409);
+      expect(result.body.code).toBe('PIN_SNAPSHOT_INVALID');
+      expect(JSON.stringify(result.body)).not.toContain('private-invalid-json');
+      expect(session.update).not.toHaveBeenCalled();
+    },
+  );
 });

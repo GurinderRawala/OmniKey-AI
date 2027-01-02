@@ -120,6 +120,8 @@ namespace OmniKey.Windows
             }
         }
 
+        internal static AgentSessionInfo? ParseUpdatedSession(string json) => JsonSerializer.Deserialize<AgentSessionInfo>(json, JsonOptions);
+
         internal static async Task<AgentSessionInfo?> UpdateSessionAsync(string sessionId, string? title = null, bool? isPinned = null)
         {
             try
@@ -143,7 +145,7 @@ namespace OmniKey.Windows
                         continue;
                     }
                     if (!response.IsSuccessStatusCode) return null;
-                    return JsonSerializer.Deserialize<AgentSessionInfo>(await response.Content.ReadAsStringAsync(), JsonOptions);
+                    return ParseUpdatedSession(await response.Content.ReadAsStringAsync());
                 }
                 return null;
             }

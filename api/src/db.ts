@@ -50,6 +50,7 @@ interface ColumnMigration {
 }
 
 const COLUMN_MIGRATIONS: ColumnMigration[] = [
+  { table: 'agent_sessions', column: 'pinned_group_snapshot', definition: 'TEXT' },
   {
     table: 'subscription_task_templates',
     column: 'is_built_in',
@@ -383,6 +384,9 @@ export async function initDatabase(logger: Logger): Promise<void> {
       await sequelize.sync({ alter: true });
       logger.info('Database connection established and models synchronized (alter: true).');
     }
+
+    const { clearPinnedSessionGroups } = await import('./agent/clearPinnedSessionGroups');
+    await clearPinnedSessionGroups();
 
     const usageRecorder = await import('./usageRecorder');
     try {

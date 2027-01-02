@@ -1,6 +1,6 @@
 import { buildTranscript } from '../agent/agentServer/transcript';
 import type { AgentSendFn } from '../agent/types';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
   const log = {
@@ -2611,4 +2611,10 @@ describe('agent session persistence checkpoints', () => {
       );
     });
   });
+});
+
+// Windows cannot remove the isolated SQLite sandbox while this pool is open.
+afterAll(async () => {
+  const { sequelize } = await import('../db');
+  await sequelize.close();
 });

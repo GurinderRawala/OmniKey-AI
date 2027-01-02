@@ -83,9 +83,11 @@ OmniKey AI $APP_VERSION – Windows ($Runtime)
 
 What's new in $APP_VERSION
 --------------------------
-- Choose Coding Agent or Multi-Agent under Built-in Instructions in chat and the template editor.
-- Use the revised writing and SQL examples when creating a template.
-- For self-hosted setups, update the OmniKey CLI to 1.8.33 to get the built-in prompts.
+- Toggle the sidebar and see clearer Updates cards in dark mode.
+- Pinned sessions appear once outside their groups. Saved custom models are selected automatically.
+- Before pinning grouped sessions, make sure backend 1.8.36 or later is running. Older versions erase memberships on pin. Upgrading cannot recover them.
+- If self-hosted, upgrade and restart the backend only when idle.
+- Extract the website ZIP into a new folder. Save drafts, finish active work and exit the old desktop before launching OmniKeyAI.exe. Point Start Menu and Startup shortcuts to the new executable.
 
 Updates
 -------
@@ -114,11 +116,11 @@ Hotkeys
   Ctrl+G  Fix grammar of selected text
   Ctrl+T  Run custom task on selected text (@omniAgent supported)
 
-Auto-update
------------
-OmniKey AI checks for updates automatically at startup and via the tray menu
-"Check for Updates" item.  When a new version is available it will notify you
-and open the download page in your browser.
+Manual updates
+--------------
+Check the version at https://getomnikey.com/windows/update manually.
+For a newer release, use the download link above and follow the ZIP replacement
+steps under What's new.
 
 Uninstallation
 --------------

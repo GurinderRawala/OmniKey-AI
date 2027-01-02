@@ -850,29 +850,38 @@ final class ChatModel: ObservableObject {
 
     // MARK: - Session list
 
-    /// Fetch the current user's existing sessions.
+    private var sessionListRequest = UUID()
+
+    // All callers and response application are main-actor isolated. Each request
+    // keeps its own completion, including stale and failed reloads.
+    func beginSessionListRequest() -> UUID {
+        let request = UUID()
+        sessionListRequest = request
+        return request
+    }
+
+    func finishSessionListRequest(_ request: UUID, list: [AgentSessionInfo]?, completion: (@Sendable () -> Void)?) {
+        if request == sessionListRequest, let list { sessions = list }
+        completion?()
+    }
+
+    /// Fetch the current user's existing sessions; stale responses never replace a newer request.
     func refreshSessions(completion: (@Sendable () -> Void)? = nil) {
+        let generation = beginSessionListRequest()
         guard let token = authToken(), !token.isEmpty else {
-            completion?()
+            finishSessionListRequest(generation, list: nil, completion: completion)
             return
         }
         let url = APIClient.baseURL.appendingPathComponent("api/agent/sessions")
         var request = URLRequest(url: url)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
-        URLSession.shared.dataTask(with: request) { [weak self] data, _, _ in
-            guard let self, let data else {
-                DispatchQueue.main.async { completion?() }
-                return
-            }
-            let decoder = JSONDecoder()
-            if let list = try? decoder.decode([AgentSessionInfo].self, from: data) {
-                DispatchQueue.main.async {
-                    self.sessions = list
-                    completion?()
-                }
-            } else {
-                DispatchQueue.main.async { completion?() }
+        URLSession.shared.dataTask(with: request) { [weak self] data, response, _ in
+            let success = (response as? HTTPURLResponse).map { 200..<300 ~= $0.statusCode } ?? false
+            let list = success ? data.flatMap { try? JSONDecoder().decode([AgentSessionInfo].self, from: $0) } : nil
+            DispatchQueue.main.async {
+                guard let self else { completion?(); return }
+                self.finishSessionListRequest(generation, list: list, completion: completion)
             }
         }.resume()
     }
@@ -1530,7 +1539,11 @@ final class ChatModel: ObservableObject {
 
         URLSession.shared.dataTask(with: request) { [weak self] _, response, _ in
             let success = (response as? HTTPURLResponse).map { 200..<300 ~= $0.statusCode } ?? false
-            guard !success else { return }
+            if success {
+                // Membership may be cleared on pin or restored on unpin by the backend.
+                DispatchQueue.main.async { [weak self] in self?.refreshSessions() }
+                return
+            }
             DispatchQueue.main.async {
                 guard let self,
                       let currentIndex = self.sessions.firstIndex(where: { $0.id == session.id }),
