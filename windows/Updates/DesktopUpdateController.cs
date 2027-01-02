@@ -30,7 +30,7 @@ internal sealed class DesktopUpdateController
     public DesktopUpdateState State { get; private set; } = new(UpdatePhase.Unknown, "Updates have not been checked.");
     public event Action? Changed;
     public bool ApplyScheduled { get; private set; }
-    public void ReportMigrationError() => Set(State with { Message = "Could not open the migration download page. Open https://getomnikey.com/windows/download manually." });
+    public void ReportMigrationError() => Set(State with { Message = "Could not open the portable release page. Open https://github.com/GurinderRawala/OmniKey-AI/releases/tag/windows-v1.22.9 manually." });
 
     public DesktopUpdateController(IDesktopUpdateClient client, Func<Task<string?>> restartBlocker,
         Func<Task> prepareShutdown, Action exit)
@@ -47,7 +47,7 @@ internal sealed class DesktopUpdateController
         {
             if (!_client.IsInstalled)
             {
-                Set(new(UpdatePhase.MigrationRequired, "This portable copy needs a one-time installer migration for in-app updates. Your settings remain in your user profile."));
+                Set(new(UpdatePhase.MigrationRequired, "This portable ZIP is updated manually: download the new bundle, exit the desktop app from its tray menu, extract into a new folder, and launch it. Settings remain in your user profile. Installer-based updates are not published yet."));
                 return;
             }
             if (_client.PendingRelease is { } pending)

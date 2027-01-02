@@ -1,7 +1,8 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { sequelize } from '../db';
+import { sequelize, runSQLiteMigrations } from '../db';
 import { AgentSession } from '../models/agentSession';
 import { Subscription } from '../models/subscription';
+import { updateSessionMetadata } from '../agent/sessionPinning';
 import { clearPinnedSessionGroups } from '../agent/clearPinnedSessionGroups';
 afterAll(() => sequelize.close());
 describe('pinned membership SQLite persistence', () => {
@@ -43,17 +44,14 @@ describe('pinned membership SQLite persistence', () => {
       groupLocked: true,
     });
     expect((await AgentSession.findByPk('normal'))?.groupName).toBe('Project');
-    await reloaded!.update({ isPinned: false });
+    await updateSessionMetadata('legacy-pin', 'owner', { isPinned: false });
     expect(await AgentSession.findByPk('legacy-pin')).toMatchObject({
       isPinned: false,
-      groupName: null,
-      groupLocked: true,
+      groupName: 'Old group',
+      groupDescription: 'Old description',
+      groupLocked: false,
+      pinnedGroupSnapshot: null,
     });
-    const [count] = await AgentSession.update(
-      { groupName: 'Racing group' },
-      { where: { id: 'legacy-pin', isPinned: false, groupLocked: false } },
-    );
-    expect(count).toBe(0);
   });
   it.each(['before-read', 'between-read-and-write'])(
     'pin wins classification %s',
@@ -106,5 +104,128 @@ describe('pinned membership SQLite persistence', () => {
     await AgentSession.update({ groupName: 'Racing project' }, { where: { id } });
     await loaded.update({ isPinned: true, groupName: null, groupLocked: true });
     expect((await AgentSession.findByPk(id))!.groupName).toBe('Racing project');
+  });
+  it.each([false, true])(
+    'pin/reload/repeated-pin/unpin restores group and lock=%s',
+    async (locked) => {
+      const id = `restore-${locked}`;
+      const stamp = new Date('2026-12-01T00:00:00Z');
+      await AgentSession.create({
+        id,
+        subscriptionId: 'owner',
+        title: 'Restore',
+        groupName: 'Saved group',
+        groupDescription: 'Saved description',
+        groupDescriptionUpdatedAt: stamp,
+        groupLocked: locked,
+      });
+      await updateSessionMetadata(id, 'owner', { isPinned: true });
+      const pinned = await AgentSession.findByPk(id);
+      expect(pinned).toMatchObject({
+        isPinned: true,
+        groupName: null,
+        groupDescription: null,
+        groupLocked: true,
+      });
+      const snapshot = pinned!.pinnedGroupSnapshot;
+      await updateSessionMetadata(id, 'owner', { isPinned: true });
+      await clearPinnedSessionGroups();
+      expect((await AgentSession.findByPk(id))!.pinnedGroupSnapshot).toBe(snapshot);
+      expect(await updateSessionMetadata(id, 'other-owner', { isPinned: false })).toBeNull();
+      await updateSessionMetadata(id, 'owner', { isPinned: false, title: 'Still preserved' });
+      expect(await AgentSession.findByPk(id)).toMatchObject({
+        isPinned: false,
+        title: 'Still preserved',
+        groupName: 'Saved group',
+        groupDescription: 'Saved description',
+        groupDescriptionUpdatedAt: stamp,
+        groupLocked: locked,
+        pinnedGroupSnapshot: null,
+      });
+      await updateSessionMetadata(id, 'owner', { isPinned: false });
+      expect((await AgentSession.findByPk(id))!.groupName).toBe('Saved group');
+    },
+  );
+  it('ungrouped pins restore unlocked empty state while irrecoverable old pins remain explicit', async () => {
+    await AgentSession.create({
+      id: 'empty-pin',
+      subscriptionId: 'owner',
+      title: 'Empty',
+      groupLocked: false,
+    });
+    await updateSessionMetadata('empty-pin', 'owner', { isPinned: true });
+    await updateSessionMetadata('empty-pin', 'owner', { isPinned: false });
+    expect(await AgentSession.findByPk('empty-pin')).toMatchObject({
+      isPinned: false,
+      groupName: null,
+      groupLocked: false,
+    });
+    await AgentSession.create({
+      id: 'lost-pin',
+      subscriptionId: 'owner',
+      title: 'Lost',
+      isPinned: true,
+      groupLocked: true,
+    });
+    await updateSessionMetadata('lost-pin', 'owner', { isPinned: false });
+    expect(await AgentSession.findByPk('lost-pin')).toMatchObject({
+      isPinned: false,
+      groupName: null,
+      groupLocked: true,
+    });
+  });
+  it('rolls back corrupt snapshots without losing the pin', async () => {
+    await AgentSession.create({
+      id: 'corrupt',
+      subscriptionId: 'owner',
+      title: 'Corrupt',
+      isPinned: true,
+      groupLocked: true,
+      pinnedGroupSnapshot: 'not-json',
+    });
+    await expect(updateSessionMetadata('corrupt', 'owner', { isPinned: false })).rejects.toThrow();
+    expect(await AgentSession.findByPk('corrupt')).toMatchObject({
+      isPinned: true,
+      pinnedGroupSnapshot: 'not-json',
+    });
+  });
+  it('serializes concurrent repeated pins without overwriting the original membership', async () => {
+    await AgentSession.create({
+      id: 'concurrent',
+      subscriptionId: 'owner',
+      title: 'Concurrent',
+      groupName: 'Saved',
+      groupLocked: true,
+    });
+    await Promise.all([
+      updateSessionMetadata('concurrent', 'owner', { isPinned: true }),
+      updateSessionMetadata('concurrent', 'owner', { isPinned: true }),
+    ]);
+    await updateSessionMetadata('concurrent', 'owner', { isPinned: false });
+    expect(await AgentSession.findByPk('concurrent')).toMatchObject({
+      isPinned: false,
+      groupName: 'Saved',
+      groupLocked: true,
+    });
+  });
+  it('adds snapshot column idempotently on an existing SQLite table without changing rows', async () => {
+    await sequelize.getQueryInterface().removeColumn('agent_sessions', 'pinned_group_snapshot');
+    for (const table of [
+      'subscription_task_templates',
+      'subscription_usages',
+      'agent_settings',
+      'agent_transcript_messages',
+    ])
+      await sequelize.query(`CREATE TABLE IF NOT EXISTS ${table} (id TEXT PRIMARY KEY)`);
+    const log = { info: () => {}, error: () => {}, warn: () => {} } as any;
+    await runSQLiteMigrations(log);
+    await runSQLiteMigrations(log);
+    const columns = await sequelize.getQueryInterface().describeTable('agent_sessions');
+    expect(columns.pinned_group_snapshot).toBeDefined();
+    expect(await AgentSession.findByPk('normal')).toMatchObject({
+      title: 'Normal',
+      groupName: 'Project',
+      pinnedGroupSnapshot: null,
+    });
   });
 });

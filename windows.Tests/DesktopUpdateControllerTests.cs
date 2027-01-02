@@ -35,13 +35,15 @@ public sealed class DesktopUpdateControllerTests
     }
 
     [Fact]
-    public async Task PortableRequiresExplicitMigrationAndDoesNotCheckFeed()
+    public async Task PortableRequiresManualReplacementAndDoesNotCheckFeed()
     {
         var client = new Client { IsInstalled = false };
         var controller = Create(client);
         await controller.CheckAsync();
         Assert.Equal(UpdatePhase.MigrationRequired, controller.State.Phase);
         Assert.Equal(0, client.Checks);
+        Assert.Contains("updated manually", controller.State.Message);
+        Assert.Contains("not published yet", controller.State.Message);
         await controller.DownloadAsync(); await controller.RestartAsync();
         Assert.Equal(0, client.Downloads); Assert.Equal(0, client.Applies);
     }

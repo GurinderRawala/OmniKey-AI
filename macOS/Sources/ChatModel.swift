@@ -1530,7 +1530,11 @@ final class ChatModel: ObservableObject {
 
         URLSession.shared.dataTask(with: request) { [weak self] _, response, _ in
             let success = (response as? HTTPURLResponse).map { 200..<300 ~= $0.statusCode } ?? false
-            guard !success else { return }
+            if success {
+                // Membership may be cleared on pin or restored on unpin by the backend.
+                DispatchQueue.main.async { [weak self] in self?.refreshSessions() }
+                return
+            }
             DispatchQueue.main.async {
                 guard let self,
                       let currentIndex = self.sessions.firstIndex(where: { $0.id == session.id }),

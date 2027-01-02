@@ -30,6 +30,12 @@
             Title=""
             ShowMaximize="True"
             ShowMinimize="True">
+            <ui:TitleBar.Icon>
+                <ui:ImageIcon x:Name="TitleBarOmniKeyIcon" Width="16" Height="16" VerticalAlignment="Center"
+                              Source="pack://application:,,,/OmniKey.Windows;component/app.ico"
+                              RenderOptions.BitmapScalingMode="HighQuality"
+                              AutomationProperties.Name="OmniKey" />
+            </ui:TitleBar.Icon>
             <ui:TitleBar.Header>
                 <!-- Custom pane toggle in the title bar so we get a proper
                      "panel" glyph instead of the framework's hamburger. -->
@@ -52,12 +58,6 @@
             IsPaneToggleVisible="False"
             OpenPaneLength="240"
             PaneDisplayMode="Left">
-            <ui:NavigationView.PaneHeader>
-                <Image x:Name="SidebarOmniKeyIcon" Width="32" Height="32" Margin="16,12,0,16"
-                       HorizontalAlignment="Left" Stretch="Uniform"
-                       Source="pack://application:,,,/OmniKey.Windows;component/app.ico"
-                       AutomationProperties.Name="OmniKey" ToolTip="OmniKey" />
-            </ui:NavigationView.PaneHeader>
             <ui:NavigationView.MenuItems>
                 <ui:NavigationViewItem
                     Content="Agent Chat"

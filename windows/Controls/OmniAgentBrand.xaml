@@ -3,12 +3,12 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  IsHitTestVisible="False" Focusable="False" AutomationProperties.Name="Omni Agent">
  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-  <Viewbox Width="20" Height="20" Margin="0,0,9,0">
-   <Canvas Width="40" Height="40">
+  <Viewbox Width="16" Height="16" Margin="0,0,9,0">
+   <Grid Width="48" Height="48"><Canvas Width="40" Height="40" Margin="4">
     <Path Stroke="{DynamicResource Nord.AccentBlueBrush}" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 27,7 C 15,0 2,9 4,22 C 6,34 20,39 29,31"/>
     <Path Stroke="{DynamicResource Nord.AccentPurpleBrush}" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 12,11 C 3,20 14,35 25,29 C 31,26 32,20 29,16"/>
     <Path Fill="{DynamicResource Nord.AccentBlueBrush}" Data="M 31,1 L 33,7 L 39,9 L 33,11 L 31,17 L 29,11 L 23,9 L 29,7 Z"/>
-   </Canvas>
+   </Canvas></Grid>
   </Viewbox>
   <TextBlock VerticalAlignment="Center" FontFamily="{DynamicResource OK.FontFamily}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource Nord.PrimaryTextBrush}"><Run Text="Omni Agent"/></TextBlock>
  </StackPanel>

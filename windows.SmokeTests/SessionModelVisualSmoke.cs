@@ -57,6 +57,9 @@ internal static partial class Program
         if(metadataSession.IsPinned || metadataSession.GroupName!="Original project" || metadataSession.GroupDescription!="Original description")throw new Exception("Failed pin did not restore group membership.");
         model.UpdateSessionMetadataAsync(metadataSession,null,true,(_,_,_)=>Task.FromResult<AgentSessionInfo?>(new AgentSessionInfo {Id="metadata",Title="Durable pin",IsPinned=true})).GetAwaiter().GetResult();
         if(!metadataSession.IsPinned || metadataSession.GroupName is not null || metadataSession.GroupDescription is not null)throw new Exception("Successful pin retained membership.");
+        var restoredResponse = AgentSessionService.ParseUpdatedSession("{\"id\":\"metadata\",\"title\":\"Durable pin\",\"isPinned\":false,\"groupName\":\"Original project\",\"groupDescription\":\"Original description\"}");
+        model.UpdateSessionMetadataAsync(metadataSession,null,false,(_,_,_)=>Task.FromResult(restoredResponse)).GetAwaiter().GetResult();
+        if(metadataSession.IsPinned || metadataSession.GroupName!="Original project" || metadataSession.GroupDescription!="Original description")throw new Exception("Unpin did not parse/adopt restored server membership.");
         model.Sessions.Remove(metadataSession);
         string original=model.ActiveAgentModel;
         var pending=new TaskCompletionSource<AIProviderMutationResponse>();

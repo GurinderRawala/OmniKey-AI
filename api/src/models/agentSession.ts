@@ -17,6 +17,7 @@ export interface AgentSessionAttributes {
   totalTokensUsed: number;
   lastPromptTokens: number;
   lastContextWindowSize?: number | null;
+  pinnedGroupSnapshot?: string | null;
   groupName?: string | null;
   groupDescription?: string | null;
   groupDescriptionUpdatedAt?: Date | null;
@@ -55,6 +56,7 @@ interface AgentSessionCreationAttributes extends Optional<
   | 'completionTokensUsed'
   | 'totalTokensUsed'
   | 'lastPromptTokens'
+  | 'pinnedGroupSnapshot'
   | 'groupName'
   | 'groupDescription'
   | 'groupDescriptionUpdatedAt'
@@ -87,6 +89,7 @@ export class AgentSession
   public totalTokensUsed!: number;
   public lastPromptTokens!: number;
   public lastContextWindowSize?: number | null;
+  public pinnedGroupSnapshot?: string | null;
   public groupName?: string | null;
   public groupDescription?: string | null;
   public groupDescriptionUpdatedAt?: Date | null;
@@ -181,6 +184,7 @@ AgentSession.init(
       allowNull: true,
       field: 'last_context_window_size',
     },
+    pinnedGroupSnapshot: { type: DataTypes.TEXT, allowNull: true, field: 'pinned_group_snapshot' },
     groupName: {
       type: DataTypes.STRING,
       allowNull: true,

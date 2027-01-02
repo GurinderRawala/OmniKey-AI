@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { Op } from 'sequelize';
 import { config } from '../../config';
 import { AgentSession } from '../../models/agentSession';
+import { updateSessionMetadata, InvalidPinnedSnapshotError } from '../sessionPinning';
 import { authMiddleware, AuthLocals } from '../../authMiddleware';
 import { getContextWindowSize } from '../../ai-client';
 import {
@@ -276,10 +277,6 @@ export function createAgentRouter(): express.Router {
     const updates: {
       title?: string;
       isPinned?: boolean;
-      groupName?: null;
-      groupDescription?: null;
-      groupDescriptionUpdatedAt?: null;
-      groupLocked?: boolean;
     } = {};
     if (Object.prototype.hasOwnProperty.call(req.body, 'title')) {
       if (typeof req.body.title !== 'string') {
@@ -299,14 +296,6 @@ export function createAgentRouter(): express.Router {
         return;
       }
       updates.isPinned = req.body.isPinned;
-      if (req.body.isPinned) {
-        Object.assign(updates, {
-          groupName: null,
-          groupDescription: null,
-          groupDescriptionUpdatedAt: null,
-          groupLocked: true,
-        });
-      }
     }
     if (Object.keys(updates).length === 0) {
       res.status(400).json({ error: 'No supported fields provided' });
@@ -314,16 +303,32 @@ export function createAgentRouter(): express.Router {
     }
 
     try {
-      const session = await AgentSession.findOne({
-        where: { id: sessionId, subscriptionId: subscription.id },
-      });
+      const session = await updateSessionMetadata(sessionId, subscription.id, updates);
       if (!session) {
         res.status(404).json({ error: 'Session not found' });
         return;
       }
-      await session.update(updates, { fields: Object.keys(updates) as (keyof typeof updates)[] });
-      res.json({ id: session.id, title: session.title, isPinned: session.isPinned });
+      res.json({
+        id: session.id,
+        title: session.title,
+        isPinned: session.isPinned,
+        groupName: session.groupName ?? null,
+        groupDescription: session.groupDescription ?? null,
+      });
     } catch (err) {
+      if (err instanceof InvalidPinnedSnapshotError) {
+        log.error('Invalid pinned membership snapshot; restore from backup before retrying', {
+          sessionId,
+        });
+        res
+          .status(409)
+          .json({
+            code: 'PIN_SNAPSHOT_INVALID',
+            error:
+              'Saved group information is invalid. No session state changed. Restore this session metadata from a database backup before retrying.',
+          });
+        return;
+      }
       log.error('Failed to update agent session', { sessionId, error: err });
       res.status(500).json({ error: 'Internal server error' });
     }
