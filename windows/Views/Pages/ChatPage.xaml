@@ -239,7 +239,7 @@
                     Background="{StaticResource Nord.CodeBackgroundBrush}"
                     BorderBrush="{StaticResource Nord.BorderBrush}"
                     BorderThickness="1"
-                    CornerRadius="10"
+                    CornerRadius="6"
                     Visibility="{Binding IsExpanded, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                                   PreviewMouseWheel="OnInnerScrollableMouseWheel">
