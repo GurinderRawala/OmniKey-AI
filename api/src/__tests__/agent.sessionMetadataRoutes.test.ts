@@ -308,20 +308,23 @@ describe('agent session metadata routes', () => {
       attributes: ['id', 'transcriptRevision', 'historyJson'],
     });
   });
-  it('reports corrupt snapshot conflict without changing the pin or returning private data', async () => {
-    const session = {
-      id: 'session-1',
-      isPinned: true,
-      pinnedGroupSnapshot: 'private-invalid-json',
-      update: vi.fn(),
-    };
-    mocks.findOne.mockResolvedValue(session);
-    const result = await request(app())
-      .patch('/api/agent/sessions/session-1')
-      .send({ isPinned: false });
-    expect(result.status).toBe(409);
-    expect(result.body.code).toBe('PIN_SNAPSHOT_INVALID');
-    expect(JSON.stringify(result.body)).not.toContain('private-invalid-json');
-    expect(session.update).not.toHaveBeenCalled();
-  });
+  it.each(['private-invalid-json', ''])(
+    'reports corrupt snapshot conflict without changing state (%j)',
+    async (snapshot) => {
+      const session = {
+        id: 'session-1',
+        isPinned: true,
+        pinnedGroupSnapshot: snapshot,
+        update: vi.fn(),
+      };
+      mocks.findOne.mockResolvedValue(session);
+      const result = await request(app())
+        .patch('/api/agent/sessions/session-1')
+        .send({ isPinned: false });
+      expect(result.status).toBe(409);
+      expect(result.body.code).toBe('PIN_SNAPSHOT_INVALID');
+      expect(JSON.stringify(result.body)).not.toContain('private-invalid-json');
+      expect(session.update).not.toHaveBeenCalled();
+    },
+  );
 });

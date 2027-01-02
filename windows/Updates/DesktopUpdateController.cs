@@ -22,6 +22,7 @@ internal interface IDesktopUpdateClient
 /// Callers marshal Changed onto their UI dispatcher. Errors never mean "up to date".</summary>
 internal sealed class DesktopUpdateController
 {
+    internal const string PortableReleasesUrl = "https://github.com/GurinderRawala/OmniKey-AI/releases?q=windows-v";
     private readonly IDesktopUpdateClient _client;
     private readonly SemaphoreSlim _operation = new(1, 1);
     private readonly Func<Task<string?>> _restartBlocker;
@@ -30,7 +31,7 @@ internal sealed class DesktopUpdateController
     public DesktopUpdateState State { get; private set; } = new(UpdatePhase.Unknown, "Updates have not been checked.");
     public event Action? Changed;
     public bool ApplyScheduled { get; private set; }
-    public void ReportMigrationError() => Set(State with { Message = "Could not open the portable release page. Open https://github.com/GurinderRawala/OmniKey-AI/releases/tag/windows-v1.22.9 manually." });
+    public void ReportMigrationError() => Set(State with { Message = $"Could not open the Windows releases page. Open {PortableReleasesUrl} manually." });
 
     public DesktopUpdateController(IDesktopUpdateClient client, Func<Task<string?>> restartBlocker,
         Func<Task> prepareShutdown, Action exit)
@@ -47,7 +48,7 @@ internal sealed class DesktopUpdateController
         {
             if (!_client.IsInstalled)
             {
-                Set(new(UpdatePhase.MigrationRequired, "This portable ZIP is updated manually: download the new bundle, exit the desktop app from its tray menu, extract into a new folder, and launch it. Settings remain in your user profile. Installer-based updates are not published yet."));
+                Set(new(UpdatePhase.MigrationRequired, "This portable ZIP is updated manually: download the new bundle, send or save drafts and finish active work, then exit the desktop app from its tray menu. Extract into a new folder, launch OmniKey AI.exe, and update your Start Menu and Startup shortcuts to that new launcher. Settings remain in your user profile. Installer-based updates are not published yet."));
                 return;
             }
             if (_client.PendingRelease is { } pending)

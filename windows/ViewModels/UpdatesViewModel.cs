@@ -150,7 +150,7 @@ internal partial class UpdatesViewModel : ObservableObject
     {
         if (_desktop.State.Phase == Updates.UpdatePhase.MigrationRequired)
         {
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/GurinderRawala/OmniKey-AI/releases/tag/windows-v1.22.9") { UseShellExecute = true }); }
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Updates.DesktopUpdateController.PortableReleasesUrl) { UseShellExecute = true }); }
             catch { _desktop.ReportMigrationError(); }
             return;
         }

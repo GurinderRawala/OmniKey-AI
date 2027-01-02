@@ -36,4 +36,4 @@ Verification observed:
 SHA256 of the signed portable ZIP:
 3029DA912D0A90833A3F2A6894E6274C578F94D25F28FBE81CDB850C8A52EE53
 
-Final user-requested placement: original app.ico at20px in TitleBar.Icon, no icon in NavigationView.PaneHeader; Omni Agent vector wordmark remains unchanged. Rendered pane-open and pane-closed tests pass, including ancestor clipping bounds and256px resource frame checks.
+Final user-requested placement: original app.ico at 16px in TitleBar.Icon, no icon in NavigationView.PaneHeader; Omni Agent mark is 20px with internal padding; wordmark text remains unchanged. Rendered pane-open and pane-closed tests pass, including ancestor clipping bounds.

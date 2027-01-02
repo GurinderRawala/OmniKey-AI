@@ -16,7 +16,7 @@ export function pinMembershipChanges(
   if (pinned) {
     // Repeated pins must never overwrite the original snapshot with cleared fields.
     const snapshot =
-      session.isPinned && session.pinnedGroupSnapshot
+      session.isPinned && session.pinnedGroupSnapshot != null
         ? session.pinnedGroupSnapshot
         : JSON.stringify({
             groupName: session.groupName ?? null,
@@ -35,7 +35,7 @@ export function pinMembershipChanges(
   }
   if (!session.isPinned) return { isPinned: false };
   // Old releases erased memberships. Do not guess a group or auto-classify them.
-  if (!session.pinnedGroupSnapshot) return { isPinned: false, pinnedGroupSnapshot: null };
+  if (session.pinnedGroupSnapshot == null) return { isPinned: false, pinnedGroupSnapshot: null };
   let saved;
   try {
     saved = JSON.parse(session.pinnedGroupSnapshot);

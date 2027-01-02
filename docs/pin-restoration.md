@@ -29,4 +29,4 @@ passed, 3 skipped; CLI tests passed. API type check and rendered Windows smoke
 passed. These results do not certify the portable bundle built earlier in this
 session; it predates this fix and must not be released as the corrected build.
 
-Independent read-only Claude review confirmed transaction, snapshot and migration logic. Follow-up fixes add explicit409 PIN_SNAPSHOT_INVALID without state changes and exercise Windows production JSON deserialization before applying restored membership. Final457 Windows units and rendered smoke passed. macOS and PostgreSQL execution not run locally (Windows host); macOS CI remains required. Earlier signed artifacts remain superseded.
+Independent read-only Claude review confirmed transaction, snapshot and migration logic. Follow-up fixes add explicit 409 PIN_SNAPSHOT_INVALID without state changes and exercise Windows production JSON deserialization before applying restored membership. Final 457 Windows units and rendered smoke passed. macOS and PostgreSQL execution not run locally (Windows host); macOS CI remains required. Earlier signed artifacts remain superseded.

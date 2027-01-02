@@ -43,6 +43,12 @@ public sealed class DesktopUpdateControllerTests
         Assert.Equal(UpdatePhase.MigrationRequired, controller.State.Phase);
         Assert.Equal(0, client.Checks);
         Assert.Contains("updated manually", controller.State.Message);
+        Assert.Contains("send or save drafts and finish active work", controller.State.Message);
+        Assert.Contains("Start Menu and Startup shortcuts", controller.State.Message);
+        Assert.DoesNotContain("1.22.9", DesktopUpdateController.PortableReleasesUrl);
+        controller.ReportMigrationError();
+        Assert.Contains(DesktopUpdateController.PortableReleasesUrl, controller.State.Message);
+        await controller.CheckAsync();
         Assert.Contains("not published yet", controller.State.Message);
         await controller.DownloadAsync(); await controller.RestartAsync();
         Assert.Equal(0, client.Downloads); Assert.Equal(0, client.Applies);
