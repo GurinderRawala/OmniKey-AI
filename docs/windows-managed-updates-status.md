@@ -1,4 +1,21 @@
-# Windows managed updates — implementation status (not released)
+# Windows managed updates
+
+Windows 1.22.11 introduces the signed per-user desktop channel. Install from
+[Windows Setup](https://getomnikey.com/windows/installer). Save drafts and exit
+the ZIP app from the tray first. Use the Start Menu entry and replace shortcuts
+to old copies. In Updates, choose automatic download and restart or install each
+release manually. The desktop checks on launch and every four hours. The daemon
+has a separate lifecycle and the desktop never upgrades it automatically.
+
+Setup uses %LOCALAPPDATA%\OmniKeyDesktop. The separate OmniKeyAI directory holds
+update preferences and must stay outside the installation root. The legacy
+/windows/download route remains a flat ZIP for scripts/install.ps1. See
+[the release runbook](../scripts/release.md) for the feed and rollback procedure.
+
+## Historical 1.22.9 candidate notes
+
+The remainder records the earlier PR 148 investigation and its original gates.
+It predates both the 1.22.9 portable release and the managed desktop channel.
 
 This branch is a partial implementation. **Do not merge or publish it yet.**
 Windows 1.22.9 is staged as an unpublished local candidate; production remains unchanged.

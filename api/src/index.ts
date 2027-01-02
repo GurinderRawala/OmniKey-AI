@@ -1,6 +1,7 @@
 import express from 'express';
 import { createRuntimeRouter } from './runtimeRoutes';
 import { canonicalDomainRedirect } from './canonicalDomain';
+import { windowsUpdates, WIN_VERSION } from './windowsUpdates';
 import { countCompletedDownload } from './downloadCounting';
 import cors from 'cors';
 import compression from 'compression';
@@ -220,7 +221,7 @@ app.get('/macos/appcast', (req, res) => {
 // ── Windows distribution endpoints ───────────────────────────────────────────
 // These should match the values in windows/OmniKey.Windows.csproj
 // <Version> and windows/build_release_zip.ps1 $APP_VERSION.
-const WIN_VERSION = '1.22.9';
+app.use('/windows', windowsUpdates);
 const WIN_ZIP_FILENAME = 'OmniKeyAI-windows-win-x64.zip';
 const WIN_ZIP_PATH = path.join(process.cwd(), 'windows', WIN_ZIP_FILENAME);
 
@@ -274,15 +275,15 @@ app.get('/windows/update', (req, res) => {
   res.json({
     version: WIN_VERSION,
     downloadUrl: `${baseUrl}/windows/download`,
+    installerUrl: 'https://getomnikey.com/windows/installer',
     fileSize,
     releaseNotes: [
       `What's new in ${WIN_VERSION}`,
       ``,
-      `- Toggle the sidebar and see clearer Updates cards in dark mode.`,
-      `- Pinned sessions appear once outside their groups. Saved custom models are selected automatically.`,
-      `- Before pinning grouped sessions, make sure backend 1.8.36 or later is running. Older versions erase memberships on pin. Upgrading cannot recover them.`,
-      `- If self-hosted, upgrade and restart the backend only when idle.`,
-      `- Extract the website ZIP into a new folder. Save drafts, finish active work and exit the old desktop before launching OmniKeyAI.exe. Point Start Menu and Startup shortcuts to the new executable.`,
+      'Download the signed installer at https://getomnikey.com/windows/installer to enable managed updates.',
+      'Save drafts, finish work and exit the portable app from the tray before running Setup. Replace old shortcuts.',
+      'Open Updates in the installed app to enable automatic Windows updates. The ZIP remains manual.',
+      'The desktop updater leaves your backend running.',
     ].join('\n'),
   });
 });

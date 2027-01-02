@@ -15,6 +15,7 @@ internal interface IDesktopUpdateClient
     DesktopRelease? PendingRelease { get; }
     Task<DesktopRelease?> CheckAsync(CancellationToken cancellationToken);
     Task DownloadAsync(DesktopRelease release, IProgress<int> progress, CancellationToken cancellationToken);
+    Task VerifyPendingAsync(DesktopRelease release);
     void ScheduleApplyAndRestart();
 }
 
@@ -22,7 +23,7 @@ internal interface IDesktopUpdateClient
 /// Callers marshal Changed onto their UI dispatcher. Errors never mean "up to date".</summary>
 internal sealed class DesktopUpdateController
 {
-    internal const string PortableReleasesUrl = "https://github.com/GurinderRawala/OmniKey-AI/releases?q=windows-v";
+    internal const string InstallerUrl = "https://getomnikey.com/windows/installer";
     private readonly IDesktopUpdateClient _client;
     private readonly SemaphoreSlim _operation = new(1, 1);
     private readonly Func<Task<string?>> _restartBlocker;
@@ -31,7 +32,7 @@ internal sealed class DesktopUpdateController
     public DesktopUpdateState State { get; private set; } = new(UpdatePhase.Unknown, "Updates have not been checked.");
     public event Action? Changed;
     public bool ApplyScheduled { get; private set; }
-    public void ReportMigrationError() => Set(State with { Message = $"Could not open the Windows releases page. Open {PortableReleasesUrl} manually." });
+    public void ReportMigrationError() => Set(State with { Message = $"Could not open the installer download. Open {InstallerUrl} manually." });
 
     public DesktopUpdateController(IDesktopUpdateClient client, Func<Task<string?>> restartBlocker,
         Func<Task> prepareShutdown, Action exit)
@@ -48,7 +49,7 @@ internal sealed class DesktopUpdateController
         {
             if (!_client.IsInstalled)
             {
-                Set(new(UpdatePhase.MigrationRequired, "This portable ZIP is updated manually: download the new bundle, send or save drafts and finish active work, then exit the desktop app from its tray menu. Extract into a new folder, launch OmniKey AI.exe, and update your Start Menu and Startup shortcuts to that new launcher. Settings remain in your user profile. Installer-based updates are not published yet."));
+                Set(new(UpdatePhase.MigrationRequired, "This portable copy is updated manually. For automatic updates, download the signed installer, send or save drafts and finish active work, then exit the app from its tray menu. Run Setup, replace old Start Menu and Startup shortcuts, and enable automatic Windows updates in the installed app. Your settings stay in your profile."));
                 return;
             }
             if (_client.PendingRelease is { } pending)
@@ -82,7 +83,7 @@ internal sealed class DesktopUpdateController
         finally { _operation.Release(); }
     }
 
-    public async Task<RestartOutcome> RestartAsync()
+    public async Task<RestartOutcome> RestartAsync(Func<bool>? stillRequested = null)
     {
         if (ApplyScheduled) return RestartOutcome.Scheduled;
         if (!await _operation.WaitAsync(0)) return RestartOutcome.Deferred;
@@ -92,11 +93,23 @@ internal sealed class DesktopUpdateController
             if (State.Phase != UpdatePhase.Ready) return RestartOutcome.Deferred;
             var blocker = await _restartBlocker();
             if (blocker is not null) { Set(State with { Message = "Restart pending: " + blocker }); return RestartOutcome.Deferred; }
+            try { await _client.VerifyPendingAsync(release!); }
+            catch (Exception ex)
+            {
+                Set(new(UpdatePhase.Failed, "Could not verify the downloaded update. Check for updates again. " + SafeError(ex), release));
+                return RestartOutcome.LaunchFailed;
+            }
+            // Verification can take long enough for a new draft or dialog to appear.
+            blocker = await _restartBlocker();
+            if (blocker is not null) { Set(State with { Message = "Restart pending: " + blocker }); return RestartOutcome.Deferred; }
+            if (stillRequested?.Invoke() == false) return RestartOutcome.Deferred;
             // State is saved BEFORE starting Update.exe's bounded exit wait. Never touch the daemon.
             await _prepareShutdown();
             // Recheck after any asynchronous state save to close the active-work race.
             blocker = await _restartBlocker();
             if (blocker is not null) { Set(State with { Message = "Restart pending: " + blocker }); return RestartOutcome.Deferred; }
+            // A user may have disabled automatic restarts while the package was being verified.
+            if (stillRequested?.Invoke() == false) return RestartOutcome.Deferred;
             _client.ScheduleApplyAndRestart(); // If updater launch fails, keep the current app alive.
             ApplyScheduled = true;
             Set(new(UpdatePhase.Applying, "Restarting to apply the Windows update…", release, 100));

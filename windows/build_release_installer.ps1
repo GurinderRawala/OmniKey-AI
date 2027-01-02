@@ -70,7 +70,7 @@ if ($PreviousReleaseDirectory) {
 $publishArgs = @('publish', "$PSScriptRoot/OmniKey.Windows.csproj", '-c', 'Release', '-r', 'win-x64', '--self-contained', 'true', '-p:PublishSingleFile=false', '-o', $publish)
 & dotnet @publishArgs
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)." }
-$packArgs = @('pack', '--packId', 'OmniKeyAI', '--packVersion', $version, '--packDir', $publish, '--mainExe', 'OmniKey.Windows.exe', '--packTitle', 'OmniKey AI', '--packAuthors', 'OmniKey AI', '--runtime', 'win-x64', '--channel', 'win', '--outputDir', $releases, '--icon', "$PSScriptRoot/app.ico", '--shortcuts', 'StartMenuRoot', '--instLocation', 'PerUser') + $signArgs
+$packArgs = @('pack', '--packId', 'OmniKeyDesktop', '--packVersion', $version, '--packDir', $publish, '--mainExe', 'OmniKey.Windows.exe', '--packTitle', 'OmniKey AI', '--packAuthors', 'OmniKey AI', '--runtime', 'win-x64', '--channel', 'win', '--outputDir', $releases, '--icon', "$PSScriptRoot/app.ico", '--shortcuts', 'StartMenuRoot', '--instLocation', 'PerUser') + $signArgs
 if ($ReleaseNotesPath) { $packArgs += @('--releaseNotes', (Resolve-Path -LiteralPath $ReleaseNotesPath).Path) }
 & $VelopackExecutable @packArgs
 if ($LASTEXITCODE -ne 0) { throw "Velopack packaging failed ($LASTEXITCODE). Do not publish partial output." }
