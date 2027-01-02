@@ -72,7 +72,7 @@ namespace OmniKey.Windows.Views
                 return IsUpdateEditorPage((RootNavigation.SelectedItem as NavigationViewItem)?.TargetPageType) ||
                     _updateEditors.Exists(reference => reference.TryGetTarget(out var model) && model switch
                     {
-                        ScheduledJobsViewModel jobs => jobs.IsEditing || jobs.IsLoading,
+                        ScheduledJobsViewModel jobs => jobs.HasUnsavedChanges || jobs.IsLoading,
                         TaskInstructionsViewModel instructions => instructions.IsLoading ||
                             !string.IsNullOrWhiteSpace(instructions.Heading) || !string.IsNullOrWhiteSpace(instructions.Instructions),
                         SkillsViewModel skills => skills.IsEditorOpen || skills.IsSaving,

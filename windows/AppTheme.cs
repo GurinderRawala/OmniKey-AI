@@ -77,22 +77,33 @@ internal sealed class AppTheme
         Apply(SystemParameters.HighContrast);
     }
 
-    internal void Apply(bool highContrast)
+    internal void Apply(bool highContrast, bool? transparencyEnabled = null)
     {
         var theme = highContrast ? ApplicationTheme.HighContrast : Preference ?? ApplicationTheme.Dark;
         var dictionaries = _app.Resources.MergedDictionaries;
         if (highContrast) dictionaries.Remove(_accent);
         else if (!dictionaries.Contains(_accent)) dictionaries.Add(_accent);
 
+        bool translucent = !highContrast && (transparencyEnabled ?? IsTransparencyEnabled());
         foreach (var (token, source) in _colors)
-            source.Value = highContrast ? ContrastColor(token) : (Color)_palette[token + "." + theme];
-
+        {
+            var color = highContrast ? ContrastColor(token) : (Color)_palette[token + "." + theme];
+            if (!translucent && (token.Contains("Background", StringComparison.Ordinal) || token is "Nord.FinalAnswerSurface" or "Nord.UserBubble")) color.A = 255;
+            if (translucent && (token is "Nord.WindowBackgroundTop" or "Nord.WindowBackgroundBottom")) color.A = 232;
+            source.Value = color;
+        }
         // WPF-UI selects its contrast dictionary before refreshing the system theme cache.
         if (highContrast) SystemThemeManager.UpdateSystemThemeCache();
-        ApplicationThemeManager.Apply(theme, highContrast ? WindowBackdropType.None : WindowBackdropType.Mica, updateAccent: false);
+        ApplicationThemeManager.Apply(theme, translucent ? WindowBackdropType.Mica : WindowBackdropType.None, updateAccent: false);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    private static bool IsTransparencyEnabled()
+    {
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) || !SystemParameters.IsGlassEnabled) return false;
+        try { return Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency", 1) is int enabled && enabled != 0; }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; }
+    }
     private static Color ContrastColor(string token) => token switch
     {
         "Nord.Hover" or "Nord.Press" or "Nord.BadgeFill" => SystemColors.ControlColor,

@@ -69,7 +69,7 @@
                         <Border
                             x:Name="Bg"
                             Background="{TemplateBinding Background}"
-                            CornerRadius="6"
+                            CornerRadius="10"
                             SnapsToDevicePixels="True">
                             <ContentPresenter
                                 HorizontalAlignment="Center"
@@ -239,7 +239,7 @@
                     Background="{StaticResource Nord.CodeBackgroundBrush}"
                     BorderBrush="{StaticResource Nord.BorderBrush}"
                     BorderThickness="1"
-                    CornerRadius="6"
+                    CornerRadius="10"
                     Visibility="{Binding IsExpanded, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                                   PreviewMouseWheel="OnInnerScrollableMouseWheel">
@@ -695,7 +695,7 @@
                 Margin="0,2"
                 Padding="0"
                 Background="Transparent"
-                CornerRadius="6"
+                CornerRadius="10"
                 Cursor="Hand"
                 Tag="{Binding Source={x:Reference ChatPageRoot}, Path=DataContext}">
                 <Border.ContextMenu>
@@ -783,7 +783,7 @@
         </DataTemplate>
     </Page.Resources>
 
-    <Grid>
+    <Grid Margin="8" Background="{DynamicResource Nord.WindowBackgroundBrush}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="1" />
@@ -798,7 +798,7 @@
              12), which is most of what made the rail read as cluttered. -->
         <Grid
             Grid.Column="0"
-            Width="264"
+            Width="264" Background="{DynamicResource Nord.PanelBackgroundBrush}"
             Margin="16,14,12,14">
             <Grid.RowDefinitions>
                 <!-- Row 0 reserved; header, search, divider, session list and pagination follow. -->
@@ -816,13 +816,7 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock
-                    VerticalAlignment="Center"
-                    FontFamily="{StaticResource OK.FontFamily}"
-                    FontSize="{StaticResource OK.Font.Headline}"
-                    FontWeight="SemiBold"
-                    Foreground="{StaticResource Nord.PrimaryTextBrush}"
-                    Text="OmniAgent" />
+                <controls:OmniAgentBrand />
                 <StackPanel Grid.Column="1" Orientation="Horizontal">
                     <ui:Button
                         Width="30"
@@ -928,7 +922,7 @@
         <Border Grid.Column="1" Background="{StaticResource Nord.BorderBrush}" />
 
         <!-- ────────────────── Conversation pane ────────────────── -->
-        <Grid Grid.Column="2" Margin="0,0,0,0">
+        <Grid Grid.Column="2" Margin="8,0,0,0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="1" />
@@ -1151,7 +1145,7 @@
                 Background="{StaticResource Nord.DangerSoftBrush}"
                 BorderBrush="{Binding ErrorBrush}"
                 BorderThickness="1"
-                CornerRadius="6"
+                CornerRadius="10"
                 Visibility="{Binding HasError, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -1198,7 +1192,6 @@
                 Margin="22,10,22,22"
                 Padding="0"
                 Background="{StaticResource Nord.PanelBackgroundBrush}"
-                BorderBrush="{StaticResource Nord.BorderBrush}"
                 BorderThickness="1"
                 CornerRadius="{DynamicResource Nord.CardRadius}">
                 <Border.Effect>
@@ -1211,6 +1204,7 @@
                 </Border.Effect>
                 <Border.Style>
                     <Style TargetType="Border">
+                        <Setter Property="BorderBrush" Value="{DynamicResource Nord.BorderBrush}"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsKeyboardFocusWithin, ElementName=ComposerCard}" Value="True">
                                 <Setter Property="BorderBrush" Value="{StaticResource Nord.AccentBrush}" />

@@ -273,7 +273,14 @@ export function createAgentRouter(): express.Router {
       return;
     }
 
-    const updates: { title?: string; isPinned?: boolean } = {};
+    const updates: {
+      title?: string;
+      isPinned?: boolean;
+      groupName?: null;
+      groupDescription?: null;
+      groupDescriptionUpdatedAt?: null;
+      groupLocked?: boolean;
+    } = {};
     if (Object.prototype.hasOwnProperty.call(req.body, 'title')) {
       if (typeof req.body.title !== 'string') {
         res.status(400).json({ error: 'Title must be a string' });
@@ -292,6 +299,14 @@ export function createAgentRouter(): express.Router {
         return;
       }
       updates.isPinned = req.body.isPinned;
+      if (req.body.isPinned) {
+        Object.assign(updates, {
+          groupName: null,
+          groupDescription: null,
+          groupDescriptionUpdatedAt: null,
+          groupLocked: true,
+        });
+      }
     }
     if (Object.keys(updates).length === 0) {
       res.status(400).json({ error: 'No supported fields provided' });

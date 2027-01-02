@@ -11,27 +11,27 @@
     -->
 
     <!-- Shared geometry: cards and compact disclosures intentionally differ. -->
-    <CornerRadius x:Key="Nord.CardRadius">10</CornerRadius>
-    <CornerRadius x:Key="Nord.DisclosureRadius">8</CornerRadius>
+    <CornerRadius x:Key="Nord.CardRadius">16</CornerRadius>
+    <CornerRadius x:Key="Nord.DisclosureRadius">10</CornerRadius>
 
     <!-- Window & panel surfaces -->
-    <Color x:Key="Nord.WindowBackgroundTop.Dark">#FF1C1C1E</Color>
-    <Color x:Key="Nord.WindowBackgroundBottom.Dark">#FF262628</Color>
-    <Color x:Key="Nord.PanelBackground.Dark">#F72C2C2E</Color>
-    <Color x:Key="Nord.EditorBackground.Dark">#E61E1E20</Color>
+    <Color x:Key="Nord.WindowBackgroundTop.Dark">#FF101724</Color>
+    <Color x:Key="Nord.WindowBackgroundBottom.Dark">#FF1D2439</Color>
+    <Color x:Key="Nord.PanelBackground.Dark">#DC252D43</Color>
+    <Color x:Key="Nord.EditorBackground.Dark">#E51A2234</Color>
 
     <Color x:Key="Nord.WindowBackgroundTop.Light">#FFEEF2FF</Color>
     <Color x:Key="Nord.WindowBackgroundBottom.Light">#FFE8EEFF</Color>
-    <Color x:Key="Nord.PanelBackground.Light">#FAFFFFFF</Color>
-    <Color x:Key="Nord.EditorBackground.Light">#FFF5F7FF</Color>
+    <Color x:Key="Nord.PanelBackground.Light">#EBFFFFFF</Color>
+    <Color x:Key="Nord.EditorBackground.Light">#F2F5F8FF</Color>
 
     <!-- Borders -->
-    <Color x:Key="Nord.Border.Dark">#14FFFFFF</Color>
-    <Color x:Key="Nord.Border.Light">#170F1535</Color>
+    <Color x:Key="Nord.Border.Dark">#30C8D9FF</Color>
+    <Color x:Key="Nord.Border.Light">#263F527D</Color>
 
     <!-- Text -->
-    <Color x:Key="Nord.PrimaryText.Dark">#FFDCDCE0</Color>
-    <Color x:Key="Nord.SecondaryText.Dark">#FFAEAEAF</Color>
+    <Color x:Key="Nord.PrimaryText.Dark">#FFF0F3FC</Color>
+    <Color x:Key="Nord.SecondaryText.Dark">#FFB9C4DC</Color>
     <Color x:Key="Nord.PrimaryText.Light">#FF0F1535</Color>
     <Color x:Key="Nord.SecondaryText.Light">#FF4A5578</Color>
 
@@ -92,10 +92,10 @@
     <Color x:Key="Nord.Press.Dark">#26FFFFFF</Color>
     <Color x:Key="Nord.Press.Light">#240F1535</Color>
     <SolidColorBrush x:Key="Nord.PressBrush" Color="{StaticResource Nord.Press.Dark}" />
-    <Color x:Key="Nord.CodeBackground.Dark">#FF101012</Color>
+    <Color x:Key="Nord.CodeBackground.Dark">#FF0D1421</Color>
     <Color x:Key="Nord.CodeBackground.Light">#FFE8EDF8</Color>
     <SolidColorBrush x:Key="Nord.CodeBackgroundBrush" Color="{StaticResource Nord.CodeBackground.Dark}" />
-    <Color x:Key="Nord.UserBubble.Dark">#FF36363B</Color>
+    <Color x:Key="Nord.UserBubble.Dark">#DC344263</Color>
     <Color x:Key="Nord.UserBubble.Light">#FFE1E8FF</Color>
     <SolidColorBrush x:Key="Nord.UserBubbleBrush" Color="{StaticResource Nord.UserBubble.Dark}" />
     <Color x:Key="Nord.AssistantText.Dark">#FFE6E6EA</Color>
@@ -111,7 +111,7 @@
         background (#323236 @ 85%) so the answer reads as its own
         container without ever feeling bright against the dark chat.
     -->
-    <Color x:Key="Nord.FinalAnswerSurface.Dark">#D9323236</Color>
+    <Color x:Key="Nord.FinalAnswerSurface.Dark">#DE28334B</Color>
     <Color x:Key="Nord.FinalAnswerSurface.Light">#FFF0F3FC</Color>
     <SolidColorBrush x:Key="Nord.FinalAnswerSurfaceBrush" Color="{StaticResource Nord.FinalAnswerSurface.Dark}" />
 

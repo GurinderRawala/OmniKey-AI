@@ -53,7 +53,7 @@ namespace OmniKey.Windows
 
         private void OnSystemParametersChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(SystemParameters.HighContrast))
+            if (e.PropertyName is nameof(SystemParameters.HighContrast) or nameof(SystemParameters.IsGlassEnabled) or "WindowGlassBrush")
                 Dispatcher.InvokeAsync(() => Theme.Apply(SystemParameters.HighContrast));
         }
 

@@ -25,7 +25,7 @@ if($pack -notcontains '--azureTrustedSignFile' -or $pack -contains '--signParams
 if([IO.Path]::GetFullPath($pack[[Array]::IndexOf($pack,'--azureTrustedSignFile')+1]) -ne [IO.Path]::GetFullPath($metadataPath)){throw 'Wrong Azure metadata forwarded.'}
 Write-Output 'PASS: builder forwards Azure metadata, selects PerUser, verifies artifacts, preserves certificate-store exclusivity.'
 $before=$global:omniTestBuildCalls.Count
-$cases=@('null','[]','{}','{"Endpoint":1}',
+$cases=@(('['+($valid|ConvertTo-Json -Compress)+']'),'','   ','null','[]','{}','{"Endpoint":1}',
     '{"Endpoint":"http://eus.codesigning.azure.net/","CodeSigningAccountName":"omnikeysigning","CertificateProfileName":"omnikey-public"}',
     '{"Endpoint":"https://eus.codesigning.azure.net.evil.test/","CodeSigningAccountName":"omnikeysigning","CertificateProfileName":"omnikey-public"}')
 foreach($endpoint in @('https://eus.codesigning.azure.net:8443/','https://user@eus.codesigning.azure.net/','https://eus.codesigning.azure.net/?x=1','https://eus.codesigning.azure.net/path')){

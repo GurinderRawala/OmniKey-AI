@@ -1039,7 +1039,7 @@ describe('assign_session_groups handler', () => {
     // Session assigned + summarised.
     expect(update).toHaveBeenCalledWith(
       { groupName: 'My App', sessionSummary: 'Did a thing.' },
-      { where: { id: 's1', subscriptionId: 'sub-1' } },
+      { where: { id: 's1', subscriptionId: 'sub-1', isPinned: false, groupLocked: false } },
     );
     // Group description written with the verified root prefixed.
     const descCall = update.mock.calls.find(
@@ -1049,6 +1049,28 @@ describe('assign_session_groups handler', () => {
     expect(descCall![0].groupDescription).toBe('Project root: /Users/me/MyApp. A cool app.');
   });
 
+  it('does not count an assignment or describe a new group after a racing pin wins', async () => {
+    const { findOne, update } = await getMocks();
+    findOne
+      .mockReset()
+      .mockResolvedValueOnce({ id: 's1', groupName: null, groupLocked: false, isPinned: false });
+    update.mockReset().mockResolvedValue([0]);
+    const handler = createAssignSessionGroupsHandler({
+      subscriptionId: 'sub-1',
+      allowedSessionIds: new Set(['s1']),
+      existingGroupNames: new Set(),
+    });
+    const result = await handler(
+      {
+        groups: [{ groupName: 'My App', projectRoot: '/repo', description: 'Project' }],
+        sessions: [{ sessionId: 's1', groupName: 'My App', summary: 'Work' }],
+      },
+      log,
+    );
+    expect(result).toContain('assigned 0 session(s)');
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update.mock.calls[0][1].where).toMatchObject({ isPinned: false, groupLocked: false });
+  });
   it('never moves an already-grouped session, but still refreshes its summary', async () => {
     const { findOne, update } = await getMocks();
     findOne.mockReset();
@@ -1216,4 +1238,20 @@ describe('assign_session_groups handler — catch-all rejection', () => {
     const descWrite = update.mock.calls.find((c) => c[0]?.groupDescription);
     expect(descWrite).toBeUndefined();
   });
+});
+
+it('does not classify pinned or user-locked sessions', async () => {
+  const { AgentSession } = await import('../models/agentSession');
+  const { updateSessionGroup } = await import('../agent/sessionGrouping');
+  for (const flags of [
+    { isPinned: true, groupLocked: false },
+    { isPinned: false, groupLocked: true },
+  ]) {
+    vi.mocked(AgentSession.findOne)
+      .mockReset()
+      .mockResolvedValue({ id: 'pinned', historyJson: '[]', ...flags } as any);
+    vi.mocked(AgentSession.update).mockClear();
+    await updateSessionGroup('pinned', 'sub-1');
+    expect(AgentSession.update).not.toHaveBeenCalled();
+  }
 });

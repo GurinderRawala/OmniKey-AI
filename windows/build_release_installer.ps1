@@ -15,7 +15,9 @@ $version = ([xml](Get-Content "$PSScriptRoot/OmniKey.Windows.csproj" -Raw)).Proj
 $verification = @{}
 if ($PSCmdlet.ParameterSetName -eq 'Azure') {
     $metadataPath = (Resolve-Path -LiteralPath $AzureSigningMetadataPath).Path
-    $metadata = Get-Content -LiteralPath $metadataPath -Raw | ConvertFrom-Json
+    $json = Get-Content -LiteralPath $metadataPath -Raw
+    if ([string]::IsNullOrWhiteSpace($json) -or -not $json.TrimStart().StartsWith('{')) { throw 'Azure signing metadata must be a JSON object.' }
+    $metadata = $json | ConvertFrom-Json
     if ($metadata -isnot [pscustomobject]) { throw 'Azure signing metadata must be a JSON object.' }
     foreach ($field in @('Endpoint','CodeSigningAccountName','CertificateProfileName')) {
         if (-not $metadata.PSObject.Properties[$field] -or $metadata.$field -isnot [string] -or [string]::IsNullOrWhiteSpace($metadata.$field)) {

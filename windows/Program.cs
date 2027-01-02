@@ -35,7 +35,7 @@ namespace OmniKey.Windows
             if (_hotkeyForm?.IsProcessing == true) reason = "A hotkey task is processing. Wait for it to finish.";
             var main = _mainWindow;
             if (main is not null && main.HasUpdateRestartSensitivePage)
-                reason = "Finish or cancel open editor work and setup before restarting to update.";
+                reason = "Finish or cancel open editor work and setup, then leave Settings and open Updates from the main navigation before restarting to update.";
             foreach (Window window in WpfApp.Windows)
                 if (window is not MainWindow && window is not TrayNoticeWindow && window.IsVisible)
                     reason = "Close any setup or task dialogs before restarting.";

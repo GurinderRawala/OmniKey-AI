@@ -23,7 +23,7 @@ namespace OmniKey.Windows.ViewModels
     /// </summary>
     internal partial class ChatViewModel : ObservableObject
     {
-        private readonly ChatModel _model = ChatModel.Shared;
+        private readonly ChatModel _model;
         private readonly SynchronizationContext _ui;
         private bool _suppressSelectionFeedback;
         private bool _suppressDefaultTemplateFeedback;
@@ -249,7 +249,7 @@ namespace OmniKey.Windows.ViewModels
             }
         }
 
-        public bool CanSend => !string.IsNullOrWhiteSpace(InputText);
+        public bool CanSend => !_model.IsUpdatingAgentModel && !string.IsNullOrWhiteSpace(InputText);
         public bool IsInputEmpty => string.IsNullOrWhiteSpace(InputText);
         public bool IsStopState => IsRunning && IsInputEmpty;
         public bool IsSteeringState => IsRunning && !IsInputEmpty;
@@ -373,8 +373,11 @@ namespace OmniKey.Windows.ViewModels
 
         public Brush ErrorBrush => (Brush)System.Windows.Application.Current.Resources["Nord.ErrorBrush"];
 
-        public ChatViewModel()
+        public ChatViewModel() : this(ChatModel.Shared) { }
+
+        internal ChatViewModel(ChatModel model)
         {
+            _model = model;
             _ui = SynchronizationContext.Current ?? new SynchronizationContext();
             _model.BindToCurrentThread();
             _model.StateChanged += OnModelStateChanged;
@@ -684,6 +687,7 @@ namespace OmniKey.Windows.ViewModels
             OnPropertyChanged(nameof(InputText));
             OnPropertyChanged(nameof(HasError));
             OnPropertyChanged(nameof(CanSend));
+            SendCommand.NotifyCanExecuteChanged();
             OnPropertyChanged(nameof(IsInputEmpty));
             OnPropertyChanged(nameof(IsStopState));
             OnPropertyChanged(nameof(IsSteeringState));
@@ -981,7 +985,9 @@ namespace OmniKey.Windows.ViewModels
         {
             var filter = (_model.SessionSearchQuery, _model.SelectedGroup?.GroupName);
             if (_sessionPageFilter != filter) { _sessionsVisibleByGroup.Clear(); _sessionPageFilter = filter; }
-            var page = visible;
+            var unique = visible.DistinctBy(session => session.Id).ToList();
+            var pinned = unique.Where(session => session.IsPinned).ToList();
+            var page = unique.Where(session => !session.IsPinned);
             foreach (var session in visible)
             {
                 session.IsRunning = _model.IsSessionRunning(session.Id);
@@ -1020,6 +1026,7 @@ namespace OmniKey.Windows.ViewModels
             // times a second, so its storyboard restarted before a single beat
             // could finish.
             var next = new List<object>(SessionRows.Count);
+            next.AddRange(pinned);
             foreach (var key in orderedKeys)
             {
                 var sessions = bucket[key];

@@ -168,9 +168,7 @@ namespace OmniKey.Windows
             }
         }
 
-        /// <summary>Persist a new model for the active provider. Optimistically
-        /// updates the pill, then rolls back and surfaces an error if the PATCH
-        /// fails — mirrors macOS setAgentModel(_:).</summary>
+        /// <summary>Apply the provider and model currently reported by the backend.</summary>
         internal void ApplyAgentProvider(AIProviderListResponse response)
         {
             RunOnUi(() =>
@@ -197,18 +195,16 @@ namespace OmniKey.Windows
             _ = SetAgentModelAsync(modelId);
         }
 
-        private async Task SetAgentModelAsync(string modelId)
+        internal async Task SetAgentModelAsync(string modelId, Func<string, string, Task<AIProviderMutationResponse>>? save = null)
         {
             string provider = ActiveAIProvider;
-            string previousModel = ActiveAgentModel;
 
-            ActiveAgentModel = modelId;
             IsUpdatingAgentModel = true;
             NotifyStateChanged();
 
             try
             {
-                var response = await _apiClient.UpdateProviderModelAsync(provider, modelId);
+                var response = await (save ?? _apiClient.UpdateProviderModelAsync)(provider, modelId);
                 RunOnUi(() =>
                 {
                     IsUpdatingAgentModel = false;
@@ -235,7 +231,7 @@ namespace OmniKey.Windows
                         NotifyStateChanged();
                         return;
                     }
-                    ActiveAgentModel = previousModel;
+
                     LastErrorMessage = $"Failed to change model: {ex.Message}";
                     NotifyStateChanged();
                 });
@@ -555,18 +551,20 @@ namespace OmniKey.Windows
 
         private readonly HashSet<(string Session, string Field)> _pendingMetadata = new();
 
-        private async Task UpdateSessionMetadataAsync(AgentSessionInfo session, string? title, bool? isPinned)
+        internal async Task UpdateSessionMetadataAsync(AgentSessionInfo session, string? title, bool? isPinned, Func<string, string?, bool?, Task<AgentSessionInfo?>>? save = null)
         {
             var key = (session.Id, title is not null ? "title" : "pin");
             if (!_pendingMetadata.Add(key)) return;
             string oldTitle = session.Title; bool oldPinned = session.IsPinned;
+            string? oldGroup = session.GroupName, oldDescription = session.GroupDescription;
             if (title != null) session.Title = title;
             if (isPinned.HasValue) session.IsPinned = isPinned.Value;
+            if (isPinned == true) { session.GroupName = null; session.GroupDescription = null; }
             Sessions = Sessions.OrderByDescending(x => x.IsPinned).ThenByDescending(x => x.LastActiveAt).ToList();
             if (ActiveSessionId == session.Id && title != null) ActiveSessionTitle = title;
             NotifyStateChanged();
             AgentSessionInfo? updated;
-            try { updated = await AgentSessionService.UpdateSessionAsync(session.Id, title, isPinned); }
+            try { updated = await (save ?? AgentSessionService.UpdateSessionAsync)(session.Id, title, isPinned); }
             catch { updated = null; }
             RunOnUi(() =>
             {
@@ -579,13 +577,13 @@ namespace OmniKey.Windows
                         session.Title = oldTitle;
                         if (ActiveSessionId == session.Id) ActiveSessionTitle = oldTitle;
                     }
-                    if (isPinned.HasValue) session.IsPinned = oldPinned;
+                    if (isPinned.HasValue) { session.IsPinned = oldPinned; session.GroupName = oldGroup; session.GroupDescription = oldDescription; }
                     LastErrorMessage = "Chat details could not be saved.";
                 }
                 else
                 {
                     if (title is not null) session.Title = updated.Title;
-                    if (isPinned.HasValue) session.IsPinned = updated.IsPinned;
+                    if (isPinned.HasValue) { session.IsPinned = updated.IsPinned; if (updated.IsPinned) { session.GroupName = null; session.GroupDescription = null; } }
                     if (ActiveSessionId == session.Id) ActiveSessionTitle = session.Title;
                 }
                 Sessions = Sessions.OrderByDescending(x => x.IsPinned).ThenByDescending(x => x.LastActiveAt).ToList();
@@ -605,6 +603,7 @@ namespace OmniKey.Windows
 
         public async Task SendCurrentInputAsync()
         {
+            if (IsUpdatingAgentModel) return;
             if (_resolvingSessionInstructions.Contains(sessionState(activeStateKey))) return;
             string text = InputText.Trim();
             if (text.Length == 0) return;

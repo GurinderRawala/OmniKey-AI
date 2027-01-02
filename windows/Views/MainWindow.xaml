@@ -5,6 +5,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:controls="clr-namespace:OmniKey.Windows.Controls"
     xmlns:pages="clr-namespace:OmniKey.Windows.Views.Pages"
     xmlns:vm="clr-namespace:OmniKey.Windows.ViewModels"
     Title="{Binding ApplicationTitle}"
@@ -19,7 +20,7 @@
     WindowStartupLocation="CenterScreen"
     mc:Ignorable="d">
 
-    <Grid>
+    <Grid Background="{DynamicResource Nord.WindowBackgroundBrush}" TextElement.Foreground="{DynamicResource Nord.PrimaryTextBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -27,7 +28,7 @@
 
         <ui:TitleBar
             Grid.Row="0"
-            Title="OmniKey"
+            Title=""
             ShowMaximize="True"
             ShowMinimize="True">
             <ui:TitleBar.Icon>
@@ -36,6 +37,7 @@
             <ui:TitleBar.Header>
                 <!-- Custom pane toggle in the title bar so we get a proper
                      "panel" glyph instead of the framework's hamburger. -->
+                <StackPanel Orientation="Horizontal"><controls:OmniAgentBrand Margin="10,0,8,0"/>
                 <ui:Button
                     Margin="8,0,0,0"
                     Padding="6"
@@ -43,7 +45,7 @@
                     Appearance="Transparent"
                     Click="OnPaneToggleClick"
                     Icon="{ui:SymbolIcon Symbol=PanelLeft24, FontSize=16}"
-                    ToolTip="Toggle sidebar" />
+                    ToolTip="Toggle sidebar" AutomationProperties.Name="Toggle sidebar" /></StackPanel>
             </ui:TitleBar.Header>
         </ui:TitleBar>
 

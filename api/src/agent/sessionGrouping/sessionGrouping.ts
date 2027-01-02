@@ -201,9 +201,9 @@ export async function updateSessionGroup(sessionId: string, subscriptionId: stri
   try {
     const session = await AgentSession.findOne({
       where: { id: sessionId, subscriptionId },
-      attributes: ['id', 'historyJson'],
+      attributes: ['id', 'historyJson', 'isPinned', 'groupLocked'],
     });
-    if (!session) return;
+    if (!session || session.isPinned || session.groupLocked) return;
 
     const inputs = extractUserInputs(session.historyJson);
     if (!inputs.length) return;
@@ -239,11 +239,12 @@ export async function updateSessionGroup(sessionId: string, subscriptionId: stri
 
     // Owner-scoped: the id could be reused by another subscription during the
     // classification call, and must never receive this owner's group.
-    await AgentSession.update(
+    const [count] = await AgentSession.update(
       { groupName: result.groupName },
-      { where: { id: sessionId, subscriptionId } },
+      { where: { id: sessionId, subscriptionId, isPinned: false, groupLocked: false } },
     );
 
+    if (count === 0) return;
     logger.info('Session group updated', {
       sessionId,
       groupName: result.groupName,
