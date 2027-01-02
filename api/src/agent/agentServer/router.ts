@@ -320,13 +320,11 @@ export function createAgentRouter(): express.Router {
         log.error('Invalid pinned membership snapshot; restore from backup before retrying', {
           sessionId,
         });
-        res
-          .status(409)
-          .json({
-            code: 'PIN_SNAPSHOT_INVALID',
-            error:
-              'Saved group information is invalid. No session state changed. Restore this session metadata from a database backup before retrying.',
-          });
+        res.status(409).json({
+          code: 'PIN_SNAPSHOT_INVALID',
+          error:
+            'Saved group information is invalid. No session state changed. Restore this session metadata from a database backup before retrying.',
+        });
         return;
       }
       log.error('Failed to update agent session', { sessionId, error: err });
