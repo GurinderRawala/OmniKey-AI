@@ -35,6 +35,23 @@ internal static partial class Program
         try
         {
             pageWindow.Show(); shell.Show(); Pump();
+            var app = (OmniKey.Windows.App)Application.Current;
+            void AssertCardText()
+            {
+                var expected = ((System.Windows.Media.SolidColorBrush)app.Resources["Nord.PrimaryTextBrush"]).Color;
+                var cards = Descendants(page).OfType<Border>().Where(b => b.Padding == new Thickness(20)).ToArray();
+                if (cards.Length != 2) throw new Exception("Expected both update cards.");
+                foreach (var text in cards.SelectMany(Descendants).OfType<TextBlock>().Where(t =>
+                    t.Text is "Windows app" or "npm / backend package" or "Installed npm package" or "Running daemon" or "Latest npm package" ||
+                    t.Name.EndsWith("BackendVersionText", StringComparison.Ordinal)))
+                    if (text.Foreground is not System.Windows.Media.SolidColorBrush brush || brush.Color != expected)
+                        throw new Exception("Update card text does not use theme foreground: " + text.Text);
+            }
+            app.Theme.Apply(false); Pump(); AssertCardText();
+            app.Theme.SetPreference(Wpf.Ui.Appearance.ApplicationTheme.Light); Pump(); AssertCardText();
+            app.Theme.SetPreference(Wpf.Ui.Appearance.ApplicationTheme.Dark); Pump(); AssertCardText();
+            app.Theme.Apply(true); Pump(); AssertCardText();
+            app.Theme.Apply(SystemParameters.HighContrast); Pump();
             var spinner = (Wpf.Ui.Controls.ProgressRing)shell.FindName("UpdatesBusySpinner");
             if (spinner.IsVisible) throw new Exception("Idle Updates spinner must be hidden.");
             vm.IsUpdatingBackend = true; Pump();
