@@ -280,8 +280,9 @@ app.get('/windows/update', (req, res) => {
       ``,
       `- Toggle the sidebar and see clearer Updates cards in dark mode.`,
       `- Pinned sessions appear once outside their groups. Saved custom models are selected automatically.`,
-      `- Restoring groups on unpin requires backend 1.8.36 or later. Previously erased memberships cannot be recovered.`,
-      `- Update manually by extracting the ZIP into a new folder. Finish active work and exit the old desktop before launching OmniKeyAI.exe.`,
+      `- Before pinning grouped sessions, make sure backend 1.8.36 or later is running. Older versions erase memberships on pin. Upgrading cannot recover them.`,
+      `- If self-hosted, upgrade and restart the backend only when idle.`,
+      `- Extract the website ZIP into a new folder. Save drafts, finish active work and exit the old desktop before launching OmniKeyAI.exe. Point Start Menu and Startup shortcuts to the new executable.`,
     ].join('\n'),
   });
 });
