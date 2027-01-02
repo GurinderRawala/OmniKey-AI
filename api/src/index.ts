@@ -221,6 +221,11 @@ app.get('/macos/appcast', (req, res) => {
 // ── Windows distribution endpoints ───────────────────────────────────────────
 // These should match the values in windows/OmniKey.Windows.csproj
 // <Version> and windows/build_release_zip.ps1 $APP_VERSION.
+// GitHub hosts Setup. Count eligible redirect requests, not update-feed traffic.
+app.get('/windows/installer', (req, res, next) => {
+  countCompletedDownload(req, res, () => incrementDownloadCount('windows'), 302);
+  next();
+});
 app.use('/windows', windowsUpdates);
 const WIN_ZIP_FILENAME = 'OmniKeyAI-windows-win-x64.zip';
 const WIN_ZIP_PATH = path.join(process.cwd(), 'windows', WIN_ZIP_FILENAME);

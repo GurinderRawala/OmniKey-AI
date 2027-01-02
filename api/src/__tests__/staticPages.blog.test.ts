@@ -145,7 +145,8 @@ describe('static blog pages', () => {
       expect(page).not.toContain('href="/windows/download"');
     }
     const picker = fs.readFileSync(path.join(publicDir, 'app.js'), 'utf8');
-    expect(picker).toContain('href="/windows/installer"');
+    const options = picker.match(/<div class="download-dialog-options">([\s\S]*?)<\/div>/)?.[1];
+    expect(options).toContain('<a href="/windows/installer">');
     expect(picker).not.toContain('/windows/download');
     for (const page of [pages[0], pages[2]]) {
       expect(page).not.toContain('Portable ZIP');

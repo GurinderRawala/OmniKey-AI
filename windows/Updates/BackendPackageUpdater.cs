@@ -97,6 +97,14 @@ if ($LASTEXITCODE) { exit 26 }
             var entry = (key?.GetValue("AppParameters") as string)?.Trim().Trim('"');
             if (!string.Equals(entry, Path.Combine(stage.Installation.PackageRoot, @"backend-dist\index.js"), StringComparison.OrdinalIgnoreCase))
                 return false;
+            // NSSM also runs the Telegram client from this npm package. Its
+            // working directory stays locked until that service is stopped.
+            using var telegram = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\OmnikeyTelegram");
+            if (telegram is not null)
+            {
+                using var client = new System.ServiceProcess.ServiceController("OmnikeyTelegram");
+                if (client.Status != System.ServiceProcess.ServiceControllerStatus.Stopped) return false;
+            }
             using var service = new System.ServiceProcess.ServiceController("OmnikeyDaemon");
             return !token.IsCancellationRequested && service.Status == System.ServiceProcess.ServiceControllerStatus.Stopped &&
                 !Array.Exists(System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners(), ep => ep.Port == backend.Port);

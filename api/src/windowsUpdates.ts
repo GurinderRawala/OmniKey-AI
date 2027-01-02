@@ -7,9 +7,9 @@ const full = {
   Version: '1.22.12',
   Type: 'Full',
   FileName: 'OmniKeyDesktop-1.22.12-full.nupkg',
-  SHA1: 'D2EF00E334ABB8FFD0393808EB78F89AA6DABBE8',
-  SHA256: 'F6A44FCA5A3CFBCA6830EC02FCEDB05CC50E10FCCCB226DC4E95EB389023E8F3',
-  Size: 84472637,
+  SHA1: 'A8077BA8774379192E4918562818D0544A4C40DB',
+  SHA256: '553E945590B040A42B6D07AE021905E717D502F975DA02D24B6B665F7CEB2674',
+  Size: 84473258,
   NotesMarkdown:
     '# Windows 1.22.12\n- Reopening OmniKey restores your existing window from the tray.\n- Pinned chats retain their project label. CLI/API 1.8.38 restores it after reload.\n- Show More reveals earlier progress summaries and script activities five at a time.\n- Opt in to npm downloads in Updates. Installation waits for the local Windows service to stop.',
 };

@@ -79,7 +79,13 @@ internal static partial class Program
         model.Sessions.Add(metadataSession);
         model.UpdateSessionMetadataAsync(metadataSession,null,true,(_,_,_)=>Task.FromResult<AgentSessionInfo?>(null)).GetAwaiter().GetResult();
         if(metadataSession.IsPinned || metadataSession.GroupName!="Original project" || metadataSession.GroupDescription!="Original description")throw new Exception("Failed pin did not restore group membership.");
-        model.UpdateSessionMetadataAsync(metadataSession,null,true,(_,_,_)=>Task.FromResult<AgentSessionInfo?>(new AgentSessionInfo {Id="metadata",Title="Durable pin",IsPinned=true})).GetAwaiter().GetResult();
+        model.UpdateSessionMetadataAsync(metadataSession,null,true,(_,_,_) =>
+        {
+            int index = model.Sessions.IndexOf(metadataSession);
+            metadataSession = new AgentSessionInfo { Id="metadata", Title="Durable pin", GroupName="Original project" };
+            model.Sessions[index] = metadataSession;
+            return Task.FromResult<AgentSessionInfo?>(new AgentSessionInfo {Id="metadata",Title="Durable pin",IsPinned=true});
+        }).GetAwaiter().GetResult();
         if(metadataSession.PinnedProjectName!="Original project" || !metadataSession.IsPinned || metadataSession.GroupName is not null || metadataSession.GroupDescription is not null)throw new Exception("Successful pin retained membership.");
         var restoredResponse = AgentSessionService.ParseUpdatedSession("{\"id\":\"metadata\",\"title\":\"Durable pin\",\"isPinned\":false,\"groupName\":\"Original project\",\"groupDescription\":\"Original description\"}");
         model.UpdateSessionMetadataAsync(metadataSession,null,false,(_,_,_)=>Task.FromResult(restoredResponse)).GetAwaiter().GetResult();

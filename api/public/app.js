@@ -21,7 +21,7 @@ const totalDownloads = fetch('https://getomnikey.com/downloads/stats')
 
 totalDownloads.then((total) => {
   if (total === null || total === 0) return;
-  const label = `${total.toLocaleString()} total downloads`;
+  const label = `${total.toLocaleString()} download requests`;
   ['hero', 'cta'].forEach((id) => {
     const badge = document.getElementById(`download-count-${id}`);
     const text = document.getElementById(`download-count-${id}-text`);
@@ -394,7 +394,7 @@ totalDownloads.then((total) => {
   totalDownloads.then((total) => {
     if (total === null) return;
     const count = dialog.querySelector('.download-dialog-count');
-    count.textContent = `${total.toLocaleString()} total downloads`;
+    count.textContent = `${total.toLocaleString()} download requests`;
     count.hidden = false;
   });
   let opener = null;

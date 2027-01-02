@@ -200,7 +200,7 @@ internal partial class UpdatesViewModel : ObservableObject
             _stage = await Updates.BackendPackageUpdater.StageAsync(_backend, _shutdown.Token);
             _automaticStage = automatic;
             HasBackendAction = false;
-            BackendMessage = $"Version {_stage.Version} is ready. When idle, stop OmnikeyDaemon and keep OmniKey open. Keep this window open until verification and installation finish.";
+            BackendMessage = $"Version {_stage.Version} is ready. When idle, stop OmnikeyDaemon and any OmnikeyTelegram service. Keep OmniKey open until installation finishes.";
         }
         catch (Exception) { BackendMessage = "Could not stage the npm update. Check npm access, service ownership and network, then retry. The running package was left in place."; }
         finally { IsUpdatingBackend = false; Refresh(); }
@@ -222,13 +222,13 @@ internal partial class UpdatesViewModel : ObservableObject
             }
             if (!await Updates.BackendPackageUpdater.TryActivateAsync(stage, _stageBackend!, _shutdown.Token))
             {
-                BackendMessage = $"Version {stage.Version} is ready. Stop OmnikeyDaemon when idle and keep OmniKey open until installation finishes.";
+                BackendMessage = $"Version {stage.Version} is ready. Stop OmnikeyDaemon and, if installed, OmnikeyTelegram when idle and keep OmniKey open until installation finishes.";
                 return;
             }
             _stage = null;
             _backend = new(stage.Version, null, stage.Version, false, true, false, "Installation complete.");
             BackendRestartRequired = true;
-            BackendMessage = $"Installed omnikey-cli {stage.Version}. Start OmnikeyDaemon to use it.";
+            BackendMessage = $"Installed omnikey-cli {stage.Version}. Start the services you stopped to use it.";
         }
         catch (Exception)
         {
