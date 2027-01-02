@@ -1,8 +1,8 @@
 # Windows managed updates — implementation status (not released)
 
 This branch is a partial implementation. **Do not merge or publish it yet.**
-Windows remains at 1.22.8; no release version is advertised for unfinished code.
-The npm/API versions remain 1.8.33 because neither package has been changed.
+Windows 1.22.9 is staged as an unpublished local candidate; production remains unchanged.
+The npm/API package versions remain 1.8.33; no npm publication is staged by this candidate.
 
 ## Implemented and locally exercised
 

@@ -33,9 +33,23 @@ internal static partial class Program
         var reload=System.Text.Json.JsonSerializer.Deserialize<List<AgentSessionInfo>>(System.Text.Json.JsonSerializer.Serialize(model.Sessions))!;
         Set(model,"Sessions",reload);project.Invoke(vm,null);
         if(vm.SessionRows[0] is not AgentSessionInfo { Id:"pin", IsPinned:true })throw new Exception("Reload lost pin placement.");
-        reload.First(s=>s.Id=="pin").IsPinned=false;reload.First(s=>s.Id=="pin").GroupName=null;
+        foreach (var copy in reload.Where(s=>s.Id=="pin")) { copy.IsPinned=false; copy.GroupName=null; }
         project.Invoke(vm,null);
-        if(vm.SessionRows.OfType<AgentSessionInfo>().Count(s=>s.Id=="pin")!=1)throw new Exception("Unpin introduced duplicate.");
+        var unpinned = vm.SessionRows.OfType<AgentSessionInfo>().Single(s=>s.Id=="pin");
+        if (unpinned.IsPinned || unpinned.GroupName is not null || vm.SessionRows.IndexOf(unpinned) == 0)
+            throw new Exception("Unpin retained stale pinned/group state or pinned-section placement.");
+        typeof(ChatModel).GetField("_activeSessionId", All)!.SetValue(model,"pin");
+        model.SelectedGroup = new AgentGroupInfo { GroupName="Previously selected project" };
+        unpinned.IsPinned=true;
+        if (model.DisplayedProjectGroupName!="No project") throw new Exception("Pinned active session still shows removed project.");
+        unpinned.IsPinned=false;
+        if (model.DisplayedProjectGroupName!="No project") throw new Exception("Unpinned session shows unrelated selected project.");
+        unpinned.GroupName="Session project";
+        if (model.DisplayedProjectGroupName!="Session project") throw new Exception("Session project was ignored.");
+        unpinned.GroupName=null;
+        typeof(ChatModel).GetField("_activeSessionId", All)!.SetValue(model,"pending-row");
+        if (model.DisplayedProjectGroupName!="Previously selected project") throw new Exception("Pending session without a row lost its project fallback.");
+        typeof(ChatModel).GetField("_activeSessionId", All)!.SetValue(model,null);
 
         var metadataSession = new AgentSessionInfo { Id="metadata", Title="Durable pin", GroupName="Original project", GroupDescription="Original description" };
         model.Sessions.Add(metadataSession);

@@ -26,6 +26,9 @@ public sealed class AppearanceCorrectionTests
     {
         var shell=XDocument.Load(Path.Combine(Root(),"windows","Views","MainWindow.xaml"));
         Assert.DoesNotContain(shell.Descendants(),e=>e.Name.LocalName=="OmniAgentBrand");
+        var sidebarIcon=shell.Descendants().Single(e=>e.Name.LocalName=="Image" && (string?)e.Attribute("Source")=="pack://application:,,,/OmniKey.Windows;component/app.ico");
+        Assert.Contains(sidebarIcon.Ancestors(),e=>e.Name.LocalName=="NavigationView.PaneHeader");
+        Assert.DoesNotContain(sidebarIcon.Ancestors(),e=>e.Name.LocalName=="TitleBar");
         Assert.Contains(shell.Descendants(),e=>(string?)e.Attribute("Symbol")=="ArrowSync24");
         Assert.Contains(shell.Descendants(),e=>(string?)e.Attribute("IsIndeterminate")=="{Binding Updates.IsBusy, Mode=OneWay}");
         var brand=XDocument.Load(Path.Combine(Root(),"windows","Controls","OmniAgentBrand.xaml"));

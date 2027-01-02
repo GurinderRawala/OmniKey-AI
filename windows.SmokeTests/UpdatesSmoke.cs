@@ -52,6 +52,9 @@ internal static partial class Program
             app.Theme.SetPreference(Wpf.Ui.Appearance.ApplicationTheme.Dark); Pump(); AssertCardText();
             app.Theme.Apply(true); Pump(); AssertCardText();
             app.Theme.Apply(SystemParameters.HighContrast); Pump();
+            var sidebarIcon = (Image)shell.FindName("SidebarOmniKeyIcon");
+            if (!sidebarIcon.IsVisible || sidebarIcon.Source is null || sidebarIcon.ActualWidth <= 0)
+                throw new Exception("Original OmniKey icon did not render in the navigation sidebar.");
             var spinner = (Wpf.Ui.Controls.ProgressRing)shell.FindName("UpdatesBusySpinner");
             if (spinner.IsVisible) throw new Exception("Idle Updates spinner must be hidden.");
             vm.IsUpdatingBackend = true; Pump();

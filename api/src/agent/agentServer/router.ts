@@ -321,7 +321,7 @@ export function createAgentRouter(): express.Router {
         res.status(404).json({ error: 'Session not found' });
         return;
       }
-      await session.update(updates);
+      await session.update(updates, { fields: Object.keys(updates) as (keyof typeof updates)[] });
       res.json({ id: session.id, title: session.title, isPinned: session.isPinned });
     } catch (err) {
       log.error('Failed to update agent session', { sessionId, error: err });

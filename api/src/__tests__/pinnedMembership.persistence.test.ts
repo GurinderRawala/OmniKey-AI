@@ -55,4 +55,56 @@ describe('pinned membership SQLite persistence', () => {
     );
     expect(count).toBe(0);
   });
+  it.each(['before-read', 'between-read-and-write'])(
+    'pin wins classification %s',
+    async (order) => {
+      const id = `pin-race-${order}`;
+      await AgentSession.create({
+        id,
+        subscriptionId: 'owner',
+        title: 'Race',
+        historyJson: '[]',
+        isPinned: false,
+        groupName: null,
+        groupLocked: false,
+      });
+      const classify = () =>
+        AgentSession.update(
+          {
+            groupName: 'Racing project',
+            groupDescription: 'Description',
+            groupDescriptionUpdatedAt: new Date(),
+          },
+          { where: { id, subscriptionId: 'owner', isPinned: false, groupLocked: false } },
+        );
+      if (order === 'before-read') await classify();
+      const loaded = (await AgentSession.findByPk(id))!;
+      if (order === 'between-read-and-write') await classify();
+      const updates = {
+        isPinned: true,
+        groupName: null,
+        groupDescription: null,
+        groupDescriptionUpdatedAt: null,
+        groupLocked: true,
+      };
+      await loaded.update(updates, { fields: Object.keys(updates) as (keyof typeof updates)[] });
+      expect(await AgentSession.findByPk(id)).toMatchObject(updates);
+    },
+  );
+  it('negative control: an unqualified instance update omits stale-null group clears', async () => {
+    const id = 'pin-race-negative-control';
+    await AgentSession.create({
+      id,
+      subscriptionId: 'owner',
+      title: 'Race',
+      historyJson: '[]',
+      isPinned: false,
+      groupName: null,
+      groupLocked: false,
+    });
+    const loaded = (await AgentSession.findByPk(id))!;
+    await AgentSession.update({ groupName: 'Racing project' }, { where: { id } });
+    await loaded.update({ isPinned: true, groupName: null, groupLocked: true });
+    expect((await AgentSession.findByPk(id))!.groupName).toBe('Racing project');
+  });
 });

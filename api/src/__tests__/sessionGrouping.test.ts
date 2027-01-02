@@ -1249,9 +1249,17 @@ it('does not classify pinned or user-locked sessions', async () => {
   ]) {
     vi.mocked(AgentSession.findOne)
       .mockReset()
-      .mockResolvedValue({ id: 'pinned', historyJson: '[]', ...flags } as any);
+      .mockResolvedValue({
+        id: 'pinned',
+        historyJson: JSON.stringify([
+          { role: 'user', content: '<user_input>Work on /repo/app</user_input>' },
+        ]),
+        ...flags,
+      } as any);
     vi.mocked(AgentSession.update).mockClear();
+    vi.mocked(AgentSession.findAll).mockClear();
     await updateSessionGroup('pinned', 'sub-1');
+    expect(AgentSession.findAll).not.toHaveBeenCalled();
     expect(AgentSession.update).not.toHaveBeenCalled();
   }
 });

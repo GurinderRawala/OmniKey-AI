@@ -357,12 +357,9 @@ namespace OmniKey.Windows
         /// <see cref="DisplayedTaskInstructionHeading"/>: editable while the
         /// session can still be configured, then locked to the session.
         ///
-        /// The middle fallback matters. A session's <c>group_name</c> is
-        /// assigned by the backend only after the first final answer, so
-        /// between "user sends the first message" and "classification lands"
-        /// <see cref="AgentSessionInfo.GroupName"/> is still empty. Reading it
-        /// alone would flash "No project" over a chat the user had explicitly
-        /// filed, so we fall back to the group they picked on the way in.
+        /// Existing rows are authoritative, including explicitly ungrouped chats.
+        /// A first-turn placeholder already carries its selected project. Only a
+        /// pending session without a row falls back to the new-chat selection.
         /// </summary>
         public string DisplayedProjectGroupName
         {
@@ -371,9 +368,9 @@ namespace OmniKey.Windows
                 if (CanChangeSessionSetup)
                     return SelectedGroup?.GroupName ?? "No project";
 
-                var locked = ActiveSession?.GroupName;
-                if (!string.IsNullOrEmpty(locked))
-                    return locked!;
+                if (ActiveSession?.IsPinned == true) return "No project";
+
+                if (ActiveSession is { } session) return string.IsNullOrEmpty(session.GroupName) ? "No project" : session.GroupName;
 
                 return string.IsNullOrEmpty(SelectedGroup?.GroupName)
                     ? "No project"
