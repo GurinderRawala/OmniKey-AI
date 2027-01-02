@@ -34,17 +34,17 @@ function Write-Archive([string]$Path, [string[]]$Entries, [string]$Identity) {
     $zip=[IO.Compression.ZipFile]::Open($Path,[IO.Compression.ZipArchiveMode]::Create)
     try { foreach($name in $Entries) {
         $writer=[IO.StreamWriter]::new($zip.CreateEntry($name).Open())
-        try { if($name -eq $Identity){$writer.Write("<package><metadata><id>OmniKeyAI</id><version>$testVersion</version><channel>win</channel><mainExe>OmniKey.Windows.exe</mainExe></metadata></package>")}else{$writer.Write('signed package payload')} }finally{$writer.Dispose()}
+        try { if($name -eq $Identity){$writer.Write("<package><metadata><id>OmniKeyDesktop</id><version>$testVersion</version><channel>win</channel><mainExe>OmniKey.Windows.exe</mainExe></metadata></package>")}else{$writer.Write('signed package payload')} }finally{$writer.Dispose()}
     }}finally{$zip.Dispose()}
 }
 try {
     New-Item -ItemType Directory $root,"$root/releases","$root/publish"|Out-Null
     [IO.File]::WriteAllText("$root/publish/OmniKey.Windows.exe",'unsigned publish input')
-    [IO.File]::WriteAllText("$root/releases/OmniKeyAI-win-Setup.exe",'synthetic setup')
-    $package="$root/releases/OmniKeyAI-$testVersion-full.nupkg"
-    Write-Archive $package @('OmniKeyAI.nuspec','lib/app/OmniKey.Windows.exe','lib/app/OmniKey.Windows.dll','lib/app/OmniKey AI_ExecutionStub.exe','lib/app/Squirrel.exe') 'OmniKeyAI.nuspec'
-    Write-Archive "$root/releases/OmniKeyAI-win-Portable.zip" @('current/sq.version','current/OmniKey.Windows.exe','current/OmniKey.Windows.dll','OmniKey AI.exe','Update.exe') 'current/sq.version'
-    $manifest=@{Assets=@(@{PackageId='OmniKeyAI';Version=$testVersion;Type='Full';FileName=[IO.Path]::GetFileName($package);Size=(Get-Item $package).Length;SHA256=(Get-FileHash $package -Algorithm SHA256).Hash;SHA1=(Get-FileHash $package -Algorithm SHA1).Hash})}
+    [IO.File]::WriteAllText("$root/releases/OmniKeyDesktop-win-Setup.exe",'synthetic setup')
+    $package="$root/releases/OmniKeyDesktop-$testVersion-full.nupkg"
+    Write-Archive $package @('OmniKeyDesktop.nuspec','lib/app/OmniKey.Windows.exe','lib/app/OmniKey.Windows.dll','lib/app/OmniKey AI_ExecutionStub.exe','lib/app/Squirrel.exe') 'OmniKeyDesktop.nuspec'
+    Write-Archive "$root/releases/OmniKeyDesktop-win-Portable.zip" @('current/sq.version','current/OmniKey.Windows.exe','current/OmniKey.Windows.dll','OmniKey AI.exe','Update.exe') 'current/sq.version'
+    $manifest=@{Assets=@(@{PackageId='OmniKeyDesktop';Version=$testVersion;Type='Full';FileName=[IO.Path]::GetFileName($package);Size=(Get-Item $package).Length;SHA256=(Get-FileHash $package -Algorithm SHA256).Hash;SHA1=(Get-FileHash $package -Algorithm SHA1).Hash})}
     function Save-Manifest { $manifest|ConvertTo-Json -Depth 5|Set-Content "$root/releases/releases.win.json" }
     Save-Manifest
     Test-OmniKeyReleaseArtifacts "$root/releases" $testVersion $thumbprint
@@ -84,7 +84,7 @@ try {
     Expect-Failure {Test-OmniKeyReleaseArtifacts "$root/releases" $testVersion $thumbprint} 'full package is missing'
     Rename-Item ($package+'.missing') $package
     Write-Output 'PASS: stale hash/size, wrong version, traversal, wrong filename and missing package fail closed.'
-    $deltaName="OmniKeyAI-$testVersion-delta.nupkg"
+    $deltaName="OmniKeyDesktop-$testVersion-delta.nupkg"
     Copy-Item $package "$root/releases/$deltaName"
     $delta=$manifest.Assets[0].Clone();$delta.Type='Delta';$delta.FileName=$deltaName
     $manifest.Assets+=@($delta);Save-Manifest

@@ -11,7 +11,7 @@ The products do not currently share one version number.
 | CLI | `cli/package.json` | Git tag `v<CLI_VERSION>` drives the GitHub CLI release and Homebrew workflow. |
 | API | `api/package.json` | Deploy the API/container after merging the release artifacts. |
 | macOS | `CFBundleShortVersionString` and `CFBundleVersion` in `macOS/build_release_dmg.sh` | The matching `shortVersion` and `bundleVersion` in `api/src/index.ts` drive `/macos/appcast`. |
-| Windows | `Version`, `AssemblyVersion`, and `FileVersion` in `windows/OmniKey.Windows.csproj` | The matching `WIN_VERSION` in `api/src/index.ts` drives `/windows/update`. |
+| Windows | `Version`, `AssemblyVersion`, and `FileVersion` in `windows/OmniKey.Windows.csproj` | The full asset in `api/src/windowsUpdates.ts` supplies both the managed feed and `WIN_VERSION` for `/windows/update`. |
 
 For a minor release, increment the middle SemVer component and reset the patch component, for example `1.6.28` to `1.7.0`. Always increment the numeric macOS `CFBundleVersion`, even when rebuilding the same marketing version.
 
@@ -82,7 +82,7 @@ Update `windows/OmniKey.Windows.csproj`:
 - `<AssemblyVersion>X.Y.Z.0</AssemblyVersion>`
 - `<FileVersion>X.Y.Z.0</FileVersion>`
 
-Update `WIN_VERSION` in `api/src/index.ts` to the same `X.Y.Z` value. The Windows update endpoint reads this constant.
+Update the full asset in `api/src/windowsUpdates.ts` from the signed release as described below.
 
 ### Release helper
 
@@ -212,6 +212,33 @@ Open the packaged app—not a raw SwiftPM executable—and smoke-test the change
 `macOS/OmniKeyAI.app` and `.zip` are ignored; `macOS/OmniKeyAI.dmg` is tracked because the API Docker image serves it from `/macos/download`.
 
 ## 5. Build the Windows bundle
+
+### Managed Windows releases
+
+1. Run `windows/build_release_installer.ps1` with a new output directory, pinned
+   vpk 1.2.161, notes and the authorized Azure signing profile. Keep package ID
+   `OmniKeyDesktop`, channel `win` and per-user installation stable. The build
+   verifies publisher, timestamp, package identity, hashes and sizes. Run
+   `scripts/tests/windows-release-artifacts.Tests.ps1` and the Windows unit and
+   rendered smoke tests. Test fresh install and upgrade from the previous signed
+   build on a disposable profile before publication.
+2. Copy the current Full entry from `releases.win.json` to `api/src/windowsUpdates.ts`.
+   Keep its exact filename, version, size, SHA1 and SHA256. This channel serves
+   full packages only. Preserve the flat ZIP contract below, sign OmniKeyAI.exe
+   before final archiving and test Get-AppPayload and Copy-AppPayload in isolation.
+3. After CI and review, publish the verified Setup and full package with their
+   original filenames under `windows-vX.Y.Z` on GitHub. Keep older tags and
+   assets available. Compare downloaded bytes with the signed originals before
+   promoting main to release. Avoid marking desktop releases as the latest CLI.
+4. The deployed API switches the installer redirect and feed together. Check
+   `/windows/installer`, `/windows/updates/releases.win.json`, the advertised
+   package, `/windows/update` and the decompressed ZIP. Verify an installed
+   earlier version downloads, restarts and reports the new version.
+5. To withdraw an update, revert the feed, installer and ZIP together and
+   redeploy. Keep in-flight URLs available. Clients never downgrade automatically.
+   Ship a higher patch to correct already installed copies.
+
+### Portable ZIP
 
 Set the public backend before packaging:
 

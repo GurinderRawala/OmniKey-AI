@@ -58,7 +58,7 @@
     <link rel="stylesheet" href="/shell.css" />
     <link rel="stylesheet" href="/docs-paper.css?v=code-copy-2" />
     <link rel="stylesheet" href="/theme.css" />
-  <link rel="stylesheet" href="/code-copy.css?v=2" />
+    <link rel="stylesheet" href="/code-copy.css?v=2" />
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -115,7 +115,7 @@
         </nav>
         <div class="mobile-menu-actions">
           <a href="/macos/download" class="mobile-menu-download">Download for macOS</a>
-          <a href="/windows/download" class="mobile-menu-download mobile-menu-download--alt"
+          <a href="/windows/installer" class="mobile-menu-download mobile-menu-download--alt"
             >Download for Windows</a
           >
           <a
@@ -306,10 +306,17 @@ npm install -g omnikey-cli</code></pre>
                   </p>
                   <div class="docs-inline-actions">
                     <a href="/macos/download" class="btn btn-secondary btn-mac">Download macOS</a>
-                    <a href="/windows/download" class="btn btn-secondary btn-win"
-                      >Download Windows</a
+                    <a href="/windows/installer" class="btn btn-secondary btn-win"
+                      >Install Windows app</a
                     >
                   </div>
+                  <p>
+                    On Windows, save drafts and exit any portable copy from its tray menu before
+                    running Setup. Launch OmniKey AI from Start and replace shortcuts to the old
+                    copy. Under Updates, enable automatic downloads and restarts or choose when to
+                    install each release. The desktop updater leaves the daemon running. The
+                    <a href="/windows/download">portable ZIP</a> still requires manual replacement.
+                  </p>
                 </div>
               </article>
             </div>
@@ -1134,7 +1141,7 @@ Run focused validation and report remaining risk.</code></pre>
     </footer>
 
     <script src="/app.js" defer></script>
-  <script src="/vendor/clipboard/clipboard-copy.js" defer></script>
+    <script src="/vendor/clipboard/clipboard-copy.js" defer></script>
     <script src="/code-copy.js" defer></script>
   </body>
 </html>

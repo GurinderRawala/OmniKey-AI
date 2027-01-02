@@ -38,7 +38,7 @@ internal partial class UpdatesViewModel : ObservableObject
     public string WindowsActionLabel => _desktop.State.Phase switch
     {
         Updates.UpdatePhase.Ready => "Restart to update",
-        Updates.UpdatePhase.MigrationRequired => "Download portable bundle",
+        Updates.UpdatePhase.MigrationRequired => "Download Windows installer",
         Updates.UpdatePhase.Failed => "Retry Windows update",
         _ => "Update & Restart"
     };
@@ -139,7 +139,8 @@ internal partial class UpdatesViewModel : ObservableObject
         // Only a genuine deferral releases this marker; a failed launch still spent an attempt.
         if (SavePreferences(() => _preferences.LastAutomaticRestartVersion = _desktop.State.Release?.Version))
         {
-            var outcome = await _desktop.RestartAsync();
+            var outcome = await _desktop.RestartAsync(() =>
+                !_shutdown.IsCancellationRequested && AutomaticallyUpdateWindows && CanChangePreferences);
             if (outcome == Updates.RestartOutcome.Deferred)
                 SavePreferences(() => _preferences.LastAutomaticRestartVersion = null);
         }
@@ -150,14 +151,16 @@ internal partial class UpdatesViewModel : ObservableObject
     {
         if (_desktop.State.Phase == Updates.UpdatePhase.MigrationRequired)
         {
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Updates.DesktopUpdateController.PortableReleasesUrl) { UseShellExecute = true }); }
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Updates.DesktopUpdateController.InstallerUrl) { UseShellExecute = true }); }
             catch { _desktop.ReportMigrationError(); }
             return;
         }
-        if (_desktop.State.Phase == Updates.UpdatePhase.Ready) { await _desktop.RestartAsync(); return; }
-        if (_desktop.State.Release is null) await _desktop.CheckAsync(_shutdown.Token);
-        await _desktop.DownloadAsync(_shutdown.Token);
-        if (_desktop.State.Phase == Updates.UpdatePhase.Ready) await _desktop.RestartAsync();
+        if (_desktop.State.Phase == Updates.UpdatePhase.Ready) { await _desktop.RestartAsync(() => !_shutdown.IsCancellationRequested); return; }
+        if (_desktop.State.Phase == Updates.UpdatePhase.Failed || _desktop.State.Release is null)
+            await _desktop.CheckAsync(_shutdown.Token);
+        if (_desktop.State.Phase == Updates.UpdatePhase.Available)
+            await _desktop.DownloadAsync(_shutdown.Token);
+        if (_desktop.State.Phase == Updates.UpdatePhase.Ready) await _desktop.RestartAsync(() => !_shutdown.IsCancellationRequested);
     }
     private async Task CheckBackendAsync()
     {

@@ -9,12 +9,55 @@ namespace OmniKey.Windows.Tests;
 
 public sealed class DesktopUpdateControllerTests
 {
+    [Fact]
+    public async Task OptingOutDuringRestartPreparationDefersApply()
+    {
+        bool optedIn = true;
+        var client = new Client { PendingRelease = new("1.22.11") };
+        var controller = Create(client, save: () => { optedIn = false; return Task.CompletedTask; });
+        await controller.CheckAsync();
+        Assert.Equal(RestartOutcome.Deferred, await controller.RestartAsync(() => optedIn));
+        Assert.Equal(UpdatePhase.Ready, controller.State.Phase);
+        Assert.Equal(0, client.Applies);
+    }
+
+    [Fact]
+    public async Task DraftDuringVerificationDefersBeforeSavingAndAllowsRetry()
+    {
+        var client = new Client { PendingRelease = new("1.22.11") };
+        int checks = 0, saves = 0;
+        var controller = Create(client, () => Task.FromResult<string?>(++checks == 2 ? "New draft" : null),
+            save: () => { saves++; return Task.CompletedTask; });
+        await controller.CheckAsync();
+        Assert.Equal(RestartOutcome.Deferred, await controller.RestartAsync());
+        Assert.Equal(0, saves);
+        Assert.Equal(0, client.Applies);
+        Assert.Equal(RestartOutcome.Scheduled, await controller.RestartAsync());
+        Assert.Equal(1, saves);
+        Assert.Equal(1, client.Applies);
+    }
+
+    [Fact]
+    public async Task FailedIntegrityCheckNeverSchedulesRestart()
+    {
+        var client = new Client { PendingRelease = new("1.22.11"), VerificationError = new InvalidOperationException() };
+        var controller = Create(client);
+        await controller.CheckAsync();
+        Assert.Equal(RestartOutcome.LaunchFailed, await controller.RestartAsync());
+        Assert.Equal(UpdatePhase.Failed, controller.State.Phase);
+        Assert.NotNull(UpdateNotification.Key(controller.State, null, false));
+        Assert.Equal(0, client.Applies);
+        Assert.False(controller.ApplyScheduled);
+    }
+
     private sealed class Client : IDesktopUpdateClient
     {
         public bool IsInstalled { get; set; } = true;
         public DesktopRelease? PendingRelease { get; set; }
         public DesktopRelease? Available { get; set; } = new("1.22.10");
-        public Exception? CheckError, DownloadError, ApplyError;
+        public Exception? CheckError, DownloadError, ApplyError, VerificationError;
+        public Task VerifyPendingAsync(DesktopRelease release) =>
+            VerificationError is null ? Task.CompletedTask : Task.FromException(VerificationError);
         public int Checks, Downloads, Applies;
         public TaskCompletionSource? CheckGate;
         public async Task<DesktopRelease?> CheckAsync(CancellationToken token)
@@ -45,11 +88,11 @@ public sealed class DesktopUpdateControllerTests
         Assert.Contains("updated manually", controller.State.Message);
         Assert.Contains("send or save drafts and finish active work", controller.State.Message);
         Assert.Contains("Start Menu and Startup shortcuts", controller.State.Message);
-        Assert.DoesNotContain("1.22.9", DesktopUpdateController.PortableReleasesUrl);
+        Assert.Equal("https://getomnikey.com/windows/installer", DesktopUpdateController.InstallerUrl);
         controller.ReportMigrationError();
-        Assert.Contains(DesktopUpdateController.PortableReleasesUrl, controller.State.Message);
+        Assert.Contains(DesktopUpdateController.InstallerUrl, controller.State.Message);
         await controller.CheckAsync();
-        Assert.Contains("not published yet", controller.State.Message);
+        Assert.Contains("download the signed installer", controller.State.Message);
         await controller.DownloadAsync(); await controller.RestartAsync();
         Assert.Equal(0, client.Downloads); Assert.Equal(0, client.Applies);
     }

@@ -90,6 +90,20 @@
       <description>Five example workflows using OmniAgent with terminal access, authenticated browser sessions, and MCP integrations, plus permission and safety guidance.</description>
     </item>
     <item>
+      <title>OmniKey v1.8.36</title>
+      <link>https://getomnikey.com/changelog#v1.8.36</link>
+      <guid isPermaLink="false">omnikey-v1.8.36</guid>
+      <pubDate>Sat, 02 Jan 2027 00:00:00 +0000</pubDate>
+      <description><![CDATA[<ul><li>Clarify manual replacement, shortcuts and backend prerequisites in both release notes</li><li>Serve signed flat Windows 1.22.9 ZIP and update discovery notes</li><li>Address portable release and session reload review findings</li><li>Restore 20px Omni Agent mark with clipping protection</li><li>Normalize pin snapshot conflict response formatting</li><li>Restore groups on unpin and reduce Windows icons</li><li>Keep restart dismissals stable during registry outages</li><li>Separate authenticated daemon runtime from package ownership</li></ul>]]></description>
+    </item>
+    <item>
+      <title>OmniKey v1.8.34</title>
+      <link>https://getomnikey.com/changelog#v1.8.34</link>
+      <guid isPermaLink="false">omnikey-v1.8.34</guid>
+      <pubDate>Fri, 01 Jan 2027 00:00:00 +0000</pubDate>
+      <description><![CDATA[<ul><li>Prepare backend-first npm 1.8.34 without advancing Windows feed</li><li>Restore sidebar icon and stage signed 1.22.9 candidate</li><li>Restore command card reference radius</li><li>Inherit themed foreground in update cards</li><li>Restore palette and refine update navigation</li><li>Polish glass UI and persist session and model fixes</li><li>Integrate verified Azure Artifact Signing</li><li>Address update lifecycle and packaging review findings</li><li>Draft managed updates and explicit backend versions</li></ul>]]></description>
+    </item>
+    <item>
       <title>OmniKey v1.8.33</title>
       <link>https://getomnikey.com/changelog#v1.8.33</link>
       <guid isPermaLink="false">omnikey-v1.8.33</guid>
@@ -214,20 +228,6 @@
       <guid isPermaLink="false">omnikey-v1.8.16</guid>
       <pubDate>Sun, 08 Nov 2026 00:00:00 +0000</pubDate>
       <description><![CDATA[<ul><li>Reserve v1.8.16 for lint adoption and refresh validation baseline</li><li>Correct development Node range for locked Vite and Vitest</li><li>Preserve the existing Node.js development baseline</li><li>Propose release metadata updates through pull requests</li><li>Use supported native macOS runners</li><li>Align development Node.js requirements with ESLint</li><li>Add ESLint across TypeScript workspaces</li></ul>]]></description>
-    </item>
-    <item>
-      <title>OmniKey v1.8.15</title>
-      <link>https://getomnikey.com/changelog#v1.8.15</link>
-      <guid isPermaLink="false">omnikey-v1.8.15</guid>
-      <pubDate>Thu, 05 Nov 2026 00:00:00 +0000</pubDate>
-      <description><![CDATA[<ul><li>Bump API and CLI to 1.8.15</li><li>Use model progress and continue without progress cutoff</li><li>Continue progress-only responses instead of finalizing</li><li>Avoid onboarding for temporarily unavailable local daemons</li><li>Refine chat navigation and ship 1.9.12</li><li>Refresh 1.9.11 DMG with review fixes</li><li>Address review on stable restoration and session privacy</li><li>Package 1.9.11 build 71 with production update feed</li><li>Honor reading intent during loading and pause failed restoration</li><li>Make jump-to-latest control compact</li><li>Preserve chat reading position and remove streaming scroll loop</li></ul>]]></description>
-    </item>
-    <item>
-      <title>OmniKey v1.8.14</title>
-      <link>https://getomnikey.com/changelog#v1.8.14</link>
-      <guid isPermaLink="false">omnikey-v1.8.14</guid>
-      <pubDate>Thu, 29 Oct 2026 00:00:00 +0000</pubDate>
-      <description><![CDATA[<ul><li>Bump API and CLI to 1.8.14</li><li>Ground fallback progress in execution status</li><li>Validate auth budgets and constrain fallback progress claims</li><li>Restore chat progress and address review feedback</li><li>Preserve working context and recover stalled inspections</li></ul>]]></description>
     </item>
   </channel>
 </rss>

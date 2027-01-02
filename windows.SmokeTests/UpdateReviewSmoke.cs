@@ -27,6 +27,7 @@ internal static partial class Program
             throw new Exception("Pending-release test must not use a feed.");
         public System.Threading.Tasks.Task DownloadAsync(OmniKey.Windows.Updates.DesktopRelease release, IProgress<int> progress, System.Threading.CancellationToken token) =>
             throw new Exception("Pending-release test must not download.");
+        public System.Threading.Tasks.Task VerifyPendingAsync(OmniKey.Windows.Updates.DesktopRelease release) => System.Threading.Tasks.Task.CompletedTask;
         public void ScheduleApplyAndRestart() { Attempts++; throw new InvalidOperationException("Controlled launch failure"); }
     }
 
