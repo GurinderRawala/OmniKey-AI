@@ -15,7 +15,8 @@ env:
   TURBO_TELEMETRY_DISABLED: "1"
 
 jobs:
-  publish:
+  build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -24,10 +25,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # `registry-url` makes actions/setup-node write a project-scoped .npmrc
-      # containing  //registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN} .
-      # `always-auth` forces npm to actually use it on publish (without this,
-      # newer npm versions can skip the credential for unscoped packages).
       - name: Setup pnpm (version pinned in package.json)
         uses: pnpm/action-setup@v4
 
@@ -36,8 +33,6 @@ jobs:
         with:
           node-version: '22'
           cache: 'pnpm'
-          registry-url: 'https://registry.npmjs.org'
-          always-auth: true
 
       - name: Show versions
         run: |
@@ -59,12 +54,55 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/omnikey-consumer" --no-save --package-lock=false "$RUNNER_TEMP"/omnikey-pack/*.tgz
           node scripts/verify-cli-bundle.mjs "$RUNNER_TEMP/omnikey-consumer/node_modules/omnikey-cli" "$RUNNER_TEMP/omnikey-consumer"
 
-      # ── Publish the CLI workspace with npm ──────────────────────────────────
-      # NODE_AUTH_TOKEN is read by the .npmrc that actions/setup-node wrote.
-      # No provenance / trusted-publishing — that broke with a 404 because the
-      # package isn't registered as a trusted publisher on npmjs.org.
-      - name: Publish CLI to npm
-        run: npm publish --access public
-        working-directory: ./cli
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-cli
+          path: ${{ runner.temp }}/omnikey-pack/*.tgz
+          if-no-files-found: error
+          retention-days: 2
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.24.0'
+      - run: npm install --global npm@11.16.0 --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-cli
+      - name: Publish verified tarball via npm trusted publishing
+        run: |
+          set -euo pipefail
+          files=(omnikey-cli-*.tgz)
+          [[ ${#files[@]} == 1 && -f "${files[0]}" ]]
+          tarball="${files[0]}"
+          version=$(tar -xOf "$tarball" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0)).version')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          url="https://registry.npmjs.org/omnikey-cli/$version"
+          status=$(curl -sS --max-time 30 -o metadata.json -w '%{http_code}' "$url")
+          case "$status" in
+            200) echo "Version $version already exists. Checking integrity." ;;
+            404) npm publish --access public "./$tarball" ;;
+            *) echo "::error::Registry returned HTTP $status"; exit 1 ;;
+          esac
+
+          expected="sha512-$(openssl dgst -sha512 -binary "$tarball" | openssl base64 -A)"
+          for attempt in {1..60}; do
+            if curl -fsS --max-time 15 "$url" -o metadata.json; then
+              actual=$(node -p 'require("./metadata.json").dist.integrity')
+              if [[ "$actual" != "$expected" ]]; then
+                echo "::error::Published tarball differs from the verified build"
+                exit 1
+              fi
+              echo "Verified public omnikey-cli@$version"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::Registry has not made omnikey-cli@$version available. Check npm before retrying."
+          exit 1
