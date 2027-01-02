@@ -126,7 +126,20 @@ internal static partial class Program
                 throw new Exception("Failed Windows discovery must not label a backend-only notification as a Windows update.");
             if (!vm.HasWindowsAction || !vm.DesktopMessage.Contains("unavailable"))
                 throw new Exception("Windows discovery failure/retry was lost from Updates.");
-            Console.WriteLine("PASS: rendered Updates page, bottom Windows/backend/combined notifications, dismissal, retained controls and persisted preference (fake update client; no install/apply performed).");
+            void RestartFixture(string? latest, string installed = "1.8.35")
+            {
+                typeof(UpdatesViewModel).GetField("_backend", All)!.SetValue(vm,
+                    new BackendPackageStatus(installed, "1.8.34", latest, latest is not null, true, false, "Restart when idle."));
+                vm.HasBackendAction = latest is not null; vm.BackendRestartRequired = true;
+                typeof(UpdatesViewModel).GetMethod("Refresh", All)!.Invoke(vm, null); Pump();
+            }
+            RestartFixture("1.8.36"); vm.DismissNotificationCommand.Execute(null); Pump();
+            RestartFixture(null);
+            if (vm.NotificationVisible || notice.IsVisible) throw new Exception("Registry outage repeated dismissed restart.");
+            RestartFixture("1.8.36");
+            if (vm.NotificationVisible || notice.IsVisible) throw new Exception("Registry recovery repeated dismissed restart.");
+            RestartFixture("1.8.37", "1.8.36");
+            if (!vm.NotificationVisible || !notice.IsVisible) throw new Exception("New installed version failed to notify.");            Console.WriteLine("PASS: rendered Updates page, bottom Windows/backend/combined notifications, dismissal, retained controls and persisted preference (fake update client; no install/apply performed).");
         }
         finally { vm.Stop(); settingsWindow.Close(); shell.Close(); pageWindow.Close(); if (File.Exists(path)) File.Delete(path); }
     }
