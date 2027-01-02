@@ -21,10 +21,12 @@ internal static partial class Program
     private static readonly BindingFlags All = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
     [STAThread]
-    private static int Main()
+    private static int Main(string[] args)
     {
         // The app's production handler swallows dispatcher errors; tests must not.
         using var watchdog = new Timer(_ => Environment.FailFast("Windows smoke suite exceeded 120 seconds."), null, 120000, Timeout.Infinite);
+        if (args.Contains("--live-backend-readonly", StringComparer.Ordinal))
+            Velopack.VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
         var themePath = Path.Combine(Path.GetTempPath(), $"omnikey-theme-{Guid.NewGuid():N}.txt");
         var app = new App(themePath) { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.DispatcherUnhandledException += (_, e) => { Errors.Add(e.Exception); e.Handled = true; };
@@ -32,6 +34,7 @@ internal static partial class Program
         try
         {
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
+            if (args.Contains("--live-backend-readonly", StringComparer.Ordinal)) return ExerciseLiveBackendReadOnly(app);
             var page = new ChatPage();
             // Keep the real UI and bindings, but do not call the daemon or navigate.
             var onLoaded = (RoutedEventHandler)Delegate.CreateDelegate(typeof(RoutedEventHandler), page,
