@@ -163,7 +163,11 @@ describe('agent session metadata routes', () => {
       update: vi.fn(async (updates) => Object.assign(session, updates)),
     };
     mocks.findOne.mockResolvedValue(session);
-    await request(app()).patch('/api/agent/sessions/session-1').send({ isPinned: true });
+    const pinned = await request(app())
+      .patch('/api/agent/sessions/session-1')
+      .send({ isPinned: true });
+    expect(pinned.body.pinnedProjectName).toBe('Project');
+    expect(pinned.body).not.toHaveProperty('pinnedGroupSnapshot');
     expect(session).toMatchObject({
       isPinned: true,
       groupName: null,
@@ -174,7 +178,11 @@ describe('agent session metadata routes', () => {
     expect(session.pinnedGroupSnapshot).toBeDefined();
     mocks.findAll.mockResolvedValue([session]);
     const reload = await request(app()).get('/api/agent/sessions');
-    expect(reload.body[0]).toMatchObject({ isPinned: true, groupName: null });
+    expect(reload.body[0]).toMatchObject({
+      isPinned: true,
+      pinnedProjectName: 'Project',
+      groupName: null,
+    });
     expect(reload.body[0]).not.toHaveProperty('pinnedGroupSnapshot');
     const restored = await request(app())
       .patch('/api/agent/sessions/session-1')

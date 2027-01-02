@@ -142,9 +142,13 @@ describe('static blog pages', () => {
         'href="/macos/download" class="mobile-menu-download">Download for macOS',
       );
       expect(page).toContain('href="/windows/installer" class="mobile-menu-download');
+      expect(page).not.toContain('href="/windows/download"');
     }
+    const picker = fs.readFileSync(path.join(publicDir, 'app.js'), 'utf8');
+    expect(picker).toContain('href="/windows/installer"');
+    expect(picker).not.toContain('/windows/download');
     for (const page of [pages[0], pages[2]]) {
-      expect(page).toContain('href="/windows/download"');
+      expect(page).not.toContain('Portable ZIP');
     }
     expect(pages[1]).not.toContain('href="#omniagent"');
     const home = pages[0];

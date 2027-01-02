@@ -13,6 +13,28 @@ internal static partial class Program
 {
     private static void ExercisePinnedAndModels(App app)
     {
+        var history = ChatMessage.Assistant();
+        for (int i = 1; i <= 12; i++)
+        {
+            history.Blocks.Add(new(ChatBlockKind.AgentReasoning, $"Completed step {i}."));
+            history.Blocks.Add(new(ChatBlockKind.ShellCommand, $"echo {i}"));
+        }
+        var row = ChatMessageRow.Create(history);
+        if (row.ProgressRows.Count() != 5 || row.ProgressRows.First().ReasoningText != "Completed step 8." ||
+            row.VisibleToolActivities.Count() != 5 || row.VisibleToolActivities.First().Text != "echo 8")
+            throw new Exception("The two histories must show only their newest five rows.");
+        row.ShowMoreProgressCommand.Execute(null);
+        if (row.ProgressRows.Count() != 10 || row.VisibleToolActivities.Count() != 5) throw new Exception("Progress page leaked into tools.");
+        row.ShowMoreToolsCommand.Execute(null);
+        if (row.VisibleToolActivities.Count() != 10) throw new Exception("Wrong tool page size.");
+        row.ShowMoreProgressCommand.Execute(null);
+        row.ShowMoreToolsCommand.Execute(null);
+        if (row.HasMoreProgress || row.HasMoreToolActivities || row.ProgressRows.Count() != 12 || row.VisibleToolActivities.Count() != 12)
+            throw new Exception("Incomplete final timeline page.");
+        row.ShowLessProgressCommand.Execute(null);
+        row.ShowLessToolsCommand.Execute(null);
+        if (row.ProgressRows.Count() != 5 || row.VisibleToolActivities.Count() != 5) throw new Exception("Failed to collapse histories.");
+        Console.WriteLine("PASS: independent progress and script history pages (5, 10, 12, 5).");
         var model = (ChatModel)Activator.CreateInstance(typeof(ChatModel), nonPublic: true)!;
         var page = new ChatPage();
         var loaded = (RoutedEventHandler)Delegate.CreateDelegate(typeof(RoutedEventHandler), page, typeof(ChatPage).GetMethod("OnPageLoaded", All)!);
@@ -42,6 +64,8 @@ internal static partial class Program
         model.SelectedGroup = new AgentGroupInfo { GroupName="Previously selected project" };
         unpinned.IsPinned=true;
         if (model.DisplayedProjectGroupName!="No project") throw new Exception("Pinned active session still shows removed project.");
+        unpinned.PinnedProjectName="Saved project";
+        if (model.DisplayedProjectGroupName!="Saved project") throw new Exception("Pinned project lost on reload.");
         unpinned.IsPinned=false;
         if (model.DisplayedProjectGroupName!="No project") throw new Exception("Unpinned session shows unrelated selected project.");
         unpinned.GroupName="Session project";
@@ -56,7 +80,7 @@ internal static partial class Program
         model.UpdateSessionMetadataAsync(metadataSession,null,true,(_,_,_)=>Task.FromResult<AgentSessionInfo?>(null)).GetAwaiter().GetResult();
         if(metadataSession.IsPinned || metadataSession.GroupName!="Original project" || metadataSession.GroupDescription!="Original description")throw new Exception("Failed pin did not restore group membership.");
         model.UpdateSessionMetadataAsync(metadataSession,null,true,(_,_,_)=>Task.FromResult<AgentSessionInfo?>(new AgentSessionInfo {Id="metadata",Title="Durable pin",IsPinned=true})).GetAwaiter().GetResult();
-        if(!metadataSession.IsPinned || metadataSession.GroupName is not null || metadataSession.GroupDescription is not null)throw new Exception("Successful pin retained membership.");
+        if(metadataSession.PinnedProjectName!="Original project" || !metadataSession.IsPinned || metadataSession.GroupName is not null || metadataSession.GroupDescription is not null)throw new Exception("Successful pin retained membership.");
         var restoredResponse = AgentSessionService.ParseUpdatedSession("{\"id\":\"metadata\",\"title\":\"Durable pin\",\"isPinned\":false,\"groupName\":\"Original project\",\"groupDescription\":\"Original description\"}");
         model.UpdateSessionMetadataAsync(metadataSession,null,false,(_,_,_)=>Task.FromResult(restoredResponse)).GetAwaiter().GetResult();
         if(metadataSession.IsPinned || metadataSession.GroupName!="Original project" || metadataSession.GroupDescription!="Original description")throw new Exception("Unpin did not parse/adopt restored server membership.");

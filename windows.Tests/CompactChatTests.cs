@@ -11,7 +11,7 @@ public sealed class CompactChatTests
     public void PaginationUsesSmallTextActionsAndHasLessForGroupsAndTools()
     {
         var page=XDocument.Load(Path.Combine(Root(),"windows","Views","Pages","ChatPage.xaml"));
-        foreach(string command in new[]{"ShowMoreCommand","ShowLessCommand","ShowMoreToolsCommand","ShowLessToolsCommand"})
+        foreach(string command in new[]{"ShowMoreCommand","ShowLessCommand","ShowMoreToolsCommand","ShowLessToolsCommand","ShowMoreProgressCommand","ShowLessProgressCommand"})
         {
             var button=page.Descendants().Single(e=>(string?)e.Attribute("Command")=="{Binding "+command+"}");
             Assert.Equal("{StaticResource OK.TextActionStyle}",(string?)button.Attribute("Style"));

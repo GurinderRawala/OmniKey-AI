@@ -90,6 +90,13 @@ internal static partial class Program
             Capture(shell, "updates-windows-notification"); Capture(pageWindow, "updates-page-dark");
             vm.DismissNotificationCommand.Execute(null); Pump();
             if (notice.IsVisible || !vm.HasWindowsAction) throw new Exception("Dismissal removed update access or failed to hide notification.");
+            var npm = Descendants(page).OfType<CheckBox>().Single(c => c.Content?.ToString()?.Contains("backend package") == true);
+            if (npm.IsEnabled != OmniKey.Windows.ApiClient.IsSelfHosted || npm.IsChecked != false)
+                throw new Exception("Backend preference must be opt-in for local installations.");
+            vm.AutomaticallyUpdateBackend = true;
+            if (!new UpdatesViewModel(new SmokeUpdateClient(), path).AutomaticallyUpdateBackend || vm.AutomaticallyUpdateWindows)
+                throw new Exception("Backend opt-in did not persist independently.");
+            vm.AutomaticallyUpdateBackend = false;
             vm.AutomaticallyUpdateWindows = true;
             if (!new UpdatesViewModel(new SmokeUpdateClient(), path).AutomaticallyUpdateWindows) throw new Exception("Automatic preference did not persist.");
             vm.AutomaticallyUpdateWindows = false;

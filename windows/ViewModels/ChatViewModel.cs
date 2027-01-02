@@ -291,7 +291,8 @@ namespace OmniKey.Windows.ViewModels
             get
             {
                 var s = _model.ActiveSession;
-                return string.IsNullOrWhiteSpace(s?.GroupName) ? null : s!.GroupName;
+                var name = s?.IsPinned == true ? s.PinnedProjectName : s?.GroupName;
+                return string.IsNullOrWhiteSpace(name) ? null : name;
             }
         }
 
@@ -850,6 +851,9 @@ namespace OmniKey.Windows.ViewModels
             if (_toolsExpandedByMessage.TryGetValue(row.Source.Id, out var toolsExpanded))
                 row.IsToolsExpanded = toolsExpanded;
 
+            if (_progressHistoryByMessage.TryGetValue(row.Source.Id, out var progress) && progress.Visible > ToolActivityPagination.PageSize)
+                row.VisibleProgressCount = progress.Visible + Math.Max(0, row.ProgressMilestones.Count - progress.Total);
+            _progressHistoryByMessage[row.Source.Id] = (row.VisibleProgressCount, row.ProgressMilestones.Count);
             if (_toolHistoryByMessage.TryGetValue(row.Source.Id, out var history))
                 row.VisibleToolCount = history.Visible <= ToolActivityPagination.PageSize ? ToolActivityPagination.PageSize
                     : Math.Max(history.Visible, history.Visible + row.ToolActivities.Count - history.Total);
@@ -878,6 +882,8 @@ namespace OmniKey.Windows.ViewModels
                 _thinkingExpandedByMessage[row.Source.Id] = row.IsThinkingExpanded;
             else if (e.PropertyName == nameof(ChatMessageRow.IsToolsExpanded))
                 _toolsExpandedByMessage[row.Source.Id] = row.IsToolsExpanded;
+            else if (e.PropertyName == nameof(ChatMessageRow.VisibleProgressCount))
+                _progressHistoryByMessage[row.Source.Id] = (row.VisibleProgressCount, row.ProgressMilestones.Count);
             else if (e.PropertyName == nameof(ChatMessageRow.VisibleToolCount))
                 _toolHistoryByMessage[row.Source.Id] = (row.VisibleToolCount, row.ToolActivities.Count);
         }
@@ -975,6 +981,7 @@ namespace OmniKey.Windows.ViewModels
         /// <summary>Keep the tools disclosure independent from Thinking across row rebuilds.</summary>
         private readonly Dictionary<Guid, bool> _toolsExpandedByMessage = new();
         private readonly Dictionary<Guid, (int Visible, int Total)> _toolHistoryByMessage = new();
+        private readonly Dictionary<Guid, (int Visible, int Total)> _progressHistoryByMessage = new();
 
         /// <summary>Per-block persisted "expanded" flag. Same rationale as
         /// <see cref="_thinkingExpandedByMessage"/> but for individual
@@ -1256,7 +1263,23 @@ namespace OmniKey.Windows.ViewModels
         }
         public bool HasToolDisclosureCommand => ToolDisclosureCommand.Length > 0;
         public string ToolDisclosureLabel => (ToolActivities.LastOrDefault(tool => tool.IsActive) ?? ToolActivities.LastOrDefault())?.ToolStatusLabel ?? "Tool activity";
-        public IEnumerable<ChatBlockRow> ProgressRows => TimelineBlocks.Where(block => block.IsReasoning);
+        public IEnumerable<ChatBlockRow> ProgressRows => ProgressMilestones.Skip(ToolActivityPagination.StartIndex(ProgressMilestones.Count, VisibleProgressCount));
+        public bool HasMoreProgress => ProgressMilestones.Count > VisibleProgressCount;
+        public bool CanShowLessProgress => VisibleProgressCount > ToolActivityPagination.PageSize;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(ProgressRows))]
+        [NotifyPropertyChangedFor(nameof(HasMoreProgress))]
+        [NotifyPropertyChangedFor(nameof(CanShowLessProgress))]
+        [NotifyCanExecuteChangedFor(nameof(ShowMoreProgressCommand))]
+        [NotifyCanExecuteChangedFor(nameof(ShowLessProgressCommand))]
+        private int visibleProgressCount = ToolActivityPagination.PageSize;
+
+        [RelayCommand(CanExecute = nameof(HasMoreProgress))]
+        private void ShowMoreProgress() => VisibleProgressCount = ToolActivityPagination.NextCount(ProgressMilestones.Count, VisibleProgressCount);
+        [RelayCommand(CanExecute = nameof(CanShowLessProgress))]
+        private void ShowLessProgress() => VisibleProgressCount = ToolActivityPagination.PageSize;
+
         public bool HasSkillNotices => SkillNotices.Count > 0;
         public IReadOnlyList<ChatBlockRow> TimelineBlocks { get; }
         public IReadOnlyList<ChatBlockRow> ThinkingBlocks { get; }

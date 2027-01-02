@@ -4,14 +4,14 @@ import { Router } from 'express';
 // Never use GitHub's "latest" URL, which also tracks CLI and macOS releases.
 const full = {
   PackageId: 'OmniKeyDesktop',
-  Version: '1.22.11',
+  Version: '1.22.12',
   Type: 'Full',
-  FileName: 'OmniKeyDesktop-1.22.11-full.nupkg',
-  SHA1: '52E7691CC81404F86497F2261CC541B140EEB95F',
-  SHA256: '6653FDFB219F73D91DC1BC5E910ABFC263F7C80C4D8193E763B8A264E6E4C0EB',
-  Size: 84424478,
+  FileName: 'OmniKeyDesktop-1.22.12-full.nupkg',
+  SHA1: 'D2EF00E334ABB8FFD0393808EB78F89AA6DABBE8',
+  SHA256: 'F6A44FCA5A3CFBCA6830EC02FCEDB05CC50E10FCCCB226DC4E95EB389023E8F3',
+  Size: 84472637,
   NotesMarkdown:
-    '# Windows 1.22.11\n- Install once with the signed Windows x64 Setup to receive desktop updates.\n- Open Updates to check now or opt in to automatic updates. Drafts, active work and open editors defer restarts.\n- The desktop verifies cached packages before applying them. Backend updates remain separate.',
+    '# Windows 1.22.12\n- Reopening OmniKey restores your existing window from the tray.\n- Pinned chats retain their project label. CLI/API 1.8.38 restores it after reload.\n- Show More reveals earlier progress summaries and script activities five at a time.\n- Opt in to npm downloads in Updates. Installation waits for the local Windows service to stop.',
 };
 export const WIN_VERSION = full.Version;
 const releases = 'https://github.com/GurinderRawala/OmniKey-AI/releases/download/windows-v';

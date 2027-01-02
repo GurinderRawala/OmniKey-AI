@@ -21,8 +21,14 @@ internal static partial class Program
     private static readonly BindingFlags All = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
     [STAThread]
-    private static int Main()
+    private static int Main(string[] args)
     {
+        if (args is ["--reopen", var id])
+        {
+            using var other = new DesktopInstance(@"Local\OmniKey.Smoke." + Guid.Parse(id));
+            return other.IsPrimary ? 1 : 0;
+        }
+        if (args is ["--npm-stage-smoke"]) return ExerciseNpmStage().GetAwaiter().GetResult();
         // The app's production handler swallows dispatcher errors; tests must not.
         using var watchdog = new Timer(_ => Environment.FailFast("Windows smoke suite exceeded 120 seconds."), null, 120000, Timeout.Infinite);
         var themePath = Path.Combine(Path.GetTempPath(), $"omnikey-theme-{Guid.NewGuid():N}.txt");
@@ -41,6 +47,7 @@ internal static partial class Program
             window.Show();
             Pump();
             Console.WriteLine("Initial page rendered.");
+            ExerciseReopen(window);
             ExerciseTaskTemplateRefresh(page);
             ExerciseTheme(app, themePath);
             ExerciseSend(page, window);
@@ -66,6 +73,29 @@ internal static partial class Program
             return 1;
         }
         finally { window?.Close(); app.Shutdown(); File.Delete(themePath); }
+    }
+
+    private static void ExerciseReopen(Window window)
+    {
+        var id = Guid.NewGuid();
+        using var first = new DesktopInstance(@"Local\OmniKey.Smoke." + id);
+        int restores = 0;
+        for (int i = 0; i < 2; i++)
+        {
+            if (i == 0) window.Hide();
+            else window.WindowState = WindowState.Minimized;
+            using var second = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = Environment.ProcessPath!, UseShellExecute = false, CreateNoWindow = true,
+                ArgumentList = { "--reopen", id.ToString() }
+            })!;
+            if (!second.WaitForExit(5000) || second.ExitCode != 0) throw new Exception("Duplicate desktop did not exit.");
+            if (i == 0) first.Listen(window.Dispatcher, () => { restores++; OmniKey.Windows.Program.RestoreWindow(window); });
+            for (int n = 0; restores <= i && n < 50; n++) { Pump(); Thread.Sleep(20); }
+            if (restores != i + 1 || !window.IsVisible || window.WindowState == WindowState.Minimized)
+                throw new Exception("Launch did not restore the original window.");
+        }
+        Console.WriteLine("PASS: two secondary processes exited and restored the same hidden/minimized window.");
     }
 
     private static void ExerciseTaskTemplateRefresh(ChatPage page)

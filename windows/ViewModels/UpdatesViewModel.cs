@@ -17,8 +17,13 @@ internal partial class UpdatesViewModel : ObservableObject
     private bool _checking;
     private readonly System.Threading.CancellationTokenSource _shutdown = new();
     public bool CanAutomaticallyUpdateWindows => CanChangePreferences && _desktop.State.Phase != Updates.UpdatePhase.MigrationRequired;
+    public bool CanAutomaticallyUpdateBackend => CanChangePreferences && ApiClient.IsSelfHosted && !IsUpdatingBackend;
+    private Updates.BackendStage? _stage;
+    private bool _automaticStage;
+    private DateTimeOffset _nextBackendAttempt;
+    private Uri? _stageBackend;
     public bool CanChangePreferences => string.IsNullOrEmpty(PreferenceError);
-    partial void OnPreferenceErrorChanged(string value) { OnPropertyChanged(nameof(CanChangePreferences)); OnPropertyChanged(nameof(CanAutomaticallyUpdateWindows)); }
+    partial void OnPreferenceErrorChanged(string value) { OnPropertyChanged(nameof(CanChangePreferences)); OnPropertyChanged(nameof(CanAutomaticallyUpdateBackend)); OnPropertyChanged(nameof(CanAutomaticallyUpdateWindows)); }
     private DateTimeOffset _lastCheck;
     private string? _notificationKey;
     private string? _dismissedInMemory;
@@ -92,7 +97,7 @@ internal partial class UpdatesViewModel : ObservableObject
         catch { _preferences = System.Text.Json.JsonSerializer.Deserialize<Updates.UpdatePreferences>(old)!; PreferenceError = "Update preferences could not be saved. Automatic changes are paused; check disk access."; return false; }
     }
     public void Start() { _timer.Start(); _ = CheckForUpdatesAsync(); }
-    public void Stop() { _timer.Stop(); _shutdown.Cancel(); }
+    public void Stop() { _timer.Stop(); _shutdown.Cancel(); if (!IsUpdatingBackend) _stage?.Discard(); }
     public async Task CheckOnLoadAsync()
     {
         if (DateTimeOffset.UtcNow - _lastCheck > TimeSpan.FromMinutes(5)) await CheckForUpdatesAsync();
@@ -101,7 +106,7 @@ internal partial class UpdatesViewModel : ObservableObject
     private void Refresh()
     {
         if (!IsChecking) _notificationKey = Updates.UpdateNotification.Key(_desktop.State, HasBackendAction ? _backend?.LatestVersion : null, BackendRestartRequired, _backend?.InstalledVersion, _backend?.RunningVersion);
-        foreach (var name in new[] { nameof(InstalledBackendVersion), nameof(RunningBackendVersion), nameof(LatestBackendVersion), nameof(DesktopMessage), nameof(DesktopVersion), nameof(ReleaseNotes), nameof(DownloadProgress), nameof(IsDownloading), nameof(IsChecking), nameof(IsBusy), nameof(HasWindowsAction), nameof(WindowsActionLabel), nameof(NotificationVisible), nameof(NotificationTitle), nameof(CanAutomaticallyUpdateWindows) }) OnPropertyChanged(name);
+        foreach (var name in new[] { nameof(InstalledBackendVersion), nameof(RunningBackendVersion), nameof(LatestBackendVersion), nameof(DesktopMessage), nameof(DesktopVersion), nameof(ReleaseNotes), nameof(DownloadProgress), nameof(IsDownloading), nameof(IsChecking), nameof(IsBusy), nameof(HasWindowsAction), nameof(WindowsActionLabel), nameof(NotificationVisible), nameof(NotificationTitle), nameof(CanAutomaticallyUpdateBackend), nameof(CanAutomaticallyUpdateWindows) }) OnPropertyChanged(name);
         WindowsUpdateCommand.NotifyCanExecuteChanged();
         UpdateBackendCommand.NotifyCanExecuteChanged();
     }
@@ -121,18 +126,20 @@ internal partial class UpdatesViewModel : ObservableObject
     private async Task TickAsync()
     {
         if (_shutdown.IsCancellationRequested || _checking || IsUpdatingBackend) return;
+        if (_stage is not null) await ActivateBackendAsync();
         if (DateTimeOffset.UtcNow - _lastCheck > TimeSpan.FromHours(4)) await CheckForUpdatesAsync();
-        if (!string.IsNullOrEmpty(PreferenceError)) return;
+        if (!string.IsNullOrEmpty(PreferenceError) || _shutdown.IsCancellationRequested || IsUpdatingBackend) return;
         if (AutomaticallyUpdateWindows)
         {
             if (_desktop.State.Phase == Updates.UpdatePhase.Available) await _desktop.DownloadAsync(_shutdown.Token);
             await TryAutomaticRestartAsync();
         }
-        if (AutomaticallyUpdateBackend && HasBackendAction && _backend?.CanUpdate == true) await UpdateBackendAsync();
+        if (!_shutdown.IsCancellationRequested && AutomaticallyUpdateBackend && CanUpdateBackend() && DateTimeOffset.UtcNow >= _nextBackendAttempt)
+            await DownloadBackendAsync(true);
     }
     internal async Task TryAutomaticRestartAsync()
     {
-        if (_shutdown.IsCancellationRequested || !AutomaticallyUpdateWindows || !CanChangePreferences ||
+        if (_shutdown.IsCancellationRequested || IsUpdatingBackend || !AutomaticallyUpdateWindows || !CanChangePreferences ||
             _desktop.State.Phase != Updates.UpdatePhase.Ready ||
             _preferences.LastAutomaticRestartVersion == _desktop.State.Release?.Version) return;
         // Persist before the attempt to prevent loops even if the process exits during scheduling.
@@ -145,7 +152,7 @@ internal partial class UpdatesViewModel : ObservableObject
                 SavePreferences(() => _preferences.LastAutomaticRestartVersion = null);
         }
     }
-    private bool CanWindowsUpdate() => HasWindowsAction && !IsChecking && !IsDownloading;
+    private bool CanWindowsUpdate() => HasWindowsAction && !IsBusy;
     [RelayCommand(CanExecute = nameof(CanWindowsUpdate))]
     private async Task WindowsUpdateAsync()
     {
@@ -164,6 +171,7 @@ internal partial class UpdatesViewModel : ObservableObject
     }
     private async Task CheckBackendAsync()
     {
+        if (_stage is not null) { await ActivateBackendAsync(); return; }
         if (!ApiClient.IsSelfHosted) { BackendMessage = "This backend is managed remotely. Local npm updates do not apply."; HasBackendAction = false; BackendRestartRequired = false; _backend = null; BackendVersions = "No local backend package (remotely managed)"; return; }
         try
         {
@@ -176,20 +184,58 @@ internal partial class UpdatesViewModel : ObservableObject
         catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { return; }
         catch { _backend = null; BackendVersions = "Installed: unknown | Running: unknown | Latest: unknown"; BackendRestartRequired = false; BackendMessage = "Cannot verify the running backend and its installation. Check daemon connectivity and npm, then retry. No package was changed."; HasBackendAction = false; }
     }
-    private bool CanUpdateBackend() => HasBackendAction && !IsUpdatingBackend && _backend?.CanUpdate == true;
+    private bool CanUpdateBackend() => !_shutdown.IsCancellationRequested && !_checking && _stage is null && HasBackendAction && !IsUpdatingBackend && _backend?.CanUpdate == true;
     [RelayCommand(CanExecute = nameof(CanUpdateBackend))]
-    private async Task UpdateBackendAsync()
+    private Task UpdateBackendAsync() => DownloadBackendAsync(false);
+
+    private async Task DownloadBackendAsync(bool automatic)
     {
-        if (_backend is null) return;
+        if (!CanUpdateBackend() || _backend is null) return;
+        IsUpdatingBackend = true; Refresh();
+        _nextBackendAttempt = DateTimeOffset.UtcNow.AddHours(4);
+        try
+        {
+            BackendMessage = "Installing the new npm version in a separate folder…";
+            _stageBackend = new Uri(ApiClient.BaseUrl);
+            _stage = await Updates.BackendPackageUpdater.StageAsync(_backend, _shutdown.Token);
+            _automaticStage = automatic;
+            HasBackendAction = false;
+            BackendMessage = $"Version {_stage.Version} is ready. When idle, stop OmnikeyDaemon and keep OmniKey open. Keep this window open until verification and installation finish.";
+        }
+        catch (Exception) { BackendMessage = "Could not stage the npm update. Check npm access, service ownership and network, then retry. The running package was left in place."; }
+        finally { IsUpdatingBackend = false; Refresh(); }
+    }
+
+    private async Task ActivateBackendAsync()
+    {
+        if (_stage is not { } stage || IsUpdatingBackend) return;
         IsUpdatingBackend = true; Refresh();
         try
         {
-            await Updates.BackendPackageUpdater.UpdateAsync(_backend, new Progress<string>(message => BackendMessage = message));
-            await CheckBackendAsync();
-            BackendMessage = "Backend package updated. Restart the daemon when all sessions are idle; it is still running the previous version. No daemon was stopped or restarted.";
+            if (!ApiClient.IsSelfHosted || _stageBackend != new Uri(ApiClient.BaseUrl) ||
+                (_automaticStage && (!AutomaticallyUpdateBackend || !CanChangePreferences)))
+            {
+                _stage = null;
+                await Task.Run(stage.Discard);
+                BackendMessage = "Pending backend download discarded. Check for updates to retry.";
+                return;
+            }
+            if (!await Updates.BackendPackageUpdater.TryActivateAsync(stage, _stageBackend!, _shutdown.Token))
+            {
+                BackendMessage = $"Version {stage.Version} is ready. Stop OmnikeyDaemon when idle and keep OmniKey open until installation finishes.";
+                return;
+            }
+            _stage = null;
+            _backend = new(stage.Version, null, stage.Version, false, true, false, "Installation complete.");
             BackendRestartRequired = true;
+            BackendMessage = $"Installed omnikey-cli {stage.Version}. Start OmnikeyDaemon to use it.";
         }
-        catch (Exception) { BackendMessage = "Backend update did not complete. No daemon restart was requested. Check npm permissions/network and retry from Updates."; }
+        catch (Exception)
+        {
+            _stage = null;
+            await Task.Run(stage.Discard);
+            BackendMessage = "Could not activate the staged package. Check the installed version and service status before retrying.";
+        }
         finally { IsUpdatingBackend = false; Refresh(); }
     }
     [RelayCommand]

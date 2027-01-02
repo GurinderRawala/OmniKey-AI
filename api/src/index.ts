@@ -282,7 +282,9 @@ app.get('/windows/update', (req, res) => {
       ``,
       'Download the signed installer at https://getomnikey.com/windows/installer to enable managed updates.',
       'Save drafts, finish work and exit the portable app from the tray before running Setup. Replace old shortcuts.',
-      'Open Updates in the installed app to enable automatic Windows updates. The ZIP remains manual.',
+      'Reopening the app restores your existing window. Show More reveals earlier progress and script entries.',
+      'Pinned chats keep their project label with CLI/API 1.8.38. Updates can stage local npm updates.',
+      'Open Updates in the installed app to enable automatic Windows updates.',
       'The desktop updater leaves your backend running.',
     ].join('\n'),
   });

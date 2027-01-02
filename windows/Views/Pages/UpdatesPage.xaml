@@ -32,9 +32,9 @@
                     <TextBlock Text="{Binding BackendVersionNotice}" TextWrapping="Wrap" Margin="0,10" Foreground="{DynamicResource Nord.SecondaryTextBrush}" />
                     <TextBlock Text="{Binding BackendMessage}" TextWrapping="Wrap" />
                     <ProgressBar IsIndeterminate="True" Height="6" Margin="0,12" Visibility="{Binding IsUpdatingBackend, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                    <ui:Button Content="Update backend package" Command="{Binding UpdateBackendCommand}" Margin="0,12,0,0" Visibility="{Binding HasBackendAction, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                    <CheckBox Margin="0,18,0,8" Content="Automatically update this installation's backend package" IsChecked="{Binding AutomaticallyUpdateBackend}" IsEnabled="False" ToolTip="Not available until safe side-by-side staging is verified." />
-                    <TextBlock Text="Backend package updates are not yet enabled: safe staging and running-version compatibility verification are required. The desktop never silently restarts or stops your daemon." TextWrapping="Wrap" Foreground="{DynamicResource Nord.SecondaryTextBrush}" />
+                    <ui:Button Content="Download backend update" Command="{Binding UpdateBackendCommand}" Margin="0,12,0,0" Visibility="{Binding HasBackendAction, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <CheckBox Margin="0,18,0,8" Content="Automatically update this installation's backend package" IsChecked="{Binding AutomaticallyUpdateBackend}" IsEnabled="{Binding CanAutomaticallyUpdateBackend}" />
+                    <TextBlock Text="Updates download separately for a verified local npm service. When sessions are idle, stop OmnikeyDaemon and keep this app open until installation finishes. Then start the service. OmniKey never stops or restarts it automatically." TextWrapping="Wrap" Foreground="{DynamicResource Nord.SecondaryTextBrush}" />
                 </StackPanel>
             </Border>
             <ui:Button Content="Check for updates / Retry" Command="{Binding CheckForUpdatesCommand}" Margin="0,12" />
