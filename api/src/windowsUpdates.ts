@@ -7,9 +7,9 @@ const full = {
   Version: '1.22.11',
   Type: 'Full',
   FileName: 'OmniKeyDesktop-1.22.11-full.nupkg',
-  SHA1: 'B38ADC456AEC75ED1B8D7279A80E5E3B3821003B',
-  SHA256: 'B801994800C9D1BCCC55C197844D1796AB6366B3785C3FBA68AD0A73AE2CCD87',
-  Size: 84424366,
+  SHA1: '52E7691CC81404F86497F2261CC541B140EEB95F',
+  SHA256: '6653FDFB219F73D91DC1BC5E910ABFC263F7C80C4D8193E763B8A264E6E4C0EB',
+  Size: 84424478,
   NotesMarkdown:
     '# Windows 1.22.11\n- Install once with the signed Windows x64 Setup to receive desktop updates.\n- Open Updates to check now or opt in to automatic updates. Drafts, active work and open editors defer restarts.\n- The desktop verifies cached packages before applying them. Backend updates remain separate.',
 };

@@ -156,8 +156,10 @@ internal partial class UpdatesViewModel : ObservableObject
             return;
         }
         if (_desktop.State.Phase == Updates.UpdatePhase.Ready) { await _desktop.RestartAsync(() => !_shutdown.IsCancellationRequested); return; }
-        if (_desktop.State.Release is null) await _desktop.CheckAsync(_shutdown.Token);
-        await _desktop.DownloadAsync(_shutdown.Token);
+        if (_desktop.State.Phase == Updates.UpdatePhase.Failed || _desktop.State.Release is null)
+            await _desktop.CheckAsync(_shutdown.Token);
+        if (_desktop.State.Phase == Updates.UpdatePhase.Available)
+            await _desktop.DownloadAsync(_shutdown.Token);
         if (_desktop.State.Phase == Updates.UpdatePhase.Ready) await _desktop.RestartAsync(() => !_shutdown.IsCancellationRequested);
     }
     private async Task CheckBackendAsync()

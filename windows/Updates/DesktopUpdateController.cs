@@ -96,9 +96,13 @@ internal sealed class DesktopUpdateController
             try { await _client.VerifyPendingAsync(release!); }
             catch (Exception ex)
             {
-                Set(new(UpdatePhase.Failed, "Could not verify the downloaded update. Check for updates again. " + SafeError(ex)));
+                Set(new(UpdatePhase.Failed, "Could not verify the downloaded update. Check for updates again. " + SafeError(ex), release));
                 return RestartOutcome.LaunchFailed;
             }
+            // Verification can take long enough for a new draft or dialog to appear.
+            blocker = await _restartBlocker();
+            if (blocker is not null) { Set(State with { Message = "Restart pending: " + blocker }); return RestartOutcome.Deferred; }
+            if (stillRequested?.Invoke() == false) return RestartOutcome.Deferred;
             // State is saved BEFORE starting Update.exe's bounded exit wait. Never touch the daemon.
             await _prepareShutdown();
             // Recheck after any asynchronous state save to close the active-work race.

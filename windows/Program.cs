@@ -74,6 +74,7 @@ namespace OmniKey.Windows
             using var instance = new System.Threading.Mutex(false, previewOnly ? null : @"Local\OmniKeyAI.Desktop", out bool first);
             if (!previewOnly && !first)
             {
+                instance.Dispose(); // A duplicate dialog must not keep the original process's mutex alive.
                 MessageBox.Show("OmniKey AI is already running. Open it from the system tray.", "OmniKey AI");
                 return;
             }

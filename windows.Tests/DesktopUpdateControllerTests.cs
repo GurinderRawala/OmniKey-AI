@@ -22,6 +22,22 @@ public sealed class DesktopUpdateControllerTests
     }
 
     [Fact]
+    public async Task DraftDuringVerificationDefersBeforeSavingAndAllowsRetry()
+    {
+        var client = new Client { PendingRelease = new("1.22.11") };
+        int checks = 0, saves = 0;
+        var controller = Create(client, () => Task.FromResult<string?>(++checks == 2 ? "New draft" : null),
+            save: () => { saves++; return Task.CompletedTask; });
+        await controller.CheckAsync();
+        Assert.Equal(RestartOutcome.Deferred, await controller.RestartAsync());
+        Assert.Equal(0, saves);
+        Assert.Equal(0, client.Applies);
+        Assert.Equal(RestartOutcome.Scheduled, await controller.RestartAsync());
+        Assert.Equal(1, saves);
+        Assert.Equal(1, client.Applies);
+    }
+
+    [Fact]
     public async Task FailedIntegrityCheckNeverSchedulesRestart()
     {
         var client = new Client { PendingRelease = new("1.22.11"), VerificationError = new InvalidOperationException() };
@@ -29,6 +45,7 @@ public sealed class DesktopUpdateControllerTests
         await controller.CheckAsync();
         Assert.Equal(RestartOutcome.LaunchFailed, await controller.RestartAsync());
         Assert.Equal(UpdatePhase.Failed, controller.State.Phase);
+        Assert.NotNull(UpdateNotification.Key(controller.State, null, false));
         Assert.Equal(0, client.Applies);
         Assert.False(controller.ApplyScheduled);
     }
