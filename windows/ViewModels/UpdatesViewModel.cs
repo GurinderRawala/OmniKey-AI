@@ -25,7 +25,7 @@ internal partial class UpdatesViewModel : ObservableObject
     public string DesktopMessage => _desktop.State.Message;
     public string DesktopVersion => _desktop.State.Release?.Version is { } version ? $"{CurrentVersion} → {version}" : CurrentVersion;
     public string InstalledBackendVersion => _backend?.InstalledVersion ?? "Unknown (installation not verified)";
-    public string RunningBackendVersion => _backend?.RunningVersion ?? "Unknown (daemon does not report its loaded version)";
+    public string RunningBackendVersion => _backend?.RunningVersion ?? "Unknown (running daemon metadata unavailable)";
     public string LatestBackendVersion => _backend?.LatestVersion ?? "Unknown (not checked or registry unavailable)";
     public string BackendVersionNotice => "Installed package and running daemon versions can differ. Updating a package does not restart the daemon.";
     public string ReleaseNotes => _desktop.State.Release?.Notes ?? "";
@@ -99,7 +99,7 @@ internal partial class UpdatesViewModel : ObservableObject
 
     private void Refresh()
     {
-        if (!IsChecking) _notificationKey = Updates.UpdateNotification.Key(_desktop.State, HasBackendAction ? _backend?.LatestVersion : null, BackendRestartRequired);
+        if (!IsChecking) _notificationKey = Updates.UpdateNotification.Key(_desktop.State, HasBackendAction ? _backend?.LatestVersion : null, BackendRestartRequired, _backend?.InstalledVersion, _backend?.RunningVersion);
         foreach (var name in new[] { nameof(InstalledBackendVersion), nameof(RunningBackendVersion), nameof(LatestBackendVersion), nameof(DesktopMessage), nameof(DesktopVersion), nameof(ReleaseNotes), nameof(DownloadProgress), nameof(IsDownloading), nameof(IsChecking), nameof(IsBusy), nameof(HasWindowsAction), nameof(WindowsActionLabel), nameof(NotificationVisible), nameof(NotificationTitle) }) OnPropertyChanged(name);
         WindowsUpdateCommand.NotifyCanExecuteChanged();
         UpdateBackendCommand.NotifyCanExecuteChanged();
@@ -163,12 +163,13 @@ internal partial class UpdatesViewModel : ObservableObject
         if (!ApiClient.IsSelfHosted) { BackendMessage = "This backend is managed remotely. Local npm updates do not apply."; HasBackendAction = false; BackendRestartRequired = false; _backend = null; BackendVersions = "No local backend package (remotely managed)"; return; }
         try
         {
-            _backend = await Updates.BackendPackageUpdater.CheckAsync();
+            _backend = await Updates.BackendPackageUpdater.CheckAsync(_shutdown.Token);
             BackendVersions = $"Installed: {_backend.InstalledVersion ?? "unknown"} · Running: {_backend.RunningVersion ?? "unknown"} · Latest: {_backend.LatestVersion ?? "unknown"}";
             HasBackendAction = _backend.UpdateAvailable;
             BackendRestartRequired = _backend.RestartRequired;
             BackendMessage = _backend.Message;
         }
+        catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { return; }
         catch { _backend = null; BackendVersions = "Installed: unknown | Running: unknown | Latest: unknown"; BackendRestartRequired = false; BackendMessage = "Cannot verify the running backend and its installation. Check daemon connectivity and npm, then retry. No package was changed."; HasBackendAction = false; }
     }
     private bool CanUpdateBackend() => HasBackendAction && !IsUpdatingBackend && _backend?.CanUpdate == true;

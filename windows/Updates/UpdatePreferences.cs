@@ -42,10 +42,10 @@ internal static class UpdateNotification
 {
     // Progress and periodic polling do not generate a new notification. Ready and failure
     // are important transitions and may notify once even if availability was dismissed.
-    public static string? Key(DesktopUpdateState desktop, string? backendVersion, bool restartRequired) =>
+    public static string? Key(DesktopUpdateState desktop, string? backendVersion, bool restartRequired, string? installedVersion = null, string? runningVersion = null) =>
         desktop.Phase is UpdatePhase.Available or UpdatePhase.Downloading or UpdatePhase.Ready || (desktop.Phase == UpdatePhase.Failed && desktop.Release is not null)
             || backendVersion is not null || restartRequired
-        ? $"{desktop.Release?.Version}:{DesktopKey(desktop.Phase)}|{backendVersion}|{restartRequired}" : null;
+        ? $"{desktop.Release?.Version}:{DesktopKey(desktop.Phase)}|{backendVersion}|{restartRequired}" + (restartRequired ? $"|{installedVersion}|{runningVersion}" : "") : null;
     private static string DesktopKey(UpdatePhase phase) => phase switch
     {
         UpdatePhase.Downloading => "Available",

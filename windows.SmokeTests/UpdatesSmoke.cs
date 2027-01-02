@@ -98,6 +98,19 @@ internal static partial class Program
                 !ReadVersion("LatestBackendVersionText").StartsWith("Unknown"))
                 throw new Exception("Settings conflated installed and running versions or lost known installed version.");
             Console.WriteLine("PASS: Settings > Check for updates shows separate installed/running/latest npm versions and honest unknown states.");
+            var independent = BackendPackageDiscovery.CheckAsync(
+                () => throw new BackendProbeException(BackendProbeFailure.AccessDenied),
+                () => Task.FromResult("1.8.35"),
+                () => Task.FromResult(new BackendRuntimeInfo("1.8.34", 2, 3))).GetAwaiter().GetResult();
+            typeof(UpdatesViewModel).GetField("_backend", All)!.SetValue(vm, independent);
+            vm.HasBackendAction = independent.UpdateAvailable;
+            vm.BackendMessage = independent.Message;
+            typeof(UpdatesViewModel).GetMethod("Refresh", All)!.Invoke(vm, null); Pump();
+            if (!ReadVersion("InstalledBackendVersionText").StartsWith("Unknown") || ReadVersion("RunningBackendVersionText") != "1.8.34")
+                throw new Exception("Ownership failure erased independent daemon runtime information.");
+            if (vm.UpdateBackendCommand.CanExecute(null) || !vm.BackendMessage.Contains("inspection permission") || !vm.BackendMessage.Contains("Incompatible backend protocol"))
+                throw new Exception("Ownership/protocol diagnostics or disabled-write policy were lost.");
+            Capture(settingsWindow, "runtime-identity-independent");
             // Restore an available backend after exercising registry failure. A title alone
             // is not evidence that the bottom notification actually rendered.
             typeof(UpdatesViewModel).GetField("_backend", All)!.SetValue(vm,

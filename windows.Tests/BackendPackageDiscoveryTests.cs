@@ -29,7 +29,9 @@ public sealed class BackendPackageDiscoveryTests
     [Fact]
     public async Task IdentityFailureIsNotReportedAsVerified()
     {
-        await Assert.ThrowsAsync<InvalidOperationException>(() => BackendPackageDiscovery.CheckAsync(
-            () => throw new InvalidOperationException(), () => Task.FromResult("1.8.34")));
+        var result = await BackendPackageDiscovery.CheckAsync(
+            () => throw new InvalidOperationException(), () => Task.FromResult("1.8.34"));
+        Assert.Null(result.Installation); Assert.Null(result.InstalledVersion); Assert.False(result.CanUpdate);
+        Assert.Equal("1.8.34", result.LatestVersion);
     }
 }
