@@ -6,7 +6,7 @@ namespace OmniKey.Windows.Updates;
 /// <summary>Fail closed unless OS listener identity matches a supported npm global package.
 /// A command on PATH is not evidence of ownership. Paths come from the verified local
 /// listener command line, never from unauthenticated remote update metadata.</summary>
-internal sealed record BackendInstallation(string PackageRoot, string Prefix, string InstalledVersion, string? RunningVersion);
+internal sealed record BackendInstallation(string PackageRoot, string Prefix, string InstalledVersion, string? RunningVersion, bool ManagedService = false);
 
 internal static class BackendInstallationPolicy
 {

@@ -21,9 +21,11 @@ public sealed class ToolActivityPaginationTests
         Assert.Equal(start, ToolActivityPagination.StartIndex(total, visible));
 
     [Fact]
-    public void MoreRevealsTenEarlierItemsWithoutOverflow()
+    public void MoreRevealsFiveEarlierItemsWithoutOverflow()
     {
-        Assert.Equal(20, ToolActivityPagination.NextCount(25, 10));
+        Assert.Equal(5, ToolActivityPagination.PageSize);
+        Assert.Equal(10, ToolActivityPagination.NextCount(25, 5));
+        Assert.Equal(15, ToolActivityPagination.NextCount(25, 10));
         Assert.Equal(25, ToolActivityPagination.NextCount(25, 20));
         Assert.Equal(int.MaxValue, ToolActivityPagination.NextCount(int.MaxValue, int.MaxValue));
     }

@@ -123,7 +123,7 @@ test('all pages: dark-only despite saved preferences, five widths, images, metad
           if (
             !href.startsWith('/') ||
             href.startsWith('//') ||
-            /\/(macos|windows)\/download/.test(href) ||
+            /\/(?:macos\/download|windows\/installer)/.test(href) ||
             checked.has(href)
           )
             continue;
@@ -301,7 +301,7 @@ test('download chooser: no automatic request, both bundles, Escape/backdrop and 
   const c = await context();
   const p = await c.newPage();
   let count = 0;
-  await c.route(/\/(macos|windows)\/download$/, (r) => {
+  await c.route(/\/(?:macos\/download|windows\/installer)$/, (r) => {
     count++;
     return r.fulfill({
       status: 200,
@@ -318,14 +318,15 @@ test('download chooser: no automatic request, both bundles, Escape/backdrop and 
     await trigger.click();
     assert.equal(count, 0);
     assert(await p.locator('dialog').isVisible());
+    assert.equal(await p.locator('dialog a[href="/windows/download"]').count(), 0);
     await p.keyboard.press('Escape');
     assert(await p.locator('dialog').isHidden());
     assert(await trigger.evaluate((e) => document.activeElement === e));
-    for (const os of ['macos', 'windows']) {
+    for (const destination of ['/macos/download', '/windows/installer']) {
       await trigger.click();
       await Promise.all([
         p.waitForEvent('download'),
-        p.locator(`dialog a[href="/${os}/download"]`).click(),
+        p.locator(`dialog a[href="${destination}"]`).click(),
       ]);
       assert(await p.locator('dialog').isHidden());
     }
@@ -373,7 +374,7 @@ test('download totals: shared request, formatted aggregate, zero and unavailable
       else {
         assert(await count.isVisible());
         const expected = await p.evaluate(
-          (n) => `${n.toLocaleString()} total downloads`,
+          (n) => `${n.toLocaleString()} download requests`,
           fixture.expected,
         );
         assert.equal(await count.textContent(), expected);
@@ -403,7 +404,7 @@ test('download totals can arrive after the dialog opens', async () => {
   assert(await p.locator('.download-dialog-count').isHidden());
   release();
   await p.locator('.download-dialog-count').waitFor({ state: 'visible' });
-  assert.equal(await p.locator('.download-dialog-count').textContent(), '5 total downloads');
+  assert.equal(await p.locator('.download-dialog-count').textContent(), '5 download requests');
   assert(await p.locator('dialog').isVisible());
   await c.close();
 });

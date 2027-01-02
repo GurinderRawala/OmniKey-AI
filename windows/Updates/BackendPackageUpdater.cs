@@ -23,7 +23,7 @@ internal static class BackendPackageUpdater
         }, () => BackendRuntimeClient.FetchAsync(token => AgentSessionService.SendWithReauthAsync(Http, HttpMethod.Get, "/api/runtime", token: token, completion: HttpCompletionOption.ResponseHeadersRead), cancellationToken), cancellationToken);
     }
 
-    private static async Task<BackendInstallation> IdentifyAsync(Uri backend, CancellationToken cancellationToken)
+    internal static async Task<BackendInstallation> IdentifyAsync(Uri backend, CancellationToken cancellationToken)
     {
         // Resolve the listener, not whichever omnikey shim happens to be first on PATH.
         string script = @"
@@ -32,30 +32,86 @@ try { $owners = @(Get-NetTCPConnection -LocalPort PORT_VALUE -State Listen -Erro
 if ($owners.Count -ne 1) { exit 21 }
 try { $process = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $owners[0]) -ErrorAction Stop } catch [System.UnauthorizedAccessException] { exit 20 } catch { exit 24 }
 if (-not $process) { exit 21 }
+$service = Get-CimInstance Win32_Service -Filter ""Name='OmnikeyDaemon'""
+$managed = $service -and $service.State -eq 'Running' -and $service.ProcessId -eq $process.ParentProcessId -and $process.Name -eq 'node.exe'
+if ($managed) {
+    $params = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\OmnikeyDaemon\Parameters'
+    if ([IO.Path]::GetFileName($params.Application) -ne 'node.exe') { exit 22 }
+    $entry = ([string]$params.AppParameters).Trim().Trim('""')
+} else {
 $command = [string]$process.CommandLine
 if ([string]::IsNullOrWhiteSpace($command)) { exit 20 }
 $match = [regex]::Match($command, '(?:^|\s)(?:""([^""]+\\backend-dist\\index\.js)""|([^\s""]+\\backend-dist\\index\.js))(?:\s|$)')
 if (-not $match.Success) { exit 22 }
 $entry = if ($match.Groups[1].Success) { $match.Groups[1].Value } else { $match.Groups[2].Value }
+}
 try { $root = (& npm.cmd root -g 2>$null | Out-String).Trim() } catch { exit 23 }
 if ($LASTEXITCODE -ne 0 -or -not $root) { exit 23 }
 $packagePath = Join-Path $root 'omnikey-cli\package.json'
 $package = Get-Content -LiteralPath $packagePath -Raw | ConvertFrom-Json
-[pscustomobject]@{ entry=$entry; root=$root; installed=$package.version } | ConvertTo-Json -Compress
+[pscustomobject]@{ entry=$entry; root=$root; installed=$package.version; managed=[bool]$managed } | ConvertTo-Json -Compress
 ".Replace("PORT_VALUE", backend.Port.ToString(System.Globalization.CultureInfo.InvariantCulture));
         using var identity = JsonDocument.Parse(await RunPowerShellAsync(script, TimeSpan.FromSeconds(20), cancellationToken));
         var value = identity.RootElement;
         return BackendInstallationPolicy.Validate(value.GetProperty("entry").GetString()!, value.GetProperty("root").GetString()!,
-            value.GetProperty("installed").GetString()!, null);
+            value.GetProperty("installed").GetString()!, null) with { ManagedService = value.GetProperty("managed").GetBoolean() };
     }
-    public static Task UpdateAsync(BackendPackageStatus status, IProgress<string> progress)
+    internal static async Task<BackendStage> StageAsync(BackendPackageStatus status, CancellationToken token)
     {
-        // This guard deliberately blocks writes until side-by-side package activation is implemented
-        // and integration-tested. npm install over a live daemon can corrupt lazy module loading.
-        throw new InvalidOperationException("Safe side-by-side backend staging is not implemented. No package was changed.");
+        if (!status.CanUpdate || status.Installation is not { ManagedService: true } installation ||
+            !ApiClient.IsSelfHosted || !BackendInstallationPolicy.IsStableVersion(status.LatestVersion!) ||
+            await IdentifyAsync(new Uri(ApiClient.BaseUrl), token) != installation)
+            throw new InvalidOperationException("The installation changed.");
+        return await InstallIsolatedAsync(installation, status.LatestVersion!, token);
     }
 
-    private static async Task<string> RunPowerShellAsync(string script, TimeSpan timeout, CancellationToken cancellationToken)
+    internal static async Task<BackendStage> InstallIsolatedAsync(BackendInstallation installation, string version, CancellationToken token)
+    {
+        if (!BackendInstallationPolicy.IsStableVersion(version) || Version.Parse(version) <= Version.Parse(installation.InstalledVersion))
+            throw new InvalidDataException();
+        var prefix = Path.Combine(installation.Prefix, ".omnikey-stage-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(prefix);
+        try
+        {
+            // Supply paths as environment values, never as executable PowerShell text.
+            await RunPowerShellAsync(@"
+$ErrorActionPreference = 'Stop'
+Set-Location -LiteralPath $env:OMNI_STAGE
+& npm.cmd install --global --prefix $env:OMNI_STAGE --registry=https://registry.npmjs.org --no-audit --no-fund --no-update-notifier ('omnikey-cli@' + $env:OMNI_VERSION)
+if ($LASTEXITCODE) { exit 25 }
+Set-Location -LiteralPath (Join-Path $env:OMNI_STAGE 'node_modules\omnikey-cli')
+& node.exe -e ""require('sqlite3'); require.resolve('./backend-dist/index.js'); require.resolve('./dist/index.js')""
+if ($LASTEXITCODE) { exit 26 }
+", TimeSpan.FromMinutes(8), token, prefix, version);
+            return await Task.Run(() => BackendStage.Create(installation, prefix, version), token);
+        }
+        catch { BackendStage.Cleanup(prefix); throw; }
+    }
+
+    internal static async Task<bool> TryActivateAsync(BackendStage stage, Uri backend, CancellationToken token)
+    {
+        if (!backend.IsLoopback || !ApiClient.IsSelfHosted) return false;
+        return await Task.Run(() => stage.TryActivate(() =>
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\OmnikeyDaemon\Parameters");
+            var entry = (key?.GetValue("AppParameters") as string)?.Trim().Trim('"');
+            if (!string.Equals(entry, Path.Combine(stage.Installation.PackageRoot, @"backend-dist\index.js"), StringComparison.OrdinalIgnoreCase))
+                return false;
+            // NSSM also runs the Telegram client from this npm package. Its
+            // working directory stays locked until that service is stopped.
+            using var telegram = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\OmnikeyTelegram");
+            if (telegram is not null)
+            {
+                using var client = new System.ServiceProcess.ServiceController("OmnikeyTelegram");
+                if (client.Status != System.ServiceProcess.ServiceControllerStatus.Stopped) return false;
+            }
+            using var service = new System.ServiceProcess.ServiceController("OmnikeyDaemon");
+            return !token.IsCancellationRequested && service.Status == System.ServiceProcess.ServiceControllerStatus.Stopped &&
+                !Array.Exists(System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners(), ep => ep.Port == backend.Port);
+        }), token);
+    }
+
+    private static async Task<string> RunPowerShellAsync(string script, TimeSpan timeout, CancellationToken cancellationToken, string? prefix = null, string? version = null)
     {
         using var process = new Process { StartInfo = new ProcessStartInfo
         {
@@ -65,6 +121,11 @@ $package = Get-Content -LiteralPath $packagePath -Raw | ConvertFrom-Json
         process.StartInfo.ArgumentList.Add("-NoProfile"); process.StartInfo.ArgumentList.Add("-NonInteractive");
         process.StartInfo.ArgumentList.Add("-EncodedCommand");
         process.StartInfo.ArgumentList.Add(Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script)));
+        if (prefix is not null)
+        {
+            process.StartInfo.Environment["OMNI_STAGE"] = prefix;
+            process.StartInfo.Environment["OMNI_VERSION"] = version;
+        }
         process.Start();
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
@@ -73,7 +134,7 @@ $package = Get-Content -LiteralPath $packagePath -Raw | ConvertFrom-Json
         try { await process.WaitForExitAsync(deadline.Token); }
         catch (OperationCanceledException)
         {
-            // Only this owned probe process is stopped. It never launches npm install or a daemon.
+            // Only stop our probe or isolated install, never the daemon.
             if (!process.HasExited) process.Kill(entireProcessTree: true);
             await process.WaitForExitAsync();
             throw;

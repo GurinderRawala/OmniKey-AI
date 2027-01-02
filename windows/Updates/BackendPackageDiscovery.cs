@@ -41,9 +41,12 @@ internal static class BackendPackageDiscovery
         else if (!loaded.IsCompatible) messages.Add($"Incompatible backend protocol: desktop requires {BackendInstallationPolicy.DesktopProtocolVersion}, daemon supports {loaded.MinimumProtocol}-{loaded.MaximumProtocol}. Update manually to compatible versions before using new features; package writes stay disabled.");
         else messages.Add($"Daemon reports compatible desktop protocol {loaded.MinimumProtocol}-{loaded.MaximumProtocol}.");
         if (restart) messages.Add("Installed package and running daemon versions differ. Restart the daemon when sessions are idle; no restart was requested.");
-        if (available) messages.Add("A newer installed-package update is available. Safe staging is not yet enabled; no package was changed.");
+        bool eligible = installation?.ManagedService == true && loaded is { IsCompatible: true, PackageVersion: not null }
+            && available && Version.Parse(latest!) > Version.Parse(loaded.PackageVersion);
+        if (eligible) messages.Add("A newer npm package is available. Installation waits for the service to stop.");
+        else if (available) messages.Add("Automatic installation requires a verified local OmnikeyDaemon service and compatible running version.");
         else if (installation is not null && latest is not null) messages.Add("Installed package is current.");
-        return new(installation?.InstalledVersion, loaded?.PackageVersion, latest, available, restart, false,
+        return new(installation?.InstalledVersion, loaded?.PackageVersion, latest, available, restart, eligible,
             string.Join(" ", messages), installation, loaded);
     }
 }

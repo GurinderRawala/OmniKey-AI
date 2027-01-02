@@ -477,15 +477,21 @@
                     <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="6,0,0,4">
-                                <Button Content="Show more" Command="{Binding ShowMoreToolsCommand}" Style="{StaticResource OK.TextActionStyle}"
-                                        AutomationProperties.Name="Show 10 earlier tool activities" Visibility="{Binding HasMoreToolActivities, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                <Button Content="⌃  Show More" Command="{Binding ShowMoreToolsCommand}" Style="{StaticResource OK.TextActionStyle}"
+                                        AutomationProperties.Name="Show up to 5 earlier tool activities" Visibility="{Binding HasMoreToolActivities, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                 <Button Content="Show less" Command="{Binding ShowLessToolsCommand}" Style="{StaticResource OK.TextActionStyle}" Margin="8,0,0,0"
-                                        AutomationProperties.Name="Show latest 10 tool activities" Visibility="{Binding CanShowLessTools, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                        AutomationProperties.Name="Show latest 5 tool activities" Visibility="{Binding CanShowLessTools, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                             </StackPanel>
                             <ItemsControl ItemsSource="{Binding VisibleToolActivities}" ItemTemplate="{StaticResource TimelineRowTemplate}" />
                         </StackPanel>
                     </ScrollViewer>
                 </Expander>
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="⌃  Show More" Command="{Binding ShowMoreProgressCommand}" Style="{StaticResource OK.TextActionStyle}"
+                            AutomationProperties.Name="Show up to 5 earlier progress summaries" Visibility="{Binding HasMoreProgress, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    <Button Content="Show less" Command="{Binding ShowLessProgressCommand}" Style="{StaticResource OK.TextActionStyle}" Margin="8,0,0,0"
+                            AutomationProperties.Name="Show latest 5 progress summaries" Visibility="{Binding CanShowLessProgress, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                </StackPanel>
                 <ItemsControl Margin="0,4,0,4" ItemsSource="{Binding ProgressRows}"
                               ItemTemplate="{StaticResource ReasoningRowTemplate}" HorizontalContentAlignment="Stretch" />
 

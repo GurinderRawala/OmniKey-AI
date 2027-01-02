@@ -32,6 +32,7 @@ namespace OmniKey.Windows
             $"{Title} · {Turns} turns · {RemainingContextTokens:N0} tokens remaining";
         public string Platform { get; set; } = "";
         public bool IsPinned { get; set; }
+        public string? PinnedProjectName { get; set; }
         public int Turns { get; set; }
         public int TotalTokensUsed { get; set; }
         public int RemainingContextTokens { get; set; }

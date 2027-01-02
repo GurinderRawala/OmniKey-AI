@@ -6,6 +6,13 @@
     <description>New features, fixes, and improvements in OmniKey AI.</description>
     <language>en</language>
     <item>
+      <title>Windows 1.22.12 and CLI/API 1.8.38</title>
+      <link>https://getomnikey.com/windows/installer</link>
+      <guid isPermaLink="false">omnikey-website-windows-1-22-12</guid>
+      <pubDate>Sat, 02 Jan 2027 00:00:00 +0000</pubDate>
+      <description>Launching OmniKey again restores the existing window. Pinned chats keep their project label, and progress and script histories show five entries at a time. Updates can stage a local npm package while the daemon runs and install it when the service stops.</description>
+    </item>
+    <item>
       <title>Polished chat workspace and clearer conversation controls</title>
       <link>https://getomnikey.comhttps://github.com/GurinderRawala/OmniKey-AI/releases/tag/macos-v1.9.33</link>
       <guid isPermaLink="false">omnikey-website-macos-1-9-33</guid>
@@ -28,42 +35,42 @@
     </item>
     <item>
       <title>Windows 1.22.5 and CLI/API 1.8.29</title>
-      <link>https://getomnikey.com/windows/download</link>
+      <link>https://getomnikey.com/windows/installer</link>
       <guid isPermaLink="false">omnikey-website-windows-1-22-5</guid>
       <pubDate>Sat, 05 Dec 2026 00:00:00 +0000</pubDate>
       <description>Cache-aware usage panels and a compact Fluent tray notification with readable text and expandable guidance. CLI/API fixes Gemini reasoning counts, helper metering, duplicate-safe transactional recording, durable recovery, and test data isolation.</description>
     </item>
     <item>
       <title>Windows 1.22.1 and CLI/API 1.8.28</title>
-      <link>https://getomnikey.com/windows/download</link>
+      <link>https://getomnikey.com/windows/installer</link>
       <guid isPermaLink="false">omnikey-website-windows-1-22-1</guid>
       <pubDate>Fri, 04 Dec 2026 00:00:00 +0000</pubDate>
       <description>Windows onboarding waits for a healthy daemon, retries local sign-in without duplicate services, and installs NSSM non-interactively in machine scope. Provider/model choices stay aligned with the running daemon; missing task instructions can be saved and resumed, with pending requests isolated to their chat. Ctrl+T with @omniAgent opens an unsent Agent Chat draft without replacing existing drafts. Groups start collapsed while the active conversation stays open. Includes sign-in race fixes, session/tool-history reliability, and Markdown editor improvements.</description>
     </item>
     <item>
       <title>Windows 1.22.2</title>
-      <link>https://getomnikey.com/windows/download</link>
+      <link>https://getomnikey.com/windows/installer</link>
       <guid isPermaLink="false">omnikey-website-windows-1-22-2</guid>
       <pubDate>Fri, 04 Dec 2026 00:00:00 +0000</pubDate>
       <description>Choose Light or Dark in Settings &gt; Appearance. The theme applies immediately and is remembered across restarts. Improve readability on the MCP Servers page and across Windows controls in both themes. Respect active Windows contrast themes regardless of the app theme preference.</description>
     </item>
     <item>
       <title>Windows 1.22.3</title>
-      <link>https://getomnikey.com/windows/download</link>
+      <link>https://getomnikey.com/windows/installer</link>
       <guid isPermaLink="false">omnikey-website-windows-1-22-3</guid>
       <pubDate>Fri, 04 Dec 2026 00:00:00 +0000</pubDate>
       <description>Fix the light-mode flash when opening diffs, make collapse and expand work on the first click, and improve the file search layout. Keep session history visible on refresh failures and make older sessions reachable. Render large diffs and distinguish empty changes from failed captures.</description>
     </item>
     <item>
       <title>Windows 1.22.4</title>
-      <link>https://getomnikey.com/windows/download</link>
+      <link>https://getomnikey.com/windows/installer</link>
       <guid isPermaLink="false">omnikey-website-windows-1-22-4</guid>
       <pubDate>Fri, 04 Dec 2026 00:00:00 +0000</pubDate>
       <description>Fix diff viewers failing to open in dark mode by using opaque, theme-matched WebView2 backgrounds. Distinguish missing WebView2 Runtime, backend connection failures, and timeouts, and log diagnostic details for diff display failures.</description>
     </item>
     <item>
       <title>Windows 1.22.0 and CLI/API 1.8.25</title>
-      <link>https://getomnikey.com/windows/download</link>
+      <link>https://getomnikey.com/windows/installer</link>
       <guid isPermaLink="false">omnikey-website-windows-1-22-0</guid>
       <pubDate>Sun, 29 Nov 2026 00:00:00 +0000</pubDate>
       <description>Resizable on-demand diffs with file filtering, more reliable completed-turn captures, consistent prompt editors, grouped session pagination, and stable chat layout. Windows updates and downloads use getomnikey.com.</description>
@@ -88,6 +95,13 @@
       <guid isPermaLink="false">omnikey-website-omniagent-blog</guid>
       <pubDate>Tue, 10 Nov 2026 00:00:00 +0000</pubDate>
       <description>Five example workflows using OmniAgent with terminal access, authenticated browser sessions, and MCP integrations, plus permission and safety guidance.</description>
+    </item>
+    <item>
+      <title>OmniKey v1.8.38</title>
+      <link>https://getomnikey.com/changelog#v1.8.38</link>
+      <guid isPermaLink="false">omnikey-v1.8.38</guid>
+      <pubDate>Sat, 02 Jan 2027 00:00:00 +0000</pubDate>
+      <description><![CDATA[<ul><li>Transfer launch focus, preserve project through refresh, wait for Telegram and count installer requests</li><li>Release Windows 1.22.12 and CLI/API 1.8.38: restore tray window, retain pinned projects, page chat and stage npm updates</li><li>Use the managed Windows installer across site navigation and test portable links separately</li></ul>]]></description>
     </item>
     <item>
       <title>OmniKey v1.8.37</title>
@@ -221,13 +235,6 @@
       <guid isPermaLink="false">omnikey-v1.8.18</guid>
       <pubDate>Thu, 12 Nov 2026 00:00:00 +0000</pubDate>
       <description><![CDATA[<ul><li>Rebuild notarized macOS after review fixes</li><li>Address diff review security, capture and compact layout findings</li><li>Package notarized macOS 1.9.16 build 76</li><li>Prepare macOS 1.9.16 and CLI/API 1.8.18 patch release</li><li>Contain split diff scrolling and follow system appearance</li><li>Save per-answer Git diffs and render Pierre SSR in macOS</li></ul>]]></description>
-    </item>
-    <item>
-      <title>OmniKey v1.8.17</title>
-      <link>https://getomnikey.com/changelog#v1.8.17</link>
-      <guid isPermaLink="false">omnikey-v1.8.17</guid>
-      <pubDate>Wed, 11 Nov 2026 00:00:00 +0000</pubDate>
-      <description><![CDATA[<ul><li>MacOS 1.9.15 build 75 with Skills and CLI 1.8.17</li><li>Harden Skills auth races and small-window editing</li><li>Enforce session ownership and confirm skill application feedback</li><li>Preserve error banners and guard unavailable skill details</li><li>Remove redundant milestone progress headings</li><li>Render saved Skills markdown and guard unsaved navigation</li><li>Keep Skills window compact and within the visible display</li><li>Scope Skills state and authentication retries to identity</li><li>Preserve steering acknowledgements and refresh skill UI safely</li><li>Distinguish prompt initialization failures from cancellation</li><li>Bound steering retention and preflight per-input model budgets</li><li>Record final review and small-model release limitations</li><li>Verify PostgreSQL integration and document release gates</li><li>Add shared Skills management and safe steering feedback</li><li>Add Skills management and safe live application feedback</li><li>Manage and preview backend skills with tested commands</li><li>Apply isolated per-run agent context and safe steering</li><li>Add deterministic Unicode matcher and live preview</li><li>Add owner-scoped persistence and authenticated CRUD</li><li>Freeze shared contracts and acceptance fixtures</li><li>Publish OmniAgent blog and announce it in the changelog</li><li>Restore task instructions window in 1.9.14</li><li>Ship 1.9.13 with shared Markdown editors</li></ul>]]></description>
     </item>
   </channel>
 </rss>

@@ -8,6 +8,17 @@ export class InvalidPinnedSnapshotError extends Error {
   }
 }
 
+// Pinning removes sidebar membership. Only expose the saved display name to the composer.
+export function pinnedProjectName(session: AgentSession): string | null {
+  if (!session.isPinned || !session.pinnedGroupSnapshot) return null;
+  try {
+    return pinMembershipChanges(session, false).groupName ?? null;
+  } catch (error) {
+    if (error instanceof InvalidPinnedSnapshotError) return null;
+    throw error;
+  }
+}
+
 type Metadata = { title?: string; isPinned?: boolean };
 export function pinMembershipChanges(
   session: AgentSession,

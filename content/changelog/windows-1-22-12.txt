@@ -1,0 +1,5 @@
+title: Windows 1.22.12 and CLI/API 1.8.38
+date: 2027-01-02
+url: /windows/installer
+description: Launching OmniKey again restores the existing window. Pinned chats keep their project label, and progress and script histories show five entries at a time. Updates can stage a local npm package while the daemon runs and install it when the service stops.
+label: Windows 1.22.12 · CLI/API 1.8.38

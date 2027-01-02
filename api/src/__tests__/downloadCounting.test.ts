@@ -38,7 +38,22 @@ describe('public installer download counting', () => {
       }),
     ).toBe(false);
   });
-  it.each([200, 404, 500])(
+  it('counts only eligible installer redirects and excludes previews and HEAD', async () => {
+    const increment = vi.fn().mockResolvedValue(undefined);
+    const app = express().get('/windows/installer', (req, res) => {
+      countCompletedDownload(req, res, increment, 302);
+      res.redirect(302, '/setup.exe');
+    });
+    await request(app).get('/windows/installer').set(human.headers).expect(302);
+    await request(app).head('/windows/installer').set(human.headers).expect(302);
+    await request(app)
+      .get('/windows/installer')
+      .set(human.headers)
+      .set('purpose', 'prefetch')
+      .expect(302);
+    expect(increment).toHaveBeenCalledTimes(1);
+  });
+  it.each([200, 302, 404, 500])(
     'counts only eligible successful responses (status %s)',
     async (status) => {
       const increment = vi.fn().mockResolvedValue(undefined);
