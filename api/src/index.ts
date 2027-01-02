@@ -221,6 +221,11 @@ app.get('/macos/appcast', (req, res) => {
 // ── Windows distribution endpoints ───────────────────────────────────────────
 // These should match the values in windows/OmniKey.Windows.csproj
 // <Version> and windows/build_release_zip.ps1 $APP_VERSION.
+// GitHub hosts Setup. Count eligible redirect requests, not update-feed traffic.
+app.get('/windows/installer', (req, res, next) => {
+  countCompletedDownload(req, res, () => incrementDownloadCount('windows'), 302);
+  next();
+});
 app.use('/windows', windowsUpdates);
 const WIN_ZIP_FILENAME = 'OmniKeyAI-windows-win-x64.zip';
 const WIN_ZIP_PATH = path.join(process.cwd(), 'windows', WIN_ZIP_FILENAME);
@@ -282,7 +287,9 @@ app.get('/windows/update', (req, res) => {
       ``,
       'Download the signed installer at https://getomnikey.com/windows/installer to enable managed updates.',
       'Save drafts, finish work and exit the portable app from the tray before running Setup. Replace old shortcuts.',
-      'Open Updates in the installed app to enable automatic Windows updates. The ZIP remains manual.',
+      'Reopening the app restores your existing window. Show More reveals earlier progress and script entries.',
+      'Pinned chats keep their project label with CLI/API 1.8.38. Updates can stage local npm updates.',
+      'Open Updates in the installed app to enable automatic Windows updates.',
       'The desktop updater leaves your backend running.',
     ].join('\n'),
   });

@@ -9,6 +9,19 @@ namespace OmniKey.Windows.Tests;
 public sealed class BackendRuntimeTests
 {
     private static BackendInstallation Installed => new("package", "prefix", "1.8.35", null);
+    [Theory]
+    [InlineData(true, 1, "1.8.35", true)]
+    [InlineData(false, 1, "1.8.35", false)]
+    [InlineData(true, 2, "1.8.35", false)]
+    [InlineData(true, 1, null, false)]
+    [InlineData(true, 1, "1.8.38", false)]
+    public async Task StageOnlyNewerCompatibleManagedPackages(bool service, int protocol, string? running, bool eligible)
+    {
+        var result = await BackendPackageDiscovery.CheckAsync(() => Task.FromResult(Installed with { ManagedService = service }),
+            () => Task.FromResult("1.8.37"), () => Task.FromResult(new BackendRuntimeInfo(running, protocol, protocol)));
+        Assert.Equal(eligible, result.CanUpdate);
+    }
+
     [Fact]
     public async Task ServiceInspectionFailurePreservesAuthenticatedRuntimeAndDisablesWrites()
     {

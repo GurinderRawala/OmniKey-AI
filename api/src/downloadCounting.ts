@@ -22,6 +22,7 @@ export function countCompletedDownload(
   req: Pick<Request, 'method' | 'headers'>,
   res: Response,
   increment: () => Promise<void>,
+  expectedStatus: 200 | 302 = 200,
 ): () => void {
   if (!isCountableDownload(req)) return () => {};
   let failed = false;
@@ -32,7 +33,7 @@ export function countCompletedDownload(
     if (!res.writableFinished) failed = true;
   });
   res.once('finish', () => {
-    if (!failed && res.statusCode === 200 && res.writableFinished) {
+    if (!failed && res.statusCode === expectedStatus && res.writableFinished) {
       void Promise.resolve()
         .then(increment)
         .catch(() => {

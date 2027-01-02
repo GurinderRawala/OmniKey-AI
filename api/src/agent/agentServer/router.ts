@@ -3,7 +3,11 @@ import { createHash } from 'node:crypto';
 import { Op } from 'sequelize';
 import { config } from '../../config';
 import { AgentSession } from '../../models/agentSession';
-import { updateSessionMetadata, InvalidPinnedSnapshotError } from '../sessionPinning';
+import {
+  pinnedProjectName,
+  updateSessionMetadata,
+  InvalidPinnedSnapshotError,
+} from '../sessionPinning';
 import { authMiddleware, AuthLocals } from '../../authMiddleware';
 import { getContextWindowSize } from '../../ai-client';
 import {
@@ -135,6 +139,7 @@ export function createAgentRouter(): express.Router {
             'id',
             'title',
             'isPinned',
+            'pinnedGroupSnapshot',
             'platform',
             'turns',
             'totalTokensUsed',
@@ -159,6 +164,7 @@ export function createAgentRouter(): express.Router {
           id: s.id,
           title: s.title,
           isPinned: s.isPinned,
+          pinnedProjectName: pinnedProjectName(s),
           platform: s.platform,
           turns: s.turns,
           totalTokensUsed: Number(s.totalTokensUsed),
@@ -312,6 +318,7 @@ export function createAgentRouter(): express.Router {
         id: session.id,
         title: session.title,
         isPinned: session.isPinned,
+        pinnedProjectName: pinnedProjectName(session),
         groupName: session.groupName ?? null,
         groupDescription: session.groupDescription ?? null,
       });

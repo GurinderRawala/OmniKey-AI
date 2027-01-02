@@ -60,6 +60,16 @@ namespace OmniKey.Windows
         }
 
 
+        internal static void RestoreWindow(Window window)
+        {
+            window.Show();
+            if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+            window.Activate();
+            var wasTopmost = window.Topmost;
+            window.Topmost = true;
+            window.Topmost = wasTopmost;
+        }
+
         public static event Action? AuthorizationSucceeded;
 
         public static App WpfApp =>
@@ -71,13 +81,8 @@ namespace OmniKey.Windows
             Velopack.VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
             bool previewOnly = Array.IndexOf(args, "--wpfui-preview") >= 0;
             // Run setup/update hooks above even while the prior desktop exits.
-            using var instance = new System.Threading.Mutex(false, previewOnly ? null : @"Local\OmniKeyAI.Desktop", out bool first);
-            if (!previewOnly && !first)
-            {
-                instance.Dispose(); // A duplicate dialog must not keep the original process's mutex alive.
-                MessageBox.Show("OmniKey AI is already running. Open it from the system tray.", "OmniKey AI");
-                return;
-            }
+            using var instance = previewOnly ? null : new DesktopInstance(@"Local\OmniKeyAI.Desktop");
+            if (instance is { IsPrimary: false }) return;
 
             // WinForms init must happen before any Form is constructed.
             System.Windows.Forms.Application.EnableVisualStyles();
@@ -112,6 +117,10 @@ namespace OmniKey.Windows
             // lifetime — closing the window doesn't shut down the app.
             ShowMainWindow();
 
+            instance!.Listen(_wpfApp.Dispatcher, () =>
+            {
+                if (!_exiting) ShowMainWindow();
+            });
             ViewModels.UpdatesViewModel.Shared.Start();
             _wpfApp.Run();
             ViewModels.UpdatesViewModel.Shared.Stop();
@@ -148,12 +157,7 @@ namespace OmniKey.Windows
                 }
 
                 _trayNotice?.Close();
-                _mainWindow.Show();
-                if (_mainWindow.WindowState == WindowState.Minimized)
-                    _mainWindow.WindowState = WindowState.Normal;
-                _mainWindow.Activate();
-                _mainWindow.Topmost = true;
-                _mainWindow.Topmost = false;
+                RestoreWindow(_mainWindow);
 
                 void DeferredNavigate(object? s, RoutedEventArgs e)
                 {

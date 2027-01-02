@@ -368,7 +368,7 @@ namespace OmniKey.Windows
                 if (CanChangeSessionSetup)
                     return SelectedGroup?.GroupName ?? "No project";
 
-                if (ActiveSession?.IsPinned == true) return "No project";
+                if (ActiveSession is { IsPinned: true } pinned) return pinned.PinnedProjectName ?? "No project";
 
                 if (ActiveSession is { } session) return string.IsNullOrEmpty(session.GroupName) ? "No project" : session.GroupName;
 
@@ -553,10 +553,11 @@ namespace OmniKey.Windows
             var key = (session.Id, title is not null ? "title" : "pin");
             if (!_pendingMetadata.Add(key)) return;
             string oldTitle = session.Title; bool oldPinned = session.IsPinned;
+            var oldPinnedProject = session.PinnedProjectName;
             string? oldGroup = session.GroupName, oldDescription = session.GroupDescription;
             if (title != null) session.Title = title;
             if (isPinned.HasValue) session.IsPinned = isPinned.Value;
-            if (isPinned == true) { session.GroupName = null; session.GroupDescription = null; }
+            if (isPinned == true) { session.PinnedProjectName = oldPinnedProject ?? oldGroup; session.GroupName = null; session.GroupDescription = null; }
             Sessions = Sessions.OrderByDescending(x => x.IsPinned).ThenByDescending(x => x.LastActiveAt).ToList();
             if (ActiveSessionId == session.Id && title != null) ActiveSessionTitle = title;
             NotifyStateChanged();
@@ -574,13 +575,13 @@ namespace OmniKey.Windows
                         session.Title = oldTitle;
                         if (ActiveSessionId == session.Id) ActiveSessionTitle = oldTitle;
                     }
-                    if (isPinned.HasValue) { session.IsPinned = oldPinned; session.GroupName = oldGroup; session.GroupDescription = oldDescription; }
+                    if (isPinned.HasValue) { session.IsPinned = oldPinned; session.PinnedProjectName = oldPinnedProject; session.GroupName = oldGroup; session.GroupDescription = oldDescription; }
                     LastErrorMessage = "Chat details could not be saved.";
                 }
                 else
                 {
                     if (title is not null) session.Title = updated.Title;
-                    if (isPinned.HasValue) { session.IsPinned = updated.IsPinned; session.GroupName = updated.IsPinned ? null : updated.GroupName; session.GroupDescription = updated.IsPinned ? null : updated.GroupDescription; }
+                    if (isPinned.HasValue) { session.IsPinned = updated.IsPinned; session.PinnedProjectName = updated.IsPinned ? updated.PinnedProjectName ?? session.PinnedProjectName ?? oldPinnedProject ?? oldGroup : null; session.GroupName = updated.IsPinned ? null : updated.GroupName; session.GroupDescription = updated.IsPinned ? null : updated.GroupDescription; }
                     if (ActiveSessionId == session.Id) ActiveSessionTitle = session.Title;
                 }
                 Sessions = Sessions.OrderByDescending(x => x.IsPinned).ThenByDescending(x => x.LastActiveAt).ToList();
@@ -1061,6 +1062,13 @@ namespace OmniKey.Windows
                 var sessions = await AgentSessionService.FetchSessionsAsync();
                 RunOnUi(() =>
                 {
+                    // Older daemons omit the snapshot display name. Keep the known project
+                    // for a pinned row across refreshes, never the unrelated draft selection.
+                    foreach (var pinned in sessions.Where(s => s.IsPinned && s.PinnedProjectName is null))
+                    {
+                        var previous = Sessions.FirstOrDefault(s => s.Id == pinned.Id);
+                        pinned.PinnedProjectName = previous?.PinnedProjectName ?? previous?.GroupName;
+                    }
                     Sessions = sessions;
                     NotifyStateChanged();
                     completion?.Invoke();
