@@ -21,6 +21,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\windows\Updates\BackendRuntimeClient.cs" Link="AppSources\Updates\BackendRuntimeClient.cs" />
     <Compile Include="..\windows\Updates\BackendPackageDiscovery.cs" Link="AppSources\Updates\BackendPackageDiscovery.cs" />
     <Compile Include="..\windows\Updates\BackendInstallationPolicy.cs" Link="AppSources\Updates\BackendInstallationPolicy.cs" />
     <Compile Include="..\windows\Updates\UpdatePreferences.cs" Link="AppSources\Updates\UpdatePreferences.cs" />

@@ -1,4 +1,5 @@
 import express from 'express';
+import { createRuntimeRouter } from './runtimeRoutes';
 import { canonicalDomainRedirect } from './canonicalDomain';
 import { countCompletedDownload } from './downloadCounting';
 import cors from 'cors';
@@ -45,6 +46,7 @@ app.use(compression({ threshold: 1_024 }) as unknown as express.RequestHandler);
 // Skills authenticates before parsing and owns its JSON limit/error envelope,
 // so it is mounted ahead of the global parser.
 app.use('/api/skills', createSkillRouter());
+app.use('/api/runtime', createRuntimeRouter());
 app.use(express.json());
 
 // Static website pages

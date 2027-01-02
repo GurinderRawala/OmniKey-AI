@@ -98,6 +98,19 @@ internal static partial class Program
                 !ReadVersion("LatestBackendVersionText").StartsWith("Unknown"))
                 throw new Exception("Settings conflated installed and running versions or lost known installed version.");
             Console.WriteLine("PASS: Settings > Check for updates shows separate installed/running/latest npm versions and honest unknown states.");
+            var independent = BackendPackageDiscovery.CheckAsync(
+                () => throw new BackendProbeException(BackendProbeFailure.AccessDenied),
+                () => Task.FromResult("1.8.35"),
+                () => Task.FromResult(new BackendRuntimeInfo("1.8.34", 2, 3))).GetAwaiter().GetResult();
+            typeof(UpdatesViewModel).GetField("_backend", All)!.SetValue(vm, independent);
+            vm.HasBackendAction = independent.UpdateAvailable;
+            vm.BackendMessage = independent.Message;
+            typeof(UpdatesViewModel).GetMethod("Refresh", All)!.Invoke(vm, null); Pump();
+            if (!ReadVersion("InstalledBackendVersionText").StartsWith("Unknown") || ReadVersion("RunningBackendVersionText") != "1.8.34")
+                throw new Exception("Ownership failure erased independent daemon runtime information.");
+            if (vm.UpdateBackendCommand.CanExecute(null) || !vm.BackendMessage.Contains("inspection permission") || !vm.BackendMessage.Contains("Incompatible backend protocol"))
+                throw new Exception("Ownership/protocol diagnostics or disabled-write policy were lost.");
+            Capture(settingsWindow, "runtime-identity-independent");
             // Restore an available backend after exercising registry failure. A title alone
             // is not evidence that the bottom notification actually rendered.
             typeof(UpdatesViewModel).GetField("_backend", All)!.SetValue(vm,
@@ -113,7 +126,20 @@ internal static partial class Program
                 throw new Exception("Failed Windows discovery must not label a backend-only notification as a Windows update.");
             if (!vm.HasWindowsAction || !vm.DesktopMessage.Contains("unavailable"))
                 throw new Exception("Windows discovery failure/retry was lost from Updates.");
-            Console.WriteLine("PASS: rendered Updates page, bottom Windows/backend/combined notifications, dismissal, retained controls and persisted preference (fake update client; no install/apply performed).");
+            void RestartFixture(string? latest, string installed = "1.8.35")
+            {
+                typeof(UpdatesViewModel).GetField("_backend", All)!.SetValue(vm,
+                    new BackendPackageStatus(installed, "1.8.34", latest, latest is not null, true, false, "Restart when idle."));
+                vm.HasBackendAction = latest is not null; vm.BackendRestartRequired = true;
+                typeof(UpdatesViewModel).GetMethod("Refresh", All)!.Invoke(vm, null); Pump();
+            }
+            RestartFixture("1.8.36"); vm.DismissNotificationCommand.Execute(null); Pump();
+            RestartFixture(null);
+            if (vm.NotificationVisible || notice.IsVisible) throw new Exception("Registry outage repeated dismissed restart.");
+            RestartFixture("1.8.36");
+            if (vm.NotificationVisible || notice.IsVisible) throw new Exception("Registry recovery repeated dismissed restart.");
+            RestartFixture("1.8.37", "1.8.36");
+            if (!vm.NotificationVisible || !notice.IsVisible) throw new Exception("New installed version failed to notify.");            Console.WriteLine("PASS: rendered Updates page, bottom Windows/backend/combined notifications, dismissal, retained controls and persisted preference (fake update client; no install/apply performed).");
         }
         finally { vm.Stop(); settingsWindow.Close(); shell.Close(); pageWindow.Close(); if (File.Exists(path)) File.Delete(path); }
     }

@@ -30,6 +30,6 @@ internal static class BackendInstallationPolicy
         return new(package, Path.GetDirectoryName(root)!, installedVersion, runningVersion);
     }
 
-    public static bool IsStableVersion(string version) => System.Text.RegularExpressions.Regex.IsMatch(version,
+    public static bool IsStableVersion(string version) => version is not null && Version.TryParse(version, out _) && System.Text.RegularExpressions.Regex.IsMatch(version,
         @"\A(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 }

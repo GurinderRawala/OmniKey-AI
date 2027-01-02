@@ -76,4 +76,14 @@ public sealed class UpdatePreferencesTests
     [Fact]
     public void CurrentComponentsDoNotNotify() =>
         Assert.Null(UpdateNotification.Key(new(UpdatePhase.Current, "Current"), null, false));
-}
+    [Fact]
+    public void RegistryFailureAndRecoveryDoNotRepeatUnchangedRestart()
+    {
+        var state = new DesktopUpdateState(UpdatePhase.Current, "Current");
+        var dismissed = UpdateNotification.Key(state, "1.8.36", true, "1.8.35", "1.8.34");
+        Assert.Equal(dismissed, UpdateNotification.Key(state, null, true, "1.8.35", "1.8.34"));
+        Assert.Equal(dismissed, UpdateNotification.Key(state, "1.8.36", true, "1.8.35", "1.8.34"));
+        Assert.NotEqual(dismissed, UpdateNotification.Key(state, "1.8.37", true, "1.8.36", "1.8.34"));
+        Assert.NotEqual(dismissed, UpdateNotification.Key(state, null, true, "1.8.35", "1.8.33"));
+        Assert.NotEqual(UpdateNotification.Key(state, "1.8.36", false), UpdateNotification.Key(state, "1.8.37", false));
+    }}
