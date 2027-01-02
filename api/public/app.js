@@ -294,7 +294,8 @@ totalDownloads.then((total) => {
   }
 
   // Intercept download clicks — let the download proceed, then show the modal
-  const DOWNLOAD_SELECTOR = 'a[href="/macos/download"], a[href="/windows/download"]';
+  const DOWNLOAD_SELECTOR =
+    'a[href="/macos/download"], a[href="/windows/download"], a[href="/windows/installer"]';
   document.querySelectorAll(DOWNLOAD_SELECTOR).forEach((link) => {
     link.addEventListener('click', (event) => {
       if (link.matches('[data-platform-download], #platform-download') || event.defaultPrevented)
@@ -387,7 +388,8 @@ totalDownloads.then((total) => {
     <p class="download-dialog-count" role="status" aria-live="polite" aria-atomic="true" hidden></p>
     <div class="download-dialog-options">
       <a href="/macos/download"><strong>Download for macOS</strong><span>DMG installer</span></a>
-      <a href="/windows/download"><strong>Download for Windows</strong><span>Windows x64 ZIP</span></a>
+      <a href="/windows/installer"><strong>Install for Windows</strong><span>Signed x64 installer · optional automatic updates</span></a>
+      <a href="/windows/download"><strong>Windows portable ZIP</strong><span>Manual updates · no installation</span></a>
     </div>`;
   document.body.append(dialog);
   totalDownloads.then((total) => {

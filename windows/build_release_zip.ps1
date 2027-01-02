@@ -83,11 +83,11 @@ OmniKey AI $APP_VERSION – Windows ($Runtime)
 
 What's new in $APP_VERSION
 --------------------------
-- Toggle the sidebar and see clearer Updates cards in dark mode.
-- Pinned sessions appear once outside their groups. Saved custom models are selected automatically.
-- Before pinning grouped sessions, make sure backend 1.8.36 or later is running. Older versions erase memberships on pin. Upgrading cannot recover them.
-- If self-hosted, upgrade and restart the backend only when idle.
-- Extract the website ZIP into a new folder. Save drafts, finish active work and exit the old desktop before launching OmniKeyAI.exe. Point Start Menu and Startup shortcuts to the new executable.
+- For managed updates, download https://getomnikey.com/windows/installer.
+- Save drafts, finish active work, exit the old copy from the tray and run Setup.
+- Launch the installed app from Start, replace old shortcuts and enable automatic Windows updates under Updates.
+- The desktop installer leaves your backend and user profile in place.
+- To stay portable, extract the ZIP into a new folder. Exit the old copy before launching OmniKeyAI.exe and update shortcuts manually.
 
 Updates
 -------

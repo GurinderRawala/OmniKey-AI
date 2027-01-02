@@ -18,6 +18,7 @@ internal static partial class Program
         public DesktopRelease? PendingRelease => null;
         public Task<DesktopRelease?> CheckAsync(CancellationToken token) => Task.FromResult<DesktopRelease?>(new("1.22.99", "Controlled UI smoke release; not a production package."));
         public Task DownloadAsync(DesktopRelease release, IProgress<int> progress, CancellationToken token) => Task.CompletedTask;
+        public Task VerifyPendingAsync(DesktopRelease release) => Task.CompletedTask;
         public void ScheduleApplyAndRestart() => throw new Exception("Smoke test must never apply updates.");
     }
 
