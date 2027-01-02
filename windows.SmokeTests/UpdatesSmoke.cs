@@ -52,9 +52,28 @@ internal static partial class Program
             app.Theme.SetPreference(Wpf.Ui.Appearance.ApplicationTheme.Dark); Pump(); AssertCardText();
             app.Theme.Apply(true); Pump(); AssertCardText();
             app.Theme.Apply(SystemParameters.HighContrast); Pump();
-            var sidebarIcon = (Image)shell.FindName("SidebarOmniKeyIcon");
+            var sidebarIcon = (Wpf.Ui.Controls.ImageIcon)shell.FindName("TitleBarOmniKeyIcon");
             if (!sidebarIcon.IsVisible || sidebarIcon.Source is null || sidebarIcon.ActualWidth <= 0)
-                throw new Exception("Original OmniKey icon did not render in the navigation sidebar.");
+                throw new Exception("Original OmniKey icon did not render in the title bar.");
+            var navigation = (Wpf.Ui.Controls.NavigationView)shell.FindName("RootNavigation");
+            foreach (bool open in new[] { false, true })
+            {
+                navigation.IsPaneOpen = open; Pump();
+                if (!sidebarIcon.IsVisible || sidebarIcon.ActualWidth != 16 || sidebarIcon.ActualHeight != 16)
+                    throw new Exception("Title-bar icon must remain visible at 16px in both pane states.");
+                var ancestor = System.Windows.Media.VisualTreeHelper.GetParent(sidebarIcon);
+                while (ancestor is not null && !ReferenceEquals(ancestor, shell))
+                {
+                    if (ancestor is FrameworkElement element && element.ClipToBounds)
+                    {
+                        var bounds = sidebarIcon.TransformToAncestor(element).TransformBounds(new Rect(sidebarIcon.RenderSize));
+                        if (bounds.Left < -0.5 || bounds.Top < -0.5 || bounds.Right > element.ActualWidth + 0.5 || bounds.Bottom > element.ActualHeight + 0.5)
+                            throw new Exception("Title-bar icon is cropped by " + element.GetType().Name);
+                    }
+                    ancestor = System.Windows.Media.VisualTreeHelper.GetParent(ancestor);
+                }
+                Capture(shell, open ? "titlebar-icon-expanded" : "titlebar-icon-collapsed");
+            }
             var spinner = (Wpf.Ui.Controls.ProgressRing)shell.FindName("UpdatesBusySpinner");
             if (spinner.IsVisible) throw new Exception("Idle Updates spinner must be hidden.");
             vm.IsUpdatingBackend = true; Pump();

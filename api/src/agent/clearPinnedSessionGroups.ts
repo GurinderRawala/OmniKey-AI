@@ -1,9 +1,29 @@
 import { AgentSession } from '../models/agentSession';
+import { sequelize } from '../db';
+import { withTranscriptTransaction } from '../sqliteReliability';
+import { pinMembershipChanges } from './sessionPinning';
 
-// Idempotent startup repair: pinning explicitly removes membership, including legacy pins.
+// Repair legacy grouped pins without losing their recoverable prior membership.
 export async function clearPinnedSessionGroups(): Promise<void> {
-  await AgentSession.update(
-    { groupName: null, groupDescription: null, groupDescriptionUpdatedAt: null, groupLocked: true },
-    { where: { isPinned: true } },
-  );
+  await withTranscriptTransaction(sequelize, async (transaction) => {
+    const sessions = await AgentSession.findAll({
+      where: { isPinned: true },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    for (const session of sessions) {
+      if (
+        !session.groupName &&
+        !session.groupDescription &&
+        !session.groupDescriptionUpdatedAt &&
+        session.groupLocked
+      )
+        continue;
+      const updates = pinMembershipChanges(session, true);
+      await session.update(updates, {
+        fields: Object.keys(updates) as (keyof typeof updates)[],
+        transaction,
+      });
+    }
+  });
 }

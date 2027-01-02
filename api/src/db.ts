@@ -50,6 +50,7 @@ interface ColumnMigration {
 }
 
 const COLUMN_MIGRATIONS: ColumnMigration[] = [
+  { table: 'agent_sessions', column: 'pinned_group_snapshot', definition: 'TEXT' },
   {
     table: 'subscription_task_templates',
     column: 'is_built_in',

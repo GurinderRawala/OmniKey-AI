@@ -57,6 +57,9 @@ internal static partial class Program
         if(metadataSession.IsPinned || metadataSession.GroupName!="Original project" || metadataSession.GroupDescription!="Original description")throw new Exception("Failed pin did not restore group membership.");
         model.UpdateSessionMetadataAsync(metadataSession,null,true,(_,_,_)=>Task.FromResult<AgentSessionInfo?>(new AgentSessionInfo {Id="metadata",Title="Durable pin",IsPinned=true})).GetAwaiter().GetResult();
         if(!metadataSession.IsPinned || metadataSession.GroupName is not null || metadataSession.GroupDescription is not null)throw new Exception("Successful pin retained membership.");
+        var restoredResponse = AgentSessionService.ParseUpdatedSession("{\"id\":\"metadata\",\"title\":\"Durable pin\",\"isPinned\":false,\"groupName\":\"Original project\",\"groupDescription\":\"Original description\"}");
+        model.UpdateSessionMetadataAsync(metadataSession,null,false,(_,_,_)=>Task.FromResult(restoredResponse)).GetAwaiter().GetResult();
+        if(metadataSession.IsPinned || metadataSession.GroupName!="Original project" || metadataSession.GroupDescription!="Original description")throw new Exception("Unpin did not parse/adopt restored server membership.");
         model.Sessions.Remove(metadataSession);
         string original=model.ActiveAgentModel;
         var pending=new TaskCompletionSource<AIProviderMutationResponse>();
@@ -92,6 +95,11 @@ internal static partial class Program
             app.Theme.Apply(true);Pump();
             var brand=Descendants(page).OfType<OmniKey.Windows.Controls.OmniAgentBrand>().First();
             if(!brand.IsVisible || ((SolidColorBrush)app.Resources["Nord.AccentBlueBrush"]).Color != SystemColors.HotTrackColor)throw new Exception("Brand lost contrast fallback.");
+            var mark=Descendants(brand).OfType<Viewbox>().Single();
+            if(mark.ActualWidth!=20 || mark.ActualHeight!=20)throw new Exception("Omni Agent mark must retain its earlier 20px size.");
+            var padded=Descendants(mark).OfType<Grid>().Single();
+            var artwork=Descendants(mark).OfType<Canvas>().Single();
+            if(padded.ActualWidth!=48 || artwork.Margin!=new Thickness(4))throw new Exception("Brand clipping protection was lost.");
             Capture(host,"glass-chat-high-contrast");
             app.Theme.Apply(false);Pump();
             var jobs=new ScheduledJobsViewModel();jobs.SelectedJob=new ScheduledJobItem(new ScheduledJobDto {Id="saved-job",Label="Saved",Prompt="Saved prompt",CronExpression="0 9 * * 1-5",IsActive=true});

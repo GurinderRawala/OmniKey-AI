@@ -16,8 +16,9 @@ internal partial class UpdatesViewModel : ObservableObject
     private readonly System.Windows.Threading.DispatcherTimer _timer;
     private bool _checking;
     private readonly System.Threading.CancellationTokenSource _shutdown = new();
+    public bool CanAutomaticallyUpdateWindows => CanChangePreferences && _desktop.State.Phase != Updates.UpdatePhase.MigrationRequired;
     public bool CanChangePreferences => string.IsNullOrEmpty(PreferenceError);
-    partial void OnPreferenceErrorChanged(string value) => OnPropertyChanged(nameof(CanChangePreferences));
+    partial void OnPreferenceErrorChanged(string value) { OnPropertyChanged(nameof(CanChangePreferences)); OnPropertyChanged(nameof(CanAutomaticallyUpdateWindows)); }
     private DateTimeOffset _lastCheck;
     private string? _notificationKey;
     private string? _dismissedInMemory;
@@ -37,7 +38,7 @@ internal partial class UpdatesViewModel : ObservableObject
     public string WindowsActionLabel => _desktop.State.Phase switch
     {
         Updates.UpdatePhase.Ready => "Restart to update",
-        Updates.UpdatePhase.MigrationRequired => "Installer migration information",
+        Updates.UpdatePhase.MigrationRequired => "Download portable bundle",
         Updates.UpdatePhase.Failed => "Retry Windows update",
         _ => "Update & Restart"
     };
@@ -100,7 +101,7 @@ internal partial class UpdatesViewModel : ObservableObject
     private void Refresh()
     {
         if (!IsChecking) _notificationKey = Updates.UpdateNotification.Key(_desktop.State, HasBackendAction ? _backend?.LatestVersion : null, BackendRestartRequired, _backend?.InstalledVersion, _backend?.RunningVersion);
-        foreach (var name in new[] { nameof(InstalledBackendVersion), nameof(RunningBackendVersion), nameof(LatestBackendVersion), nameof(DesktopMessage), nameof(DesktopVersion), nameof(ReleaseNotes), nameof(DownloadProgress), nameof(IsDownloading), nameof(IsChecking), nameof(IsBusy), nameof(HasWindowsAction), nameof(WindowsActionLabel), nameof(NotificationVisible), nameof(NotificationTitle) }) OnPropertyChanged(name);
+        foreach (var name in new[] { nameof(InstalledBackendVersion), nameof(RunningBackendVersion), nameof(LatestBackendVersion), nameof(DesktopMessage), nameof(DesktopVersion), nameof(ReleaseNotes), nameof(DownloadProgress), nameof(IsDownloading), nameof(IsChecking), nameof(IsBusy), nameof(HasWindowsAction), nameof(WindowsActionLabel), nameof(NotificationVisible), nameof(NotificationTitle), nameof(CanAutomaticallyUpdateWindows) }) OnPropertyChanged(name);
         WindowsUpdateCommand.NotifyCanExecuteChanged();
         UpdateBackendCommand.NotifyCanExecuteChanged();
     }
@@ -149,7 +150,7 @@ internal partial class UpdatesViewModel : ObservableObject
     {
         if (_desktop.State.Phase == Updates.UpdatePhase.MigrationRequired)
         {
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://getomnikey.com/windows/download") { UseShellExecute = true }); }
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Updates.DesktopUpdateController.PortableReleasesUrl) { UseShellExecute = true }); }
             catch { _desktop.ReportMigrationError(); }
             return;
         }

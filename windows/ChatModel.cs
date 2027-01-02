@@ -580,7 +580,7 @@ namespace OmniKey.Windows
                 else
                 {
                     if (title is not null) session.Title = updated.Title;
-                    if (isPinned.HasValue) { session.IsPinned = updated.IsPinned; if (updated.IsPinned) { session.GroupName = null; session.GroupDescription = null; } }
+                    if (isPinned.HasValue) { session.IsPinned = updated.IsPinned; session.GroupName = updated.IsPinned ? null : updated.GroupName; session.GroupDescription = updated.IsPinned ? null : updated.GroupDescription; }
                     if (ActiveSessionId == session.Id) ActiveSessionTitle = session.Title;
                 }
                 Sessions = Sessions.OrderByDescending(x => x.IsPinned).ThenByDescending(x => x.LastActiveAt).ToList();
