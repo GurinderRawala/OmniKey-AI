@@ -220,7 +220,7 @@ app.get('/macos/appcast', (req, res) => {
 // ── Windows distribution endpoints ───────────────────────────────────────────
 // These should match the values in windows/OmniKey.Windows.csproj
 // <Version> and windows/build_release_zip.ps1 $APP_VERSION.
-const WIN_VERSION = '1.22.8';
+const WIN_VERSION = '1.22.9';
 const WIN_ZIP_FILENAME = 'OmniKeyAI-windows-win-x64.zip';
 const WIN_ZIP_PATH = path.join(process.cwd(), 'windows', WIN_ZIP_FILENAME);
 
@@ -278,9 +278,10 @@ app.get('/windows/update', (req, res) => {
     releaseNotes: [
       `What's new in ${WIN_VERSION}`,
       ``,
-      `- Choose Coding Agent or Multi-Agent under Built-in Instructions in chat and the template editor.`,
-      `- Use the revised writing and SQL examples when creating a template.`,
-      `- For self-hosted setups, update the OmniKey CLI to 1.8.33 to get the built-in prompts.`,
+      `- Toggle the sidebar and see clearer Updates cards in dark mode.`,
+      `- Pinned sessions appear once outside their groups. Saved custom models are selected automatically.`,
+      `- Restoring groups on unpin requires backend 1.8.36 or later. Previously erased memberships cannot be recovered.`,
+      `- Update manually by extracting the ZIP into a new folder. Finish active work and exit the old desktop before launching OmniKeyAI.exe.`,
     ].join('\n'),
   });
 });
