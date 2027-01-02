@@ -19,7 +19,7 @@ reconstructed. Legacy pinned rows that still contain group information are repai
 without losing that information; already-empty old pins remain ungrouped on unpin.
 No production database or running daemon was modified by development/tests.
 
-Both Windows icons are now 16px. The original app.ico is in TitleBar.Icon, not the
+The original Windows icon remains 16px; the new Omni Agent mark is 20px. The original app.ico is in TitleBar.Icon, not the
 navigation rail. The Omni Agent vector mark is retained, with four units of internal
 padding to avoid clipping. Existing colors/radii and wordmark text are unchanged.
 

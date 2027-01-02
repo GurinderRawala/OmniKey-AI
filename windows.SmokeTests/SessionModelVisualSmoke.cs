@@ -95,6 +95,11 @@ internal static partial class Program
             app.Theme.Apply(true);Pump();
             var brand=Descendants(page).OfType<OmniKey.Windows.Controls.OmniAgentBrand>().First();
             if(!brand.IsVisible || ((SolidColorBrush)app.Resources["Nord.AccentBlueBrush"]).Color != SystemColors.HotTrackColor)throw new Exception("Brand lost contrast fallback.");
+            var mark=Descendants(brand).OfType<Viewbox>().Single();
+            if(mark.ActualWidth!=20 || mark.ActualHeight!=20)throw new Exception("Omni Agent mark must retain its earlier 20px size.");
+            var padded=Descendants(mark).OfType<Grid>().Single();
+            var artwork=Descendants(mark).OfType<Canvas>().Single();
+            if(padded.ActualWidth!=48 || artwork.Margin!=new Thickness(4))throw new Exception("Brand clipping protection was lost.");
             Capture(host,"glass-chat-high-contrast");
             app.Theme.Apply(false);Pump();
             var jobs=new ScheduledJobsViewModel();jobs.SelectedJob=new ScheduledJobItem(new ScheduledJobDto {Id="saved-job",Label="Saved",Prompt="Saved prompt",CronExpression="0 9 * * 1-5",IsActive=true});

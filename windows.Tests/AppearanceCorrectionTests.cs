@@ -33,7 +33,7 @@ public sealed class AppearanceCorrectionTests
         Assert.Contains(shell.Descendants(),e=>(string?)e.Attribute("IsIndeterminate")=="{Binding Updates.IsBusy, Mode=OneWay}");
         var brand=XDocument.Load(Path.Combine(Root(),"windows","Controls","OmniAgentBrand.xaml"));
         Assert.Contains(brand.Descendants(),e=>(string?)e.Attribute("Text")=="Omni Agent");
-        Assert.Contains(brand.Descendants(),e=>e.Name.LocalName=="Viewbox" && (string?)e.Attribute("Width")=="16");
+        Assert.Contains(brand.Descendants(),e=>e.Name.LocalName=="Viewbox" && (string?)e.Attribute("Width")=="20");
         Assert.Equal("16", (string?)sidebarIcon.Attribute("Width"));
 
         var updates=XDocument.Load(Path.Combine(Root(),"windows","Views","Pages","UpdatesPage.xaml"));
