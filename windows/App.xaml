@@ -13,20 +13,6 @@
                 <ResourceDictionary Source="pack://application:,,,/Themes/NordTheme.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
-            <Style TargetType="ContextMenu">
-                <Setter Property="Background" Value="{DynamicResource Nord.EditorBackgroundBrush}"/>
-                <Setter Property="Foreground" Value="{DynamicResource Nord.PrimaryTextBrush}"/>
-                <Setter Property="BorderBrush" Value="{DynamicResource Nord.BorderBrush}"/>
-                <Setter Property="BorderThickness" Value="1"/>
-                <Setter Property="Padding" Value="6"/>
-                <Setter Property="FontFamily" Value="{DynamicResource OK.FontFamily}"/>
-            </Style>
-            <Style TargetType="ToolTip">
-                <Setter Property="Background" Value="{DynamicResource Nord.CodeBackgroundBrush}"/>
-                <Setter Property="Foreground" Value="{DynamicResource Nord.PrimaryTextBrush}"/>
-                <Setter Property="BorderBrush" Value="{DynamicResource Nord.BorderBrush}"/>
-                <Setter Property="Padding" Value="10,7"/>
-            </Style>
             <GroupStyle x:Key="TaskInstructionSections">
                 <GroupStyle.HeaderTemplate>
                     <DataTemplate>

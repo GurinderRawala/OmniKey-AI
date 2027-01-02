@@ -783,7 +783,7 @@
         </DataTemplate>
     </Page.Resources>
 
-    <Grid Margin="8" Background="{DynamicResource Nord.WindowBackgroundBrush}">
+    <Grid Margin="8">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="1" />
@@ -798,7 +798,7 @@
              12), which is most of what made the rail read as cluttered. -->
         <Grid
             Grid.Column="0"
-            Width="264" Background="{DynamicResource Nord.PanelBackgroundBrush}"
+            Width="264"
             Margin="16,14,12,14">
             <Grid.RowDefinitions>
                 <!-- Row 0 reserved; header, search, divider, session list and pagination follow. -->

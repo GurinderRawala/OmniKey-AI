@@ -31,6 +31,7 @@ internal partial class UpdatesViewModel : ObservableObject
     public string ReleaseNotes => _desktop.State.Release?.Notes ?? "";
     public int DownloadProgress => _desktop.State.Progress;
     public bool IsDownloading => _desktop.State.Phase == Updates.UpdatePhase.Downloading;
+    public bool IsBusy => IsChecking || IsDownloading || IsUpdatingBackend;
     public bool IsChecking => _checking || _desktop.State.Phase == Updates.UpdatePhase.Checking;
     public bool HasWindowsAction => _desktop.State.Phase is Updates.UpdatePhase.Available or Updates.UpdatePhase.Ready or Updates.UpdatePhase.Failed or Updates.UpdatePhase.MigrationRequired;
     public string WindowsActionLabel => _desktop.State.Phase switch
@@ -48,6 +49,7 @@ internal partial class UpdatesViewModel : ObservableObject
     [ObservableProperty] private bool hasBackendAction;
     [ObservableProperty] private bool backendRestartRequired;
     [ObservableProperty] private bool isUpdatingBackend;
+    partial void OnIsUpdatingBackendChanged(bool value) => OnPropertyChanged(nameof(IsBusy));
     private Updates.BackendPackageStatus? _backend;
 
     private UpdatesViewModel() : this(new Updates.VelopackDesktopUpdateClient(),
@@ -98,7 +100,7 @@ internal partial class UpdatesViewModel : ObservableObject
     private void Refresh()
     {
         if (!IsChecking) _notificationKey = Updates.UpdateNotification.Key(_desktop.State, HasBackendAction ? _backend?.LatestVersion : null, BackendRestartRequired);
-        foreach (var name in new[] { nameof(InstalledBackendVersion), nameof(RunningBackendVersion), nameof(LatestBackendVersion), nameof(DesktopMessage), nameof(DesktopVersion), nameof(ReleaseNotes), nameof(DownloadProgress), nameof(IsDownloading), nameof(IsChecking), nameof(HasWindowsAction), nameof(WindowsActionLabel), nameof(NotificationVisible), nameof(NotificationTitle) }) OnPropertyChanged(name);
+        foreach (var name in new[] { nameof(InstalledBackendVersion), nameof(RunningBackendVersion), nameof(LatestBackendVersion), nameof(DesktopMessage), nameof(DesktopVersion), nameof(ReleaseNotes), nameof(DownloadProgress), nameof(IsDownloading), nameof(IsChecking), nameof(IsBusy), nameof(HasWindowsAction), nameof(WindowsActionLabel), nameof(NotificationVisible), nameof(NotificationTitle) }) OnPropertyChanged(name);
         WindowsUpdateCommand.NotifyCanExecuteChanged();
         UpdateBackendCommand.NotifyCanExecuteChanged();
     }

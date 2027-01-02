@@ -8,7 +8,7 @@
             <TextBlock Text="Software updates" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Nord.PrimaryTextBrush}" />
             <TextBlock Margin="0,8,0,16" Text="Update controls remain available here after dismissing a notification. Automatic updates are off by default." TextWrapping="Wrap" Foreground="{DynamicResource Nord.SecondaryTextBrush}" />
             <TextBlock Text="{Binding PreferenceError}" TextWrapping="Wrap" Foreground="{DynamicResource Nord.ErrorBrush}" />
-            <ui:Card Margin="0,12" Padding="20">
+            <Border Margin="0,12" Padding="20" CornerRadius="20" Background="{DynamicResource Nord.PanelBackgroundBrush}" BorderBrush="{DynamicResource Nord.BorderBrush}" BorderThickness="1">
                 <StackPanel>
                     <TextBlock Text="Windows app" FontSize="18" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding DesktopVersion}" Margin="0,8" />
@@ -19,8 +19,8 @@
                     <CheckBox Margin="0,18,0,8" Content="Automatically download, install, and restart when safe" IsChecked="{Binding AutomaticallyUpdateWindows}" IsEnabled="{Binding CanChangePreferences}" />
                     <TextBlock Text="Waits for agent work, hotkey tasks, setup dialogs, page editor work, and unsent drafts. A failed automatic restart is not repeatedly attempted. Portable ZIP copies need a one-time installer migration." TextWrapping="Wrap" Foreground="{DynamicResource Nord.SecondaryTextBrush}" />
                 </StackPanel>
-            </ui:Card>
-            <ui:Card Margin="0,12" Padding="20">
+            </Border>
+            <Border Margin="0,12" Padding="20" CornerRadius="20" Background="{DynamicResource Nord.PanelBackgroundBrush}" BorderBrush="{DynamicResource Nord.BorderBrush}" BorderThickness="1">
                 <StackPanel>
                     <TextBlock Text="npm / backend package" FontSize="18" FontWeight="SemiBold" />
                     <TextBlock Text="Installed npm package" Margin="0,12,0,2" FontWeight="SemiBold" />
@@ -36,7 +36,7 @@
                     <CheckBox Margin="0,18,0,8" Content="Automatically update this installation's backend package" IsChecked="{Binding AutomaticallyUpdateBackend}" IsEnabled="False" ToolTip="Not available until safe side-by-side staging is verified." />
                     <TextBlock Text="Backend package updates are not yet enabled: safe staging and running-version compatibility verification are required. The desktop never silently restarts or stops your daemon." TextWrapping="Wrap" Foreground="{DynamicResource Nord.SecondaryTextBrush}" />
                 </StackPanel>
-            </ui:Card>
+            </Border>
             <ui:Button Content="Check for updates / Retry" Command="{Binding CheckForUpdatesCommand}" Margin="0,12" />
             <TextBlock Text="Check and download errors are not reported as up to date. Settings and credentials remain in your user profile, outside replaceable application files." TextWrapping="Wrap" Foreground="{DynamicResource Nord.SecondaryTextBrush}" />
         </StackPanel>

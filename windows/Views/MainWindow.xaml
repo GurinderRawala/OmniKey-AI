@@ -5,7 +5,6 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-    xmlns:controls="clr-namespace:OmniKey.Windows.Controls"
     xmlns:pages="clr-namespace:OmniKey.Windows.Views.Pages"
     xmlns:vm="clr-namespace:OmniKey.Windows.ViewModels"
     Title="{Binding ApplicationTitle}"
@@ -20,7 +19,7 @@
     WindowStartupLocation="CenterScreen"
     mc:Ignorable="d">
 
-    <Grid Background="{DynamicResource Nord.WindowBackgroundBrush}" TextElement.Foreground="{DynamicResource Nord.PrimaryTextBrush}">
+    <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -31,13 +30,10 @@
             Title=""
             ShowMaximize="True"
             ShowMinimize="True">
-            <ui:TitleBar.Icon>
-                <ui:ImageIcon Source="pack://application:,,,/OmniKey.Windows;component/app.ico" />
-            </ui:TitleBar.Icon>
             <ui:TitleBar.Header>
                 <!-- Custom pane toggle in the title bar so we get a proper
                      "panel" glyph instead of the framework's hamburger. -->
-                <StackPanel Orientation="Horizontal"><controls:OmniAgentBrand Margin="10,0,8,0"/>
+
                 <ui:Button
                     Margin="8,0,0,0"
                     Padding="6"
@@ -45,7 +41,7 @@
                     Appearance="Transparent"
                     Click="OnPaneToggleClick"
                     Icon="{ui:SymbolIcon Symbol=PanelLeft24, FontSize=16}"
-                    ToolTip="Toggle sidebar" AutomationProperties.Name="Toggle sidebar" /></StackPanel>
+                    ToolTip="Toggle sidebar" AutomationProperties.Name="Toggle sidebar" />
             </ui:TitleBar.Header>
         </ui:TitleBar>
 
@@ -110,7 +106,18 @@
                 </ui:NavigationViewItem>
             </ui:NavigationView.MenuItems>
             <ui:NavigationView.FooterMenuItems>
-                <ui:NavigationViewItem Content="Updates" TargetPageType="{x:Type pages:UpdatesPage}" />
+                <ui:NavigationViewItem TargetPageType="{x:Type pages:UpdatesPage}" AutomationProperties.Name="Updates">
+                    <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="ArrowSync24" /></ui:NavigationViewItem.Icon>
+                    <ui:NavigationViewItem.Content>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Updates" VerticalAlignment="Center" />
+                            <ui:ProgressRing x:Name="UpdatesBusySpinner" Width="14" Height="14" Margin="8,0,0,0"
+                                IsIndeterminate="{Binding Updates.IsBusy, Mode=OneWay}"
+                                Visibility="{Binding Updates.IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                AutomationProperties.Name="Update operation in progress" />
+                        </StackPanel>
+                    </ui:NavigationViewItem.Content>
+                </ui:NavigationViewItem>
                 <ui:NavigationViewItem
                     Content="Settings"
                     TargetPageType="{x:Type pages:SettingsPage}">

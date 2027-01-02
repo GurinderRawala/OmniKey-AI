@@ -1,3 +1,15 @@
+# Appearance correction (latest user request)
+
+The original pre-refresh colors and theme behavior are restored. No new colors
+are introduced. Sidebar branding is now **Omni Agent** with a 20px mark; no name
+or icon appears in the title bar. Updates has 20px rounded cards, an update
+icon, and a spinner visible only during update operations. Pin and model fixes
+remain unchanged. The earlier visual description and screenshots below are
+historical and superseded by this correction.
+
+Verification: 432 Windows unit tests passed; rendered WPF/WebView2 smoke passed,
+including busy/idle spinner and card geometry checks; Release build passed.
+
 # Windows session fixes and glass visual refresh (PR #148)
 
 ## Behavior

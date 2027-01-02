@@ -35,6 +35,15 @@ internal static partial class Program
         try
         {
             pageWindow.Show(); shell.Show(); Pump();
+            var spinner = (Wpf.Ui.Controls.ProgressRing)shell.FindName("UpdatesBusySpinner");
+            if (spinner.IsVisible) throw new Exception("Idle Updates spinner must be hidden.");
+            vm.IsUpdatingBackend = true; Pump();
+            if (!spinner.IsVisible || !spinner.IsIndeterminate) throw new Exception("Busy Updates spinner did not appear.");
+            vm.IsUpdatingBackend = false; Pump();
+            if (spinner.IsVisible) throw new Exception("Completed Updates spinner remained visible.");
+            foreach (var card in Descendants(page).OfType<Border>().Where(b => b.Padding == new Thickness(20)))
+                if (card.CornerRadius != new CornerRadius(20)) throw new Exception("Updates cards must have 20px corners.");
+            if (Descendants(shell).OfType<OmniKey.Windows.Controls.OmniAgentBrand>().Any()) throw new Exception("Brand must not appear in the title bar.");
             if (!vm.NotificationVisible || vm.NotificationTitle != "Windows app update") throw new Exception("Windows-only notification missing.");
             var notice = Descendants(shell).OfType<Border>().Single(b => ReferenceEquals(b.DataContext, vm) && b.VerticalAlignment == VerticalAlignment.Bottom);
             if (!notice.IsVisible || notice.ActualHeight <= 0) throw new Exception("Bottom notification did not render.");

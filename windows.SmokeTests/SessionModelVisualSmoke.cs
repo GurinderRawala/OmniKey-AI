@@ -79,10 +79,7 @@ internal static partial class Program
             var brand=Descendants(page).OfType<OmniKey.Windows.Controls.OmniAgentBrand>().First();
             if(!brand.IsVisible || ((SolidColorBrush)app.Resources["Nord.AccentBlueBrush"]).Color != SystemColors.HotTrackColor)throw new Exception("Brand lost contrast fallback.");
             Capture(host,"glass-chat-high-contrast");
-            app.Theme.Apply(false,false);Pump();
-            foreach(var key in new[]{"Nord.PanelBackgroundBrush","Nord.EditorBackgroundBrush","Nord.FinalAnswerSurfaceBrush"})
-                if(((SolidColorBrush)app.Resources[key]).Color.A!=255)throw new Exception("Opaque fallback missing: "+key);
-            Capture(host,"glass-chat-opaque");app.Theme.Apply(false);
+            app.Theme.Apply(false);Pump();
             var jobs=new ScheduledJobsViewModel();jobs.SelectedJob=new ScheduledJobItem(new ScheduledJobDto {Id="saved-job",Label="Saved",Prompt="Saved prompt",CronExpression="0 9 * * 1-5",IsActive=true});
             jobs.EditorPrompt="Unsaved";
             if(!jobs.HasUnsavedChanges)throw new Exception("Dirty existing job not detected.");
@@ -90,6 +87,6 @@ internal static partial class Program
             if(jobs.HasUnsavedChanges || !jobs.IsEditing)throw new Exception("Cancel must release cached job blocker while keeping existing editor open.");
         }
         finally{host.Close();vm.Dispose();app.Theme.Apply(false);}
-        Console.WriteLine("PASS: pin ordering/deduplication/reload/unpin; custom model saved/failed/pending selection; opaque glass fallback; responsive scaled layouts; canceled existing job.");
+        Console.WriteLine("PASS: pin ordering/deduplication/reload/unpin; custom model saved/failed/pending selection; restored theme; responsive scaled layouts; canceled existing job.");
     }
 }
